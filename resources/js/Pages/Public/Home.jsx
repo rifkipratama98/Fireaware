@@ -119,7 +119,7 @@ export default function Home({
     };
 
     return (
-        <PublicLayout title="Beranda Sistem Pemantauan Karhutla Kalimantan">
+        <PublicLayout title="Beranda Sistem Pemantauan Karhutla & Kualitas Udara Indonesia">
             {/* 1. HERO SECTION (Cinematic Video Background Kebakaran Hutan) */}
             <section className="relative min-h-[85vh] lg:min-h-[92vh] flex items-center justify-center overflow-hidden bg-[#1E242B] text-white pt-28 sm:pt-36 pb-28 sm:pb-36 lg:pb-44">
                 {/* Background Video with Controlled Multi-Layered Overlays */}
@@ -136,7 +136,7 @@ export default function Home({
                         <source src="/images/kebakaran.mp4" type="video/mp4" />
                         <img
                             src="/images/wildfire-firefighter.jpg"
-                            alt="Kebakaran Hutan dan Lahan Kalimantan"
+                            alt="Kebakaran Hutan dan Lahan Indonesia"
                             className="w-full h-full object-cover object-center"
                         />
                     </video>
@@ -164,7 +164,7 @@ export default function Home({
                         >
                             Kenali Kondisi Hutan, Lindungi Masa Depan{' '}
                             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#F4A261] via-[#E05A2B] to-[#D94E34]">
-                                Kalimantan.
+                                Indonesia.
                             </span>
                         </motion.h1>
 
@@ -223,7 +223,7 @@ export default function Home({
                                     </h2>
                                 </div>
                                 <p className="mt-1 text-xs text-[#1E242B]/60">
-                                    Data spasial 7 hari terakhir dari sensor termal satelit di Pulau Borneo
+                                    Data spasial 7 hari terakhir dari sensor termal satelit di seluruh Indonesia
                                 </p>
                             </div>
 
@@ -238,7 +238,7 @@ export default function Home({
                                     className="text-xs font-semibold text-[#1E242B] bg-[#F6F5F2] border border-[#2B303A]/15 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#E05A2B] cursor-pointer"
                                     aria-label="Pilih wilayah pemantauan"
                                 >
-                                    <option value="">Seluruh Kalimantan</option>
+                                    <option value="">Seluruh Indonesia</option>
                                     {provinces.map((p) => (
                                         <option key={p.id} value={p.slug}>
                                             {p.name} ({p.hotspots_7d_count || 0})
@@ -280,10 +280,10 @@ export default function Home({
                                 </span>
                                 <div>
                                     <span className="text-lg sm:text-xl font-bold font-display block truncate">
-                                        {activeProvince ? activeProvince.name : 'Seluruh Kalimantan'}
+                                        {activeProvince ? activeProvince.name : 'Seluruh Indonesia'}
                                     </span>
                                     <span className="text-[11px] text-[#52B788] font-medium">
-                                        5 Provinsi Terpantau
+                                        {provinces.length > 0 ? `${provinces.length} Provinsi Terpantau` : 'Seluruh Provinsi Terpantau'}
                                     </span>
                                 </div>
                             </div>
@@ -304,11 +304,11 @@ export default function Home({
                             </Badge>
 
                             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#1E242B] font-display leading-tight">
-                                Persebaran Titik Panas Terkini di Kalimantan
+                                Persebaran Titik Panas Terkini di Indonesia
                             </h2>
 
                             <p className="mt-4 text-sm sm:text-base text-[#1E242B]/75 leading-relaxed">
-                                Peta ini memvisualisasikan deteksi anomali suhu permukaan bumi yang terekam oleh instrumen satelit polar NASA VIIRS (375m) dan MODIS (1km) saat melintas di atas kubah gambut dan kanopi hutan Kalimantan.
+                                Peta ini memvisualisasikan deteksi anomali suhu permukaan bumi yang terekam oleh instrumen satelit polar NASA VIIRS (375m) dan MODIS (1km) saat melintas di atas hutan dan lahan seluruh Indonesia.
                             </p>
 
                             {/* Key Highlights */}
@@ -458,193 +458,12 @@ export default function Home({
                 </div>
             </section>
 
-            {/* 5. INFORMASI KEWASPADAAN & KUALITAS UDARA (Dual Section) */}
-            <section className="py-20 lg:py-28 bg-[#F6F5F2]">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-                        {/* Left: Latest Air Quality Telemetry */}
-                        <div className="lg:col-span-5 flex flex-col justify-between">
-                            <div>
-                                <div className="flex items-center justify-between mb-4">
-                                    <div>
-                                        <Badge variant="pine" className="mb-2">
-                                            <Wind className="w-3.5 h-3.5 mr-1" />
-                                            Sensor ISPU PM2.5
-                                        </Badge>
-                                        <h2 className="text-xl sm:text-2xl font-extrabold text-[#1E242B] font-display">
-                                            Kualitas Udara Partikulat
-                                        </h2>
-                                    </div>
-                                    <Link
-                                        href="/kualitas-udara"
-                                        className="text-xs font-semibold text-[#E05A2B] hover:underline"
-                                    >
-                                        Lihat Semua
-                                    </Link>
-                                </div>
-
-                                {latestAirQuality ? (
-                                    <div className="p-6 rounded-3xl bg-white border border-black/5 shadow-sm space-y-4">
-                                        <div className="flex items-start justify-between">
-                                            <div>
-                                                <h3 className="font-bold text-base text-[#1E242B]">
-                                                    {latestAirQuality.station_name || 'Stasiun Pemantau'}
-                                                </h3>
-                                                <span className="text-xs text-[#1E242B]/60 flex items-center gap-1 mt-0.5">
-                                                    <MapPin className="w-3 h-3" />
-                                                    {latestAirQuality.province_name || 'Kalimantan'}
-                                                </span>
-                                            </div>
-                                            <Badge
-                                                variant={
-                                                    latestAirQuality.category === 'BAIK'
-                                                        ? 'aman'
-                                                        : latestAirQuality.category === 'SEDANG'
-                                                            ? 'waspada'
-                                                            : 'darurat'
-                                                }
-                                            >
-                                                {latestAirQuality.category || 'ISPU'}
-                                            </Badge>
-                                        </div>
-
-                                        <div className="p-4 rounded-2xl bg-[#F6F5F2] border border-black/5 flex items-baseline gap-2">
-                                            <span className="text-4xl font-extrabold text-[#1E242B] font-display">
-                                                {latestAirQuality.value}
-                                            </span>
-                                            <span className="text-xs font-medium text-[#1E242B]/60">
-                                                {latestAirQuality.unit || 'µg/m³'} (PM2.5)
-                                            </span>
-                                        </div>
-
-                                        <p className="text-xs text-[#1E242B]/70 leading-relaxed">
-                                            Partikel debu mikro berukuran 2.5 mikron dapat menembus sistem pernapasan bawah saat kabut asap gambut terjadi.
-                                        </p>
-
-                                        <div className="pt-2 text-[11px] text-[#1E242B]/50 flex items-center gap-1.5">
-                                            <Clock className="w-3.5 h-3.5" />
-                                            <span>Diperbarui {latestAirQuality.measured_at}</span>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="p-8 rounded-3xl bg-white border border-black/5 text-center flex flex-col items-center justify-center shadow-xs">
-                                        <div className="w-12 h-12 rounded-2xl bg-[#F6F5F2] text-[#2B303A]/50 flex items-center justify-center mb-3.5">
-                                            <Wind className="w-6 h-6 stroke-[1.8]" />
-                                        </div>
-                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/5 text-[#1E242B]/60 mb-2.5">
-                                            Menunggu Telemetri
-                                        </span>
-                                        <h3 className="font-bold text-sm text-[#1E242B] font-display">
-                                            Data Kualitas Udara Belum Tersedia
-                                        </h3>
-                                        <p className="text-xs text-[#1E242B]/65 mt-1.5 max-w-xs leading-relaxed">
-                                            Stasiun pemantauan ISPU di wilayah ini belum menyalurkan data telemetri partikulat (PM2.5) terbaru. Indeks akan diperbarui secara otomatis ketika sensor stasiun aktif menyuplai data.
-                                        </p>
-                                        <div className="mt-4 pt-3 border-t border-black/5 w-full flex items-center justify-center gap-1.5 text-[11px] text-[#1E242B]/50">
-                                            <Clock className="w-3.5 h-3.5" />
-                                            <span>Pembaruan: Mengikuti jadwal sinkronisasi berkala</span>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="mt-6">
-                                <Button href="/kualitas-udara" variant="outline" size="md" className="w-full">
-                                    <Wind className="w-4 h-4 mr-2" />
-                                    <span>Buka Indeks Kualitas Udara</span>
-                                </Button>
-                            </div>
-                        </div>
-
-                        {/* Right: Rilis Kewaspadaan & Pengumuman */}
-                        <div className="lg:col-span-7">
-                            <div className="flex items-center justify-between mb-4">
-                                <div>
-                                    <Badge variant="burnt" className="mb-2">
-                                        <Radio className="w-3.5 h-3.5 mr-1" />
-                                        Warta &amp; Peringatan Dini
-                                    </Badge>
-                                    <h2 className="text-xl sm:text-2xl font-extrabold text-[#1E242B] font-display">
-                                        Pengumuman Status Karhutla
-                                    </h2>
-                                </div>
-                                <Link
-                                    href="/pengumuman"
-                                    className="text-xs font-semibold text-[#E05A2B] hover:underline"
-                                >
-                                    Lihat Semua
-                                </Link>
-                            </div>
-
-                            {announcements.length > 0 ? (
-                                <div className="space-y-4">
-                                    {announcements.map((item, idx) => (
-                                        <article
-                                            key={item.id}
-                                            className="p-5 rounded-2xl bg-white border border-black/5 shadow-xs transition-shadow hover:shadow-md flex flex-col justify-between"
-                                        >
-                                            <div>
-                                                <div className="flex items-center justify-between gap-2 mb-2">
-                                                    <span
-                                                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${item.level === 3
-                                                            ? 'bg-[#E63946]/15 text-[#E63946]'
-                                                            : item.level === 2
-                                                                ? 'bg-[#F4A261]/20 text-[#a85817]'
-                                                                : 'bg-[#2A9D8F]/15 text-[#2A9D8F]'
-                                                            }`}
-                                                    >
-                                                        {item.level_label || 'Peringatan'}
-                                                    </span>
-                                                    <span className="text-[11px] text-[#1E242B]/50">
-                                                        {item.effective_date}
-                                                    </span>
-                                                </div>
-
-                                                <h3 className="font-bold text-base text-[#1E242B] font-display hover:text-[#E05A2B] transition-colors">
-                                                    <Link href={`/pengumuman/${item.slug}`}>
-                                                        {item.title}
-                                                    </Link>
-                                                </h3>
-
-                                                <p className="mt-1.5 text-xs text-[#1E242B]/70 line-clamp-2 leading-relaxed">
-                                                    {item.summary}
-                                                </p>
-                                            </div>
-
-                                            <div className="mt-3 pt-3 border-t border-black/5 flex items-center justify-between text-[11px]">
-                                                <span className="text-[#1E242B]/50 font-medium">
-                                                    Sumber: {item.source_name || 'BPBD / BMKG'}
-                                                </span>
-                                                <Link
-                                                    href={`/pengumuman/${item.slug}`}
-                                                    className="font-semibold text-[#E05A2B] inline-flex items-center gap-1 hover:underline"
-                                                >
-                                                    <span>Baca Rilis</span>
-                                                    <ChevronRight className="w-3.5 h-3.5" />
-                                                </Link>
-                                            </div>
-                                        </article>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="p-8 rounded-3xl bg-white border border-black/5 text-center text-xs text-[#1E242B]/60">
-                                    Belum ada rilis resmi baru yang diterbitkan.
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </section>
-
+        
             {/* 6. PANDUAN KESELAMATAN & EDUKASI (Visual Storytelling) */}
             <section className="py-20 lg:py-28 bg-white border-t border-black/5">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-14">
                         <div>
-                            <Badge variant="pine" className="mb-3">
-                                <BookOpen className="w-3.5 h-3.5 mr-1" />
-                                Mitigasi &amp; Edukasi Komunitas
-                            </Badge>
                             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#1E242B] font-display leading-tight">
                                 Panduan Perlindungan Diri &amp; Konservasi
                             </h2>
@@ -758,46 +577,7 @@ export default function Home({
                 </div>
             </section>
 
-            {/* 7. CALL TO ACTION (Deep Pine / Forest Recovery Closure) */}
-            <section className="py-20 lg:py-28 bg-gradient-to-br from-[#1B4332] via-[#1E242B] to-[#1C2526] text-white relative overflow-hidden">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_50%,rgba(82,183,136,0.15)_0%,transparent_50%)] pointer-events-none" />
-                <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-                    <Badge variant="glass" className="mb-6 text-[#52B788] border-white/20">
-                        <Trees className="w-3.5 h-3.5 mr-1" />
-                        Gerakan Bersama Lindungi Borneo
-                    </Badge>
-
-                    <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight font-display text-white leading-tight">
-                        Menjaga Kalimantan Dimulai dari Kepedulian Kita.
-                    </h2>
-
-                    <p className="mt-6 text-sm sm:text-base text-[#F8F9FA]/80 max-w-2xl mx-auto leading-relaxed">
-                        Kesiapsiagaan menghadapi karhutla dimulai dari pemahaman data yang akurat. Pantau sebaran titik panas satelit, periksa kualitas udara di sekitar Anda, dan bagikan panduan keselamatan kepada keluarga tercinta.
-                    </p>
-
-                    <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-                        <Button
-                            href="/peta-hotspot"
-                            variant="primary"
-                            size="lg"
-                            className="shadow-xl shadow-[#E05A2B]/20"
-                        >
-                            <MapPin className="w-4 h-4" />
-                            <span>Buka Peta Hotspot</span>
-                        </Button>
-                        <Button
-                            href="/panduan"
-                            variant="glass"
-                            size="lg"
-                            className="text-white hover:text-white"
-                        >
-                            <BookOpen className="w-4 h-4 text-[#52B788]" />
-                            <span>Baca Panduan Keselamatan</span>
-                        </Button>
-                    </div>
-                </div>
-            </section>
-        </PublicLayout>
+                   </PublicLayout>
     );
 }
 

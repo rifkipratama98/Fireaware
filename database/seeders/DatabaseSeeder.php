@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             FireAwareDemoSeeder::class,
+            AirQualityDemoSeeder::class,
             GuideSeeder::class,
             EducationArticleSeeder::class,
         ]);

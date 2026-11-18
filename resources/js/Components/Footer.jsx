@@ -21,20 +21,20 @@ export function Footer() {
                                     FireAware
                                 </span>
                                 <span className="text-[10px] uppercase font-bold tracking-widest text-[#F4A261] leading-none">
-                                    Kalimantan
+                                    Indonesia
                                 </span>
                             </div>
                         </Link>
 
                         <p className="mt-4 text-sm text-[#F8F9FA]/70 leading-relaxed max-w-md">
-                            Platform informasi lingkungan dan sistem peringatan dini kebakaran hutan dan lahan di Pulau Kalimantan. Mendukung deteksi cepat titik panas satelit, pemantauan indeks ISPU, dan edukasi mitigasi masyarakat.
+                            Platform informasi lingkungan dan sistem pemantauan terpadu kebakaran hutan dan lahan di seluruh Indonesia. Mendukung deteksi cepat titik panas satelit, pemantauan indeks ISPU/AQI, arah angin, dan edukasi mitigasi masyarakat.
                         </p>
 
                         <div className="mt-5 flex items-start gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 max-w-md">
                             <ShieldCheck className="w-5 h-5 text-[#52B788] shrink-0 mt-0.5" />
                             <div className="text-xs leading-relaxed text-[#F8F9FA]/80">
                                 <strong className="text-[#F8F9FA] block font-semibold">
-                                    Data Terpadu 5 Provinsi Kalimantan
+                                    Data Terpadu Seluruh Indonesia
                                 </strong>
                                 <span>Telemetri NASA FIRMS, BMKG Karhutla, &amp; Indeks Standar Pencemar Udara (ISPU) KLHK.</span>
                             </div>

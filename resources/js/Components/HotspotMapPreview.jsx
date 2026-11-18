@@ -32,9 +32,9 @@ export function HotspotMapPreview({
                     mapInstanceRef.current = null;
                 }
 
-                // Default center: Kalimantan center
-                let center = [-0.7893, 113.9213];
-                let zoom = 6;
+                // Default center: Indonesia center
+                let center = [-1.5, 117.8];
+                let zoom = 5;
 
                 if (activeProvince && activeProvince.center_lat && activeProvince.center_lng) {
                     center = [parseFloat(activeProvince.center_lat), parseFloat(activeProvince.center_lng)];
@@ -124,16 +124,25 @@ export function HotspotMapPreview({
 
             const conf = point.confidence || 0;
             const color =
-                conf >= 80 ? '#E05A2B' : conf >= 60 ? '#F4A261' : '#2A9D8F';
+                conf >= 80 ? '#E05A2B' : conf >= 60 ? '#F4A261' : '#52B788';
+            const confKey = conf >= 80 ? 'high' : conf >= 60 ? 'nominal' : 'low';
 
-            const circle = L.circleMarker([lat, lng], {
-                radius: conf >= 80 ? 7 : 5,
-                fillColor: color,
-                color: '#FFFFFF',
-                weight: 1.5,
-                opacity: 0.9,
-                fillOpacity: 0.85,
+            const fireIcon = L.divIcon({
+                className: 'gis-hotspot-container',
+                html: `
+                    <div class="gis-marker-fire ${confKey}">
+                        <svg viewBox="0 0 24 24" class="gis-fire-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path class="flame-outer" d="M12 1.5C10.5 4 9 6.8 9 9.5C9 8.2 8.3 7.2 7.2 6.8C6.2 8.8 5 11.5 5 14.8C5 18.8 8.1 22 12 22C15.9 22 19 18.8 19 14.8C19 10.2 15.2 6.2 12 1.5Z" fill="currentColor" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+                            <path class="flame-inner" d="M12 20C10.2 20 8.8 18.2 8.8 16.2C8.8 14.2 10.2 12.8 11.2 11.2C11.6 12.8 12.6 13.2 13.5 12.8C14.1 14.2 15.2 15.2 15.2 16.8C15.2 18.8 13.8 20 12 20Z" fill="#FFF275"/>
+                        </svg>
+                    </div>
+                `,
+                iconSize: [24, 28],
+                iconAnchor: [12, 24],
+                popupAnchor: [0, -26],
             });
+
+            const marker = L.marker([lat, lng], { icon: fireIcon });
 
             const popupContent = `
                 <div style="font-family: 'Inter', sans-serif; font-size: 12px; color: #1E242B; padding: 4px;">
@@ -149,8 +158,8 @@ export function HotspotMapPreview({
                 </div>
             `;
 
-            circle.bindPopup(popupContent);
-            circle.addTo(layer);
+            marker.bindPopup(popupContent);
+            marker.addTo(layer);
         });
     }
 

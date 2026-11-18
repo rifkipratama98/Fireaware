@@ -137,7 +137,7 @@ export default function About({ provinces = [] }) {
             num: '02',
             title: 'Pengolahan & Validasi',
             tag: 'Normalization',
-            desc: 'Data anomali termal diverifikasi batas koordinat WGS84 5 provinsi Kalimantan, dihitung confidence level, dan distandarisasi ke baku mutu ISPU Permen LHK No. 14/2020.',
+            desc: 'Data anomali termal diverifikasi batas koordinat WGS84 seluruh wilayah Indonesia, dihitung confidence level, dan distandarisasi ke baku mutu ISPU Permen LHK No. 14/2020.',
             icon: Layers,
         },
         {
@@ -157,7 +157,7 @@ export default function About({ provinces = [] }) {
     ];
 
     return (
-        <PublicLayout title="Tentang FireAware Kalimantan — Platform Informasi & Pemantauan Lingkungan">
+        <PublicLayout title="Tentang FireAware Indonesia — Platform Informasi & Pemantauan Lingkungan">
             {/* =========================================================================
                 1. HERO SECTION — IDENTITAS FIREAWARE (Cinematic Deep Pine & Rainforest)
                ========================================================================= */}
@@ -552,17 +552,15 @@ export default function About({ provinces = [] }) {
                                     key={prov.id}
                                     type="button"
                                     onClick={() => setActiveProvinceTab(prov.slug)}
-                                    className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 flex-shrink-0 cursor-pointer ${
-                                        isActive
-                                            ? 'bg-[#1B4332] text-white shadow-sm ring-1 ring-[#1B4332]'
-                                            : 'bg-stone-100 hover:bg-stone-200/80 text-stone-700'
-                                    }`}
+                                    className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 flex-shrink-0 cursor-pointer ${isActive
+                                        ? 'bg-[#1B4332] text-white shadow-sm ring-1 ring-[#1B4332]'
+                                        : 'bg-stone-100 hover:bg-stone-200/80 text-stone-700'
+                                        }`}
                                 >
                                     <span>{prov.name}</span>
                                     {detail?.code && (
-                                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                                            isActive ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-600'
-                                        }`}>
+                                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-600'
+                                            }`}>
                                             {detail.code}
                                         </span>
                                     )}

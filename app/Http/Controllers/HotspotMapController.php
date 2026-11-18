@@ -17,10 +17,10 @@ class HotspotMapController extends Controller
     /** Jumlah maksimum titik yang diambil per permintaan. */
     private const MAX_POINTS = 3000;
 
-    /** Batas koordinat geografis wilayah 5 provinsi Kalimantan (SW, NE). */
-    private const KALIMANTAN_BOUNDS = [
-        [-4.4, 108.8], // Ujung Barat Daya (Selatan Kalsel/Kalteng, Barat Kalbar)
-        [4.5, 119.2],  // Ujung Timur Laut (Utara Kaltara, Timur Kaltim)
+    /** Batas koordinat geografis wilayah Indonesia (Sabang s/d Merauke). */
+    private const INDONESIA_BOUNDS = [
+        [-11.5, 94.0], // Ujung Barat Daya
+        [7.0, 142.0],  // Ujung Timur Laut
     ];
 
     /**
@@ -55,7 +55,8 @@ class HotspotMapController extends Controller
             'provinces' => $provinces,
             'filter' => $filter,
             'activeProvince' => $activeProvince,
-            'kalimantanBounds' => self::KALIMANTAN_BOUNDS,
+            'indonesiaBounds' => self::INDONESIA_BOUNDS,
+            'kalimantanBounds' => self::INDONESIA_BOUNDS, // fallback kompatibilitas
             'lastUpdatedAt' => $lastUpdatedAt ? Carbon::parse($lastUpdatedAt)->toIso8601String() : null,
             'syncStatus' => $syncStatus,
             'maxPoints' => self::MAX_POINTS,

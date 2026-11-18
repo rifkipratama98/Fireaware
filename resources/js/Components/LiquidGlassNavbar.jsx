@@ -61,7 +61,7 @@ export function LiquidGlassNavbar({ onOpenAlertModal }) {
                                 FireAware
                             </span>
                             <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-widest text-[#F4A261] leading-none">
-                                Kalimantan
+                                Indonesia
                             </span>
                         </div>
                     </Link>
