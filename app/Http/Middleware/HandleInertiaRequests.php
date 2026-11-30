@@ -53,7 +53,7 @@ class HandleInertiaRequests extends Middleware
                 'status' => fn () => $request->session()->get('status'),
             ],
             'app' => [
-                'name' => config('app.name', 'FireAware Kalimantan'),
+                'name' => config('app.name', 'FireAware Indonesia'),
             ],
         ];
     }

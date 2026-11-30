@@ -26,7 +26,7 @@ export function LoadingState({
                 <Loader2 className="w-5 h-5 text-[#E05A2B] absolute animate-pulse" />
             </div>
             <p className="text-sm font-medium text-[#1E242B]/80">{message}</p>
-            <span className="text-xs text-[#1E242B]/50 mt-1">Sinkronisasi telemetri Kalimantan</span>
+            <span className="text-xs text-[#525866] mt-1">Sinkronisasi telemetri Indonesia</span>
         </div>
     );
 }

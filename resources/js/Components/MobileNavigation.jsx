@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from '@inertiajs/react';
-import { motion, AnimatePresence } from 'motion/react';
-import { X, Bell, Shield, Flame, ChevronRight, LogIn } from 'lucide-react';
+import { X, Bell, Shield, Trees, ChevronRight, LogIn } from 'lucide-react';
 
 export function MobileNavigation({
     isOpen,
@@ -11,121 +10,144 @@ export function MobileNavigation({
     onOpenAlertModal,
     user,
 }) {
+    const dialogRef = useRef(null);
+    const closeBtnRef = useRef(null);
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+
+        if (isOpen) {
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+            closeBtnRef.current?.focus({ preventScroll: true });
+        } else if (dialog.open) {
+            dialog.close();
+        }
+    }, [isOpen]);
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+
+        const handleCancel = (e) => {
+            e.preventDefault();
+            onClose();
+        };
+
+        dialog.addEventListener('cancel', handleCancel);
+        return () => dialog.removeEventListener('cancel', handleCancel);
+    }, [onClose]);
+
+    const handleBackdropClick = (e) => {
+        if (e.target === dialogRef.current) {
+            onClose();
+        }
+    };
+
     return (
-        <AnimatePresence>
-            {isOpen && ( fixed inset-0 z-50 lg:hidden">
-                    {/* Backdrop */}
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onClick={onClose}
-                        className="fixed inset-0 bg-[#1E242B]/80 backdrop-blur-md"
-                        aria-hidden="true"
-                    />
-
-                    {/* Sheet Content */}
-                    <motion.div
-                        initial={{ x: '100%' }}
-                        animate={{ x: 0 }}
-                        exit={{ x: '100%' }}
-                        transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-                        className="fixed inset-y-0 right-0 w-full max-w-xs bg-[#1E242B]/95 text-[#F8F9FA] shadow-2xl border-l border-white/10 p-6 flex flex-col justify-between overflow-y-auto glass-reflection"
-                    >
-                        <div>
-                            {/* Header */}
-                            <div className="flex items-center justify-between pb-6 border-b border-white/10">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="w-8 h-8 rounded-lg bg-[#E05A2B] text-white flex items-center justify-center shadow-xs">
-                                        <Flame className="w-5 h-5 fill-current" />
-                                    </div>
-                                    <div>
-                                        <div className="font-extrabold text-base leading-none tracking-tight font-display text-[#F8F9FA]">
-                                            FireAware
-                                        </div>
-                                        <div className="text-[10px] tracking-wider text-[#F4A261] uppercase font-semibold">
-                                            Kalimantan
-                                        </div>
-                                    </div>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={onClose}
-                                    className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-                                    aria-label="Tutup navigasi"
-                                >
-                                    <X className="w-5 h-5" />
-                                </button>
+        <dialog
+            ref={dialogRef}
+            id="mobile-nav-drawer"
+            aria-label="Navigasi utama"
+            onClick={handleBackdropClick}
+            className="mobile-nav-dialog lg:hidden"
+        >
+            <div className="mobile-nav-sheet bg-[#1E242B] text-[#F8F9FA] shadow-2xl border-l border-white/15 p-5 flex flex-col justify-between">
+                <div>
+                    {/* Header */}
+                    <div className="flex items-center justify-between pb-5 border-b border-white/15">
+                        <div className="flex items-center gap-2.5">
+                            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#E05A2B] to-[#D94E34] text-white flex items-center justify-center">
+                                <Trees className="w-5 h-5 stroke-[2.2]" aria-hidden="true" />
                             </div>
-
-                            {/* Nav items */}
-                            <nav className="mt-6 flex flex-col gap-1">
-                                {navLinks.map((item) => {
-                                    const isActive = item.matchPrefixes
-                                        ? item.matchPrefixes.some((prefix) => currentUrl.startsWith(prefix))
-                                        : item.href === '/'
-                                            ? currentUrl === '/'
-                                            : currentUrl.startsWith(item.href);
-
-                                    return (
-                                        <Link
-                                            key={item.href}
-                                            href={item.href}
-                                            onClick={onClose}
-                                            className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                                                isActive
-                                                    ? 'bg-[#E05A2B] text-white shadow-xs font-semibold'
-                                                    : 'text-[#F8F9FA]/80 hover:text-white hover:bg-white/5'
-                                            }`}
-                                        >
-                                            <span>{item.label}</span>
-                                            {isActive && (
-                                                <ChevronRight className="w-4 h-4 text-white" />
-                                            )}
-                                        </Link>
-                                    );
-                                })}
-                            </nav>
+                            <div>
+                                <div className="font-extrabold text-base leading-none tracking-tight font-display text-[#F8F9FA]">
+                                    FireAware
+                                </div>
+                                <div className="text-[10px] tracking-widest text-[#F4A261] uppercase font-bold mt-0.5">
+                                    Indonesia
+                                </div>
+                            </div>
                         </div>
+                        <button
+                            ref={closeBtnRef}
+                            type="button"
+                            onClick={onClose}
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#E5E7EB] hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+                            aria-label="Tutup menu navigasi"
+                        >
+                            <X className="w-5 h-5" aria-hidden="true" />
+                        </button>
+                    </div>
 
-                        {/* Bottom Actions */}
-                        <div className="pt-6 border-t border-white/10 flex flex-col gap-3">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    onClose();
-                                    if (onOpenAlertModal) onOpenAlertModal();
-                                }}
-                                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-white/10 text-white hover:bg-white/15 border border-white/15 transition-all"
-                            >
-                                <Bell className="w-4 h-4 text-[#F4A261]" />
-                                <span>Peringatan Bahaya</span>
-                            </button>
+                    {/* Daftar Navigasi */}
+                    <nav className="mt-5 flex flex-col gap-1.5" aria-label="Menu Mobile">
+                        {navLinks.map((item) => {
+                            const isActive = item.matchPrefixes
+                                ? item.matchPrefixes.some((prefix) => currentUrl.startsWith(prefix))
+                                : item.href === '/'
+                                    ? currentUrl === '/'
+                                    : currentUrl.startsWith(item.href);
 
-                            {user ? (
+                            return (
                                 <Link
-                                    href="/admin"
+                                    key={item.href}
+                                    href={item.href}
                                     onClick={onClose}
-                                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#2B303A] text-white hover:bg-black/40 border border-white/10 transition-all shadow-sm"
+                                    aria-current={isActive ? 'page' : undefined}
+                                    className={`flex items-center justify-between min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white ${
+                                        isActive
+                                            ? 'bg-[#C2410C] text-white'
+                                            : 'text-[#E5E7EB] hover:text-white hover:bg-white/10'
+                                    }`}
                                 >
-                                    <Shield className="w-4 h-4 text-[#52B788]" />
-                                    <span>Dashboard Admin</span>
+                                    <span>{item.label}</span>
+                                    {isActive && (
+                                        <ChevronRight className="w-4 h-4 text-white" aria-hidden="true" />
+                                    )}
                                 </Link>
-                            ) : (
-                                <Link
-                                    href="/admin/login"
-                                    onClick={onClose}
-                                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/10 text-white hover:bg-white/15 border border-white/15 transition-all shadow-sm"
-                                >
-                                    <LogIn className="w-4 h-4 text-[#F8F9FA]" />
-                                    <span>Login Admin</span>
-                                </Link>
-                            )}
-                        </div>
-                    </motion.div>
+                            );
+                        })}
+                    </nav>
                 </div>
-            )}
-        </AnimatePresence>
+
+                {/* Tombol Aksi Bawah */}
+                <div className="pt-5 border-t border-white/15 flex flex-col gap-2.5">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onClose();
+                            if (onOpenAlertModal) onOpenAlertModal();
+                        }}
+                        className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/10 text-white hover:bg-white/15 border border-white/15 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+                    >
+                        <Bell className="w-4 h-4 text-[#F4A261]" aria-hidden="true" />
+                        <span>Peringatan Bahaya</span>
+                    </button>
+
+                    {user ? (
+                        <Link
+                            href="/admin"
+                            onClick={onClose}
+                            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#2B303A] text-white hover:bg-black/40 border border-white/15 transition-colors focus-visible:outline-2 focus-visible:outline-white"
+                        >
+                            <Shield className="w-4 h-4 text-[#52B788]" aria-hidden="true" />
+                            <span>Dashboard Admin</span>
+                        </Link>
+                    ) : (
+                        <Link
+                            href="/admin/login"
+                            onClick={onClose}
+                            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/10 text-white hover:bg-white/15 border border-white/15 transition-colors focus-visible:outline-2 focus-visible:outline-white"
+                        >
+                            <LogIn className="w-4 h-4 text-[#F8F9FA]" aria-hidden="true" />
+                            <span>Login Admin</span>
+                        </Link>
+                    )}
+                </div>
+            </div>
+        </dialog>
     );
 }
-

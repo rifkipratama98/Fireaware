@@ -3,7 +3,7 @@ import React from 'react';
 import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 
-const appName = import.meta.env.VITE_APP_NAME || 'FireAware Kalimantan';
+const appName = import.meta.env.VITE_APP_NAME || 'FireAware Indonesia';
 
 class AppErrorBoundary extends React.Component {
     constructor(props) {
@@ -47,7 +47,7 @@ class AppErrorBoundary extends React.Component {
 }
 
 createInertiaApp({
-    title: (title) => (title ? `${title} — ${appName}` : appName),
+    title: (title) => (title ? `${title} | ${appName}` : appName),
     resolve: (name) => {
         const pages = import.meta.glob('./Pages/**/*.jsx', { eager: true });
         const page = pages[`./Pages/${name}.jsx`];

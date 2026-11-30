@@ -125,6 +125,42 @@ class IntegrationSyncTest extends TestCase
         $this->assertEquals(2, $result2->recordsUpdated);
         $this->assertDatabaseCount('hotspots', 2);
     }
+
+    public function test_firms_sync_accepts_all_indonesia_coordinates_and_clears_demo_hotspots(): void
+    {
+        Config::set('services.firms.map_key', 'test_secret_map_key_123');
+        Config::set('services.firms.area', '94.0,-11.5,142.0,7.0');
+
+        $riau = Province::create(['name' => 'Riau', 'slug' => 'riau', 'center_lat' => 0.5, 'center_lng' => 101.4]);
+        $papua = Province::create(['name' => 'Papua', 'slug' => 'papua', 'center_lat' => -4.2, 'center_lng' => 138.0]);
+
+        Hotspot::create([
+            'source' => 'demo',
+            'province_id' => $riau->id,
+            'latitude' => 0.5,
+            'longitude' => 101.4,
+            'confidence' => 80,
+            'detected_at' => now()->subDay(),
+        ]);
+
+        $csvContent = "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight\n" .
+                      "0.4500,101.8500,330.0,0.4,0.4,2026-11-29,0630,N,VIIRS,high,2.0NRT,295.1,24.5,D\n" .
+                      "-4.1000,138.2000,335.0,0.5,0.4,2026-11-29,0630,N,VIIRS,nominal,2.0NRT,298.4,19.8,D\n";
+
+        Http::fake([
+            'firms.modaps.eosdis.nasa.gov/*' => Http::response($csvContent, 200),
+        ]);
+
+        /** @var FirmsHotspotSyncService $service */
+        $service = app(FirmsHotspotSyncService::class);
+        $result = $service->sync('manual');
+
+        $this->assertTrue($result->isSuccess());
+        $this->assertEquals(2, $result->recordsAdded);
+        $this->assertDatabaseMissing('hotspots', ['source' => 'demo']);
+        $this->assertDatabaseHas('hotspots', ['source' => 'nasa_firms', 'province_id' => $riau->id]);
+        $this->assertDatabaseHas('hotspots', ['source' => 'nasa_firms', 'province_id' => $papua->id]);
+    }
     public function test_firms_sync_handles_empty_hotspot_data(): void
     {
         Config::set('services.firms.map_key', 'test_secret_map_key_123');
@@ -217,6 +253,33 @@ class IntegrationSyncTest extends TestCase
         $this->assertFalse(str_contains((string) $result->errorMessage, $secretKey));
         $this->assertDatabaseMissing('sync_logs', [
             'error_message' => $secretKey,
+        ]);
+    }
+
+    public function test_firms_sync_classifies_ssl_error_as_failed_and_redacts_map_key(): void
+    {
+        $secretKey = 'super_secret_firms_ssl_key_777';
+        Config::set('services.firms.map_key', $secretKey);
+
+        Http::fake([
+            'firms.modaps.eosdis.nasa.gov/*' => function () use ($secretKey) {
+                throw new ConnectionException(
+                    "cURL error 60: SSL certificate problem: unable to get local issuer certificate for https://firms.modaps.eosdis.nasa.gov/api/area/csv/{$secretKey}/VIIRS_SNPP_NRT/94.0,-11.5,142.0,7.0/1"
+                );
+            },
+        ]);
+
+        /** @var FirmsHotspotSyncService $service */
+        $service = app(FirmsHotspotSyncService::class);
+        $result = $service->sync();
+
+        $this->assertTrue($result->isFailed());
+        $this->assertFalse($result->isTimeout());
+        $this->assertStringContainsString('SSL/TLS', (string) $result->errorMessage);
+        $this->assertFalse(str_contains((string) $result->errorMessage, $secretKey));
+        $this->assertDatabaseHas('sync_logs', [
+            'source_key' => FirmsHotspotSyncService::SOURCE_KEY,
+            'status' => SyncLog::STATUS_FAILED,
         ]);
     }
 
@@ -316,6 +379,7 @@ class IntegrationSyncTest extends TestCase
 
     public function test_air_quality_sync_returns_not_configured_when_key_missing(): void
     {
+        Config::set('services.ispu.token', null);
         Config::set('services.openaq.key', null);
 
         /** @var AirQualitySyncService $service */
@@ -327,6 +391,47 @@ class IntegrationSyncTest extends TestCase
             'source_key' => AirQualitySyncService::SOURCE_KEY,
             'status' => SyncLog::STATUS_NOT_CONFIGURED,
         ]);
+    }
+
+    public function test_air_quality_sync_from_ispu_converts_local_timezone_and_stores_critical_pollutant(): void
+    {
+        Config::set('services.ispu.token', 'ispu_test_token_123');
+        Config::set('services.openaq.key', null);
+
+        Province::create(['name' => 'Kalimantan Timur', 'slug' => 'kalimantan-timur']);
+
+        Http::fake([
+            'ispu.kemenlh.go.id/*' => Http::response([
+                'rows' => [
+                    [
+                        'id_stasiun' => 'BALIKPAPANBB',
+                        'nama' => 'Balikpapan Baru',
+                        'provinsi' => 'Kalimantan Timur',
+                        'lat' => -1.24,
+                        'lon' => 116.86,
+                        'val' => 76,
+                        'a_pm25' => 6.25,
+                        'cat' => 'SEDANG',
+                        'param' => 'O3',
+                        'waktu' => '2026-11-29 11:00:00',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        /** @var AirQualitySyncService $service */
+        $service = app(AirQualitySyncService::class);
+        $result = $service->sync('manual');
+
+        $this->assertTrue($result->isSuccess());
+        $reading = AirQualityReading::query()->firstOrFail();
+
+        // 11:00 WITA (Kalimantan Timur, UTC+8) harus tersimpan sebagai 03:00 UTC.
+        $this->assertEquals('2026-11-29 03:00:00', $reading->measured_at->format('Y-m-d H:i:s'));
+        $this->assertEquals(76, $reading->aqi_value);
+        $this->assertEquals('Sedang', $reading->aqi_category);
+        $this->assertEquals('O3', $reading->critical_pollutant);
+        $this->assertEquals(6.25, (float) $reading->value);
     }
 
     public function test_air_quality_sync_success_with_active_stations(): void

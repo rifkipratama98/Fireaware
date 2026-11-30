@@ -18,6 +18,11 @@ class Province extends Model
         return $this->hasMany(Hotspot::class);
     }
 
+    public function airQualityStations(): HasMany
+    {
+        return $this->hasMany(AirQualityStation::class);
+    }
+
     /** @return BelongsToMany<InformationItem, $this> */
     public function informationItems(): BelongsToMany
     {

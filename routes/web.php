@@ -15,6 +15,7 @@ use App\Http\Controllers\EducationController;
 use App\Http\Controllers\GuideController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\HotspotMapController;
+use App\Http\Controllers\WindController;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +33,12 @@ Route::get('/api/ringkasan', [HomeController::class, 'summary'])->name('home.sum
 
 // Endpoint data titik panas untuk peta Leaflet
 Route::get('/api/hotspot-map/data', [HotspotMapController::class, 'data'])->name('hotspot.map.data');
+
+// Endpoint telemetri kecepatan & arah angin (Open-Meteo dengan cache server 30 menit)
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/api/wind/indonesia', [WindController::class, 'indonesia'])->name('wind.indonesia');
+    Route::get('/api/wind/point', [WindController::class, 'point'])->name('wind.point');
+});
 
 // Halaman Panduan Keselamatan
 Route::get('/panduan', [GuideController::class, 'index'])->name('guides.index');

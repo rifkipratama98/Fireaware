@@ -132,34 +132,36 @@ export function LiquidGlassNavbar({ onOpenAlertModal }) {
                     </div>
 
                     {/* Mobile Menu Toggle Button */}
-                    <div className="flex lg:hidden items-center gap-1.5">
+                    <div className="flex lg:hidden items-center gap-1">
                         <Link
                             href={user ? '/admin' : '/admin/login'}
-                            className="p-2 rounded-xl text-[#F8F9FA] hover:bg-white/10"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#F8F9FA] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
                             aria-label={user ? 'Dashboard Admin' : 'Login Admin'}
                             title={user ? 'Dashboard Admin' : 'Login Admin'}
                         >
                             {user ? (
-                                <Shield className="w-4 h-4 text-[#52B788]" />
+                                <Shield className="w-4 h-4 text-[#52B788]" aria-hidden="true" />
                             ) : (
-                                <LogIn className="w-4 h-4 text-[#F8F9FA]/90" />
+                                <LogIn className="w-4 h-4 text-[#F8F9FA]/90" aria-hidden="true" />
                             )}
                         </Link>
                         <button
                             type="button"
                             onClick={onOpenAlertModal}
-                            className="p-2 rounded-xl text-[#F8F9FA] hover:bg-white/10"
-                            aria-label="Peringatan bahaya"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#F8F9FA] hover:bg-white/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+                            aria-label="Pengaturan peringatan bahaya"
                         >
-                            <Bell className="w-4 h-4 text-[#F4A261]" />
+                            <Bell className="w-4 h-4 text-[#F4A261]" aria-hidden="true" />
                         </button>
                         <button
                             type="button"
                             onClick={() => setMobileOpen(true)}
-                            className="p-2 rounded-xl text-[#F8F9FA] hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[#E05A2B]"
-                            aria-label="Buka menu navigasi"
+                            aria-expanded={mobileOpen}
+                            aria-controls="mobile-nav-drawer"
+                            className="min-h-[44px] px-3 inline-flex items-center gap-1.5 rounded-xl text-xs font-bold text-[#F8F9FA] bg-white/10 hover:bg-white/15 border border-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
                         >
-                            <Menu className="w-5 h-5" />
+                            <Menu className="w-4 h-4" aria-hidden="true" />
+                            <span>Menu</span>
                         </button>
                     </div>
                 </nav>

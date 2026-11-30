@@ -12,7 +12,7 @@ class AirQualityReading extends Model
 
     protected $fillable = [
         'air_quality_station_id', 'pollutant', 'value', 'unit',
-        'aqi_value', 'aqi_category', 'standard',
+        'aqi_value', 'aqi_category', 'critical_pollutant', 'standard',
         'measured_at', 'fetched_at', 'source',
     ];
 

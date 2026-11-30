@@ -14,11 +14,8 @@ export function HotspotMapPreview({
             activeProvince={activeProvince}
             defaultActiveLayers={{
                 fires: true,
-                aqi: true,
-                wind: true,
-                heatmap: true,
-                shelters: false,
-                indoor: false,
+                ispu: true,
+                heatmap: false,
             }}
             heightClass={className || 'h-[400px] sm:h-[460px]'}
         />

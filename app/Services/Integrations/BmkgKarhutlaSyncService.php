@@ -6,9 +6,9 @@ use App\Models\Announcement;
 use App\Models\Province;
 use App\Models\SyncLog;
 use App\Services\Integrations\Contracts\SyncServiceInterface;
+use App\Services\Integrations\Support\IntegrationHttp;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -87,7 +87,11 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
         $url = (string) config('services.bmkg.karhutla_url');
 
         try {
-            $response = Http::timeout(12)->retry(2, 500, throw: false)->get($url);
+            $response = IntegrationHttp::client()
+                ->connectTimeout(8)
+                ->timeout(12)
+                ->retry(2, 500, throw: false)
+                ->get($url);
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
 
             if (! $response->successful()) {
@@ -100,10 +104,19 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
             return $this->parseAndStoreData($response, $log, $startTime);
         } catch (ConnectionException $e) {
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
-            $msg = 'Batas waktu koneksi (timeout) terlampaui saat menghubungi server BMKG.';
-            $log->update(['status' => SyncLog::STATUS_TIMEOUT, 'completed_at' => now(), 'duration_ms' => $durationMs, 'error_message' => $msg]);
-            Log::warning('BMKG Karhutla sync timeout.', ['error' => $e->getMessage()]);
-            return SyncResult::timeout(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
+            if (IntegrationHttp::isTimeoutException($e)) {
+                $msg = 'Batas waktu koneksi (timeout) terlampaui saat menghubungi server BMKG.';
+                $log->update(['status' => SyncLog::STATUS_TIMEOUT, 'completed_at' => now(), 'duration_ms' => $durationMs, 'error_message' => $msg]);
+                Log::warning('BMKG Karhutla sync timeout.', ['error' => $e->getMessage()]);
+                return SyncResult::timeout(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
+            }
+
+            $msg = IntegrationHttp::isSslException($e)
+                ? 'Verifikasi sertifikat SSL/TLS gagal saat menghubungi server BMKG. Pastikan CA bundle (curl.cainfo) terkonfigurasi.'
+                : 'Gagal terhubung ke server BMKG: ' . substr($e->getMessage(), 0, 180);
+            $log->update(['status' => SyncLog::STATUS_FAILED, 'completed_at' => now(), 'duration_ms' => $durationMs, 'error_message' => $msg]);
+            Log::warning('BMKG Karhutla sync connection failed.', ['error' => $e->getMessage()]);
+            return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
         } catch (Throwable $e) {
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
             $msg = 'Terjadi kesalahan sistem saat sinkronisasi data BMKG: ' . $e->getMessage();

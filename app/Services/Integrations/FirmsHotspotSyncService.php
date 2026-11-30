@@ -6,10 +6,10 @@ use App\Models\Hotspot;
 use App\Models\Province;
 use App\Models\SyncLog;
 use App\Services\Integrations\Contracts\SyncServiceInterface;
+use App\Services\Integrations\Support\IntegrationHttp;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -19,7 +19,7 @@ class FirmsHotspotSyncService implements SyncServiceInterface
     public const SOURCE_NAME = 'NASA FIRMS (Titik Panas Satelit)';
     public const PROVIDER_NAME = 'NASA FIRMS / VIIRS & MODIS NRT Telemetry';
     public const ICON = 'bi-fire';
-    public const DEFAULT_AREA = '108.5,-4.5,119.5,4.5';
+    public const DEFAULT_AREA = '94.0,-11.5,142.0,7.0';
 
     public function getSourceKey(): string
     {
@@ -93,7 +93,11 @@ class FirmsHotspotSyncService implements SyncServiceInterface
         $endpoint = "{$baseUrl}/{$mapKey}/{$source}/{$area}/{$dayRange}";
 
         try {
-            $response = Http::timeout(15)->retry(2, 500, throw: false)->get($endpoint);
+            $response = IntegrationHttp::client()
+                ->connectTimeout(10)
+                ->timeout(30)
+                ->retry(2, 500, throw: false)
+                ->get($endpoint);
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
 
             if (! $response->successful()) {
@@ -111,23 +115,36 @@ class FirmsHotspotSyncService implements SyncServiceInterface
                 return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $sanitized, $log);
             }
 
-            return $this->processCsvBody($csvBody, $source, $log, $startTime, $durationMs);
+            return $this->processCsvBody($csvBody, $source, $area, $log, $startTime, $durationMs);
         } catch (ConnectionException $e) {
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
-            $msg = 'Batas waktu koneksi (timeout) terlampaui saat menghubungi server NASA FIRMS.';
-            $log->update(['status' => SyncLog::STATUS_TIMEOUT, 'completed_at' => now(), 'duration_ms' => $durationMs, 'error_message' => $msg]);
-            Log::warning('NASA FIRMS sync timeout.', ['error' => $e->getMessage()]);
-            return SyncResult::timeout(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
+            $sanitizedRaw = $this->sanitizeErrorMessage($e->getMessage(), $mapKey);
+
+            if (IntegrationHttp::isTimeoutException($e)) {
+                $msg = 'Batas waktu koneksi (timeout) terlampaui saat menghubungi server NASA FIRMS.';
+                $log->update(['status' => SyncLog::STATUS_TIMEOUT, 'completed_at' => now(), 'duration_ms' => $durationMs, 'error_message' => $msg]);
+                Log::warning('NASA FIRMS sync timeout.', ['error' => $sanitizedRaw]);
+                return SyncResult::timeout(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
+            }
+
+            $msg = IntegrationHttp::isSslException($e)
+                ? 'Verifikasi sertifikat SSL/TLS gagal saat menghubungi NASA FIRMS. Pastikan CA bundle (curl.cainfo) terkonfigurasi.'
+                : 'Gagal terhubung ke server NASA FIRMS: ' . substr($sanitizedRaw, 0, 180);
+
+            $log->update(['status' => SyncLog::STATUS_FAILED, 'completed_at' => now(), 'duration_ms' => $durationMs, 'error_message' => $msg]);
+            Log::warning('NASA FIRMS sync connection failed.', ['error' => $sanitizedRaw]);
+            return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
         } catch (Throwable $e) {
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
-            $msg = 'Kesalahan saat sinkronisasi data NASA FIRMS: ' . $this->sanitizeErrorMessage($e->getMessage(), $mapKey);
+            $sanitizedRaw = $this->sanitizeErrorMessage($e->getMessage(), $mapKey);
+            $msg = 'Kesalahan saat sinkronisasi data NASA FIRMS: ' . $sanitizedRaw;
             $log->update(['status' => SyncLog::STATUS_FAILED, 'completed_at' => now(), 'duration_ms' => $durationMs, 'error_message' => $msg]);
-            Log::error('NASA FIRMS sync exception.', ['error' => $e->getMessage()]);
+            Log::error('NASA FIRMS sync exception.', ['error' => $sanitizedRaw]);
             return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
         }
     }
 
-    private function processCsvBody(string $csvBody, string $source, SyncLog $log, float $startTime, int $durationMs): SyncResult
+    private function processCsvBody(string $csvBody, string $source, string $area, SyncLog $log, float $startTime, int $durationMs): SyncResult
     {
         $lines = preg_split('/\r\n|\r|\n/', $csvBody);
         if (! $lines || count($lines) <= 1) {
@@ -139,11 +156,13 @@ class FirmsHotspotSyncService implements SyncServiceInterface
                 'observation_at' => now(),
                 'completed_at' => now(),
                 'duration_ms' => $durationMs,
-                'payload_summary' => 'Tidak ada titik panas aktif terdeteksi untuk area Kalimantan.',
+                'payload_summary' => 'Tidak ada titik panas aktif terdeteksi untuk wilayah Indonesia.',
             ]);
 
             return SyncResult::success(self::SOURCE_KEY, self::SOURCE_NAME, 0, 0, 0, now(), $log, '0 titik panas terdeteksi.');
         }
+
+        [$minLng, $minLat, $maxLng, $maxLat] = $this->parseAreaBounds($area);
 
         $header = str_getcsv(array_shift($lines));
         $header = array_map(fn ($h) => strtolower(trim((string) $h)), $header);
@@ -173,7 +192,7 @@ class FirmsHotspotSyncService implements SyncServiceInterface
             $lat = (float) $data['latitude'];
             $lng = (float) $data['longitude'];
 
-            if ($lat < -4.5 || $lat > 4.5 || $lng < 108.5 || $lng > 119.5) {
+            if ($lat < $minLat || $lat > $maxLat || $lng < $minLng || $lng > $maxLng) {
                 continue;
             }
 
@@ -218,6 +237,10 @@ class FirmsHotspotSyncService implements SyncServiceInterface
                 ]);
                 $added++;
             }
+        }
+
+        if ($added > 0 || $updated > 0) {
+            Hotspot::query()->where('source', 'demo')->delete();
         }
 
         Cache::forget('hotspot.map.data');
@@ -276,15 +299,35 @@ class FirmsHotspotSyncService implements SyncServiceInterface
             'last_sync_at' => $lastLog?->completed_at ?? $lastLog?->created_at,
             'last_observation_at' => $lastLog?->observation_at ?? ($latestDetection ? Carbon::parse($latestDetection) : null),
             'last_log' => $lastLog,
-            'records_count' => $totalRecords > 0 ? $totalRecords : $fallbackTotal,
+            'records_count' => $totalRecords,
             'records_added_last' => $lastLog?->records_added ?? 0,
             'records_updated_last' => $lastLog?->records_updated ?? 0,
             'errors' => $errors,
             'meta' => [
-                'Cakupan Wilayah' => 'Batas Koordinat Kalimantan',
+                'Cakupan Wilayah' => 'Seluruh Indonesia (' . config('services.firms.area', self::DEFAULT_AREA) . ')',
                 'Sensor Utama' => config('services.firms.source', 'VIIRS_SNPP_NRT'),
             ],
         ];
+    }
+
+    /**
+     * Parse kotak koordinat "west,south,east,north" dengan fallback batas Indonesia.
+     *
+     * @return array{0:float,1:float,2:float,3:float}
+     */
+    private function parseAreaBounds(string $area): array
+    {
+        $parts = array_map('trim', explode(',', $area));
+        if (count($parts) === 4 && collect($parts)->every(fn ($p) => is_numeric($p))) {
+            $minLng = min((float) $parts[0], (float) $parts[2]);
+            $maxLng = max((float) $parts[0], (float) $parts[2]);
+            $minLat = min((float) $parts[1], (float) $parts[3]);
+            $maxLat = max((float) $parts[1], (float) $parts[3]);
+
+            return [$minLng, $minLat, $maxLng, $maxLat];
+        }
+
+        return [94.0, -11.5, 142.0, 7.0];
     }
 
     private function deriveSyncStatus(?SyncLog $lastLog): string

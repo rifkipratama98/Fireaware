@@ -26,13 +26,13 @@ export function Footer() {
                             </div>
                         </Link>
 
-                        <p className="mt-4 text-sm text-[#F8F9FA]/70 leading-relaxed max-w-md">
-                            Platform informasi lingkungan dan sistem pemantauan terpadu kebakaran hutan dan lahan di seluruh Indonesia. Mendukung deteksi cepat titik panas satelit, pemantauan indeks ISPU/AQI, arah angin, dan edukasi mitigasi masyarakat.
+                        <p className="mt-4 text-sm text-[#F8F9FA]/80 leading-relaxed max-w-md">
+                            Platform informasi lingkungan dan sistem pemantauan terpadu kebakaran hutan dan lahan di seluruh Indonesia. Mendukung deteksi titik panas satelit, pemantauan resmi indeks ISPU KLHK, serta edukasi mitigasi masyarakat.
                         </p>
 
                         <div className="mt-5 flex items-start gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 max-w-md">
-                            <ShieldCheck className="w-5 h-5 text-[#52B788] shrink-0 mt-0.5" />
-                            <div className="text-xs leading-relaxed text-[#F8F9FA]/80">
+                            <ShieldCheck className="w-5 h-5 text-[#52B788] shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="text-xs leading-relaxed text-[#F8F9FA]/85">
                                 <strong className="text-[#F8F9FA] block font-semibold">
                                     Data Terpadu Seluruh Indonesia
                                 </strong>
@@ -114,26 +114,26 @@ export function Footer() {
                         <h4 className="text-xs font-bold uppercase tracking-wider text-[#F4A261] mb-4">
                             Wilayah Pemantauan
                         </h4>
-                        <p className="text-xs text-[#F8F9FA]/60 leading-relaxed mb-4">
-                            Kalimantan Barat, Kalimantan Tengah, Kalimantan Selatan, Kalimantan Timur, dan Kalimantan Utara.
+                        <p className="text-xs text-[#F8F9FA]/75 leading-relaxed mb-4">
+                            Seluruh provinsi di Indonesia, dari Sumatera, Jawa, Kalimantan, Sulawesi, Bali, Nusa Tenggara, hingga Maluku dan Papua.
                         </p>
-                        <div className="space-y-2 text-xs text-[#F8F9FA]/80">
+                        <div className="space-y-2 text-xs text-[#F8F9FA]/85">
                             <div className="flex items-center gap-2">
-                                <Mail className="w-4 h-4 text-[#E05A2B]" />
+                                <Mail className="w-4 h-4 text-[#F4A261]" aria-hidden="true" />
                                 <span>halo@fireaware.id</span>
                             </div>
                             <div className="flex items-center gap-2">
-                                <MapPin className="w-4 h-4 text-[#E05A2B]" />
-                                <span>Banjarmasin, Kalimantan Selatan</span>
+                                <MapPin className="w-4 h-4 text-[#F4A261]" aria-hidden="true" />
+                                <span>Indonesia</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Bottom Bar */}
-                <div className="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#F8F9FA]/50">
+                <div className="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#F8F9FA]/70">
                     <p>
-                        &copy; {new Date().getFullYear()} FireAware Kalimantan. Sistem Informasi &amp; Peringatan Dini Karhutla.
+                        &copy; {new Date().getFullYear()} FireAware Indonesia. Sistem Informasi &amp; Peringatan Dini Karhutla.
                     </p>
                     <div className="flex items-center gap-4">
                         <span>Pencegahan Kebakaran Berkelanjutan</span>

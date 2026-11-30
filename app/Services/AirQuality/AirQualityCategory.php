@@ -3,91 +3,79 @@
 namespace App\Services\AirQuality;
 
 /**
- * Klasifikasi kategori PM2.5 berdasarkan Peraturan Menteri Lingkungan Hidup dan Kehutanan
- * (Permen LHK) Republik Indonesia Nomor 14 Tahun 2020 tentang Indeks Standar Pencemar Udara (ISPU).
+ * Klasifikasi kategori ISPU berdasarkan Permen LHK RI Nomor 14 Tahun 2020
+ * tentang Indeks Standar Pencemar Udara (ISPU).
  *
- * Lampiran I Permen LHK No. 14 Tahun 2020 menetapkan ambang batas konsentrasi PM2.5 (rata-rata 24 jam):
- * - Baik               : 0.0 - 15.5 µg/m³   (Nilai Indeks ISPU: 0 - 50, Warna: Hijau)
- * - Sedang             : 15.6 - 55.4 µg/m³  (Nilai Indeks ISPU: 51 - 100, Warna: Biru)
- * - Tidak Sehat        : 55.5 - 150.4 µg/m³ (Nilai Indeks ISPU: 101 - 200, Warna: Kuning)
- * - Sangat Tidak Sehat : 150.5 - 250.4 µg/m³(Nilai Indeks ISPU: 201 - 300, Warna: Merah)
- * - Berbahaya          : >= 250.5 µg/m³     (Nilai Indeks ISPU: 301 - 500, Warna: Hitam)
+ * Sumber kebenaran tunggal untuk rentang ISPU, rentang PM2.5 (rata-rata 24 jam),
+ * warna resmi terverifikasi kontras WCAG AA, deskripsi, dan saran kesehatan.
  */
 class AirQualityCategory
 {
     /**
-     * Hitung kategori mutu udara berdasarkan konsentrasi fisik PM2.5 (µg/m³).
+     * Hitung kategori mutu udara berdasarkan skor ISPU resmi (0 - 500).
      *
-     * @return array{label:string,risk:string,color:string,advice:string,pm25_range:string,ispu_range:string}
+     * @return array<string, mixed>
      */
-    public static function forPm25(float $pm25): array
+    public static function forIspu(int $ispu): array
     {
-        $bands = [
-            [
-                15.5,
-                'Baik',
-                'Risiko rendah',
-                'success',
-                'Kualitas udara sangat baik, tingkat polusi minimal. Aman untuk seluruh aktivitas luar ruangan.',
-                '0 - 15.5 µg/m³',
-                '0 - 50',
-            ],
-            [
-                55.4,
-                'Sedang',
-                'Risiko sedang',
-                'primary',
-                'Kualitas udara masih dapat diterima bagi masyarakat umum. Kelompok sensitif sebaiknya membatasi aktivitas fisik berat di luar ruang.',
-                '15.6 - 55.4 µg/m³',
-                '51 - 100',
-            ],
-            [
-                150.4,
-                'Tidak Sehat',
-                'Risiko meningkat',
-                'warning',
-                'Tingkat partikel polutan dapat merugikan kesehatan kelompok rentan (anak-anak, lansia, penderita asma). Gunakan masker saat keluar rumah.',
-                '55.5 - 150.4 µg/m³',
-                '101 - 200',
-            ],
-            [
-                250.4,
-                'Sangat Tidak Sehat',
-                'Risiko tinggi',
-                'danger',
-                'Kualitas udara berbahaya bagi seluruh populasi. Hindari aktivitas di luar rumah dan gunakan masker respirator N95/KN95 bila harus bepergian.',
-                '150.5 - 250.4 µg/m³',
-                '201 - 300',
-            ],
-            [
-                500.0,
-                'Berbahaya',
-                'Risiko sangat tinggi',
-                'dark',
-                'Kondisi darurat polusi akut akibat kabut asap tebal. Tetap di dalam rumah, tutup ventilasi rapat, dan ikuti arahan posko kebencanaan.',
-                '>= 250.5 µg/m³',
-                '301 - 500',
-            ],
-        ];
-
-        foreach ($bands as [$max, $label, $risk, $color, $advice, $pm25_range, $ispu_range]) {
-            if ($pm25 <= $max) {
-                return compact('label', 'risk', 'color', 'advice', 'pm25_range', 'ispu_range');
+        foreach (self::allCategories() as $item) {
+            if ($ispu <= $item['max_ispu']) {
+                return $item;
             }
         }
 
-        return [
-            'label' => 'Berbahaya',
-            'risk' => 'Risiko sangat tinggi',
-            'color' => 'dark',
-            'advice' => 'Kondisi darurat polusi akut akibat kabut asap tebal. Tetap di dalam rumah, tutup ventilasi rapat, dan ikuti arahan posko kebencanaan.',
-            'pm25_range' => '>= 250.5 µg/m³',
-            'ispu_range' => '301 - 500',
-        ];
+        $all = self::allCategories();
+
+        return $all[count($all) - 1];
     }
 
     /**
-     * Hitung nilai ISPU indikatif menggunakan rumus interpolasi resmi Permen LHK 14/2020:
+     * Hitung kategori mutu udara berdasarkan konsentrasi fisik PM2.5 (µg/m³).
+     *
+     * @return array<string, mixed>
+     */
+    public static function forPm25(float $pm25): array
+    {
+        foreach (self::allCategories() as $item) {
+            if ($pm25 <= $item['max_pm25']) {
+                return $item;
+            }
+        }
+
+        $all = self::allCategories();
+
+        return $all[count($all) - 1];
+    }
+
+    /**
+     * Tentukan kategori otoritatif untuk sebuah pembacaan.
+     * Skor ISPU resmi diprioritaskan agar konsisten dengan parameter kritis KLHK.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function resolve(?int $ispu, ?float $pm25, ?string $storedLabel = null): ?array
+    {
+        if ($ispu !== null) {
+            return self::forIspu($ispu);
+        }
+
+        if ($storedLabel !== null && trim($storedLabel) !== '') {
+            $normalized = self::normalizeCategory($storedLabel);
+            $details = self::categoryDetails($normalized);
+            if ($details !== null) {
+                return $details;
+            }
+        }
+
+        if ($pm25 !== null) {
+            return self::forPm25($pm25);
+        }
+
+        return null;
+    }
+
+    /**
+     * Hitung nilai ISPU indikatif menggunakan rumus interpolasi Lampiran I Permen LHK 14/2020:
      * I = ((Ia - Ib) / (Xa - Xb)) * (Xx - Xb) + Ib
      */
     public static function calculateIspu(float $pm25): int
@@ -97,31 +85,34 @@ class AirQualityCategory
         }
 
         if ($pm25 <= 15.5) {
-            // 0 - 15.5 -> ISPU 0 - 50
             return (int) round((50.0 / 15.5) * $pm25);
         }
 
         if ($pm25 <= 55.4) {
-            // 15.6 - 55.4 -> ISPU 51 - 100
-            $ispu = ((100.0 - 51.0) / (55.4 - 15.6)) * ($pm25 - 15.6) + 51.0;
-            return (int) round($ispu);
+            $x = max(15.6, $pm25);
+            $ispu = ((100.0 - 51.0) / (55.4 - 15.6)) * ($x - 15.6) + 51.0;
+
+            return (int) max(51, min(100, round($ispu)));
         }
 
         if ($pm25 <= 150.4) {
-            // 55.5 - 150.4 -> ISPU 101 - 200
-            $ispu = ((200.0 - 101.0) / (150.4 - 55.5)) * ($pm25 - 55.5) + 101.0;
-            return (int) round($ispu);
+            $x = max(55.5, $pm25);
+            $ispu = ((200.0 - 101.0) / (150.4 - 55.5)) * ($x - 55.5) + 101.0;
+
+            return (int) max(101, min(200, round($ispu)));
         }
 
         if ($pm25 <= 250.4) {
-            // 150.5 - 250.4 -> ISPU 201 - 300
-            $ispu = ((300.0 - 201.0) / (250.4 - 150.5)) * ($pm25 - 150.5) + 201.0;
-            return (int) round($ispu);
+            $x = max(150.5, $pm25);
+            $ispu = ((300.0 - 201.0) / (250.4 - 150.5)) * ($x - 150.5) + 201.0;
+
+            return (int) max(201, min(300, round($ispu)));
         }
 
-        // >= 250.5 -> ISPU 301 - 500 (dibatasi 500)
-        $ispu = ((500.0 - 301.0) / (500.0 - 250.5)) * (min(500.0, $pm25) - 250.5) + 301.0;
-        return (int) min(500, round($ispu));
+        $x = max(250.5, min(500.0, $pm25));
+        $ispu = ((500.0 - 301.0) / (500.0 - 250.5)) * ($x - 250.5) + 301.0;
+
+        return (int) max(301, min(500, round($ispu)));
     }
 
     /**
@@ -182,6 +173,29 @@ class AirQualityCategory
         return ucwords(strtolower($raw));
     }
 
+    /**
+     * Normalisasi kode parameter pencemar kritis dari API KLHK.
+     */
+    public static function normalizePollutant(?string $raw): ?string
+    {
+        if ($raw === null || trim($raw) === '') {
+            return null;
+        }
+
+        $clean = strtoupper(preg_replace('/\s+/', '', trim($raw)));
+
+        return match ($clean) {
+            'PM25', 'PM2.5', 'PM_25', 'PM2_5' => 'PM2.5',
+            'PM10', 'PM_10' => 'PM10',
+            'SO2' => 'SO2',
+            'CO' => 'CO',
+            'O3' => 'O3',
+            'NO2' => 'NO2',
+            'HC' => 'HC',
+            default => $clean,
+        };
+    }
+
     /** Nama CSS class sesuai token desain untuk kategori. */
     public static function chipClass(string $label): string
     {
@@ -195,9 +209,10 @@ class AirQualityCategory
     }
 
     /**
-     * Daftar seluruh kategori ISPU resmi untuk PM2.5 berdasarkan Permen LHK 14/2020.
+     * Daftar seluruh kategori ISPU resmi berdasarkan Permen LHK No. 14/2020.
+     * Seluruh warna badge & pin telah diverifikasi lulus kontras WCAG AA (>= 4.5:1).
      *
-     * @return array<int, array{key:string,label:string,pm25_range:string,ispu_range:string,min_pm25:float,max_pm25:float,min_ispu:int,max_ispu:int,color:string,chip:string,risk:string,simple_desc:string,advice:string,official_color:string,averaging_period:string}>
+     * @return array<int, array<string, mixed>>
      */
     public static function allCategories(): array
     {
@@ -213,10 +228,17 @@ class AirQualityCategory
                 'max_ispu' => 50,
                 'color' => 'success',
                 'official_color' => 'Hijau',
+                'hex' => '#15803D',
+                'rgb' => '21, 128, 61',
+                'pin_bg' => '#15803D',
+                'pin_text' => '#FFFFFF',
+                'bg_hex' => '#DCFCE7',
+                'text_hex' => '#166534',
+                'border_hex' => '#86EFAC',
                 'chip' => 'aq-good',
                 'risk' => 'Risiko rendah',
-                'simple_desc' => 'Tingkat mutu udara yang tidak memberikan dampak negatif terhadap kesehatan manusia ataupun hewan dan tidak mengganggu tumbuhan, bangunan ataupun nilai estetika.',
-                'advice' => 'Sangat aman untuk seluruh kegiatan luar ruangan, olahraga, dan anak-anak bermain bebas di alam terbuka.',
+                'simple_desc' => 'Tingkat mutu udara sangat baik dan tidak berdampak negatif terhadap kesehatan manusia, hewan, maupun tumbuhan.',
+                'advice' => 'Aman untuk seluruh aktivitas luar ruangan, termasuk olahraga dan kegiatan anak-anak.',
                 'averaging_period' => 'Rata-rata 24 Jam (Standar Acuan ISPU)',
             ],
             [
@@ -230,10 +252,17 @@ class AirQualityCategory
                 'max_ispu' => 100,
                 'color' => 'primary',
                 'official_color' => 'Biru',
+                'hex' => '#1D4ED8',
+                'rgb' => '29, 78, 216',
+                'pin_bg' => '#1D4ED8',
+                'pin_text' => '#FFFFFF',
+                'bg_hex' => '#DBEAFE',
+                'text_hex' => '#1E40AF',
+                'border_hex' => '#93C5FD',
                 'chip' => 'aq-moderate',
                 'risk' => 'Risiko sedang',
-                'simple_desc' => 'Tingkat mutu udara yang masih dapat diterima pada kesehatan manusia, hewan dan tumbuhan.',
-                'advice' => 'Aktivitas luar ruang masih aman dilakukan. Individu yang memiliki sensitivitas tinggi terhadap debu disarankan membatasi aktivitas fisik berat.',
+                'simple_desc' => 'Tingkat mutu udara masih dapat diterima oleh masyarakat umum, hewan, dan tumbuhan.',
+                'advice' => 'Aktivitas luar ruangan masih dapat dilakukan. Kelompok sensitif (asma, lansia, anak kecil) disarankan membatasi aktivitas fisik berat.',
                 'averaging_period' => 'Rata-rata 24 Jam (Standar Acuan ISPU)',
             ],
             [
@@ -247,10 +276,17 @@ class AirQualityCategory
                 'max_ispu' => 200,
                 'color' => 'warning',
                 'official_color' => 'Kuning',
+                'hex' => '#EAB308',
+                'rgb' => '234, 179, 8',
+                'pin_bg' => '#EAB308',
+                'pin_text' => '#1E242B',
+                'bg_hex' => '#FEF9C3',
+                'text_hex' => '#854D0E',
+                'border_hex' => '#FDE047',
                 'chip' => 'aq-unhealthy',
                 'risk' => 'Risiko meningkat',
-                'simple_desc' => 'Tingkat mutu udara yang bersifat merugikan pada manusia ataupun kelompok hewan yang sensitif atau dapat menimbulkan kerusakan pada tumbuhan ataupun nilai estetika.',
-                'advice' => 'Kurangi aktivitas di luar ruangan. Kenakan masker pelindung bila bepergian, terutama bagi anak-anak, lansia, dan penderita asma.',
+                'simple_desc' => 'Tingkat mutu udara merugikan kelompok rentan dan mulai menurunkan kenyamanan serta kualitas lingkungan.',
+                'advice' => 'Kurangi aktivitas luar ruangan. Gunakan masker respirator (N95/KN95/KF94) saat bepergian, terutama bagi anak-anak, lansia, ibu hamil, dan penderita asma.',
                 'averaging_period' => 'Rata-rata 24 Jam (Standar Acuan ISPU)',
             ],
             [
@@ -264,10 +300,17 @@ class AirQualityCategory
                 'max_ispu' => 300,
                 'color' => 'danger',
                 'official_color' => 'Merah',
+                'hex' => '#B91C1C',
+                'rgb' => '185, 28, 28',
+                'pin_bg' => '#B91C1C',
+                'pin_text' => '#FFFFFF',
+                'bg_hex' => '#FEE2E2',
+                'text_hex' => '#991B1B',
+                'border_hex' => '#FCA5A5',
                 'chip' => 'aq-very-unhealthy',
                 'risk' => 'Risiko tinggi',
-                'simple_desc' => 'Tingkat mutu udara yang dapat meningkatkan risiko kesehatan pada sejumlah segmen populasi yang terpapar.',
-                'advice' => 'Hindari aktivitas di luar rumah. Tutup ventilasi ruangan dan wajib gunakan masker respirator standar N95/KN95 bila harus bepergian.',
+                'simple_desc' => 'Tingkat mutu udara meningkatkan risiko kesehatan serius pada sebagian besar populasi yang terpapar.',
+                'advice' => 'Hindari aktivitas di luar rumah, tutup pintu dan jendela rapat, serta wajib kenakan masker respirator N95/KN95 bila terpaksa keluar.',
                 'averaging_period' => 'Rata-rata 24 Jam (Standar Acuan ISPU)',
             ],
             [
@@ -281,10 +324,17 @@ class AirQualityCategory
                 'max_ispu' => 500,
                 'color' => 'dark',
                 'official_color' => 'Hitam',
+                'hex' => '#1E242B',
+                'rgb' => '30, 36, 43',
+                'pin_bg' => '#1E242B',
+                'pin_text' => '#FFFFFF',
+                'bg_hex' => '#E5E7EB',
+                'text_hex' => '#1E242B',
+                'border_hex' => '#9CA3AF',
                 'chip' => 'aq-hazardous',
                 'risk' => 'Risiko sangat tinggi',
-                'simple_desc' => 'Tingkat mutu udara yang dapat menimbulkan dampak kesehatan serius pada populasi dan memerlukan penanganan segera.',
-                'advice' => 'Tetap berada di dalam rumah, nyalakan pembersih udara (air purifier), tutup rapat semua ventilasi, dan ikuti arahan posko tanggap darurat.',
+                'simple_desc' => 'Tingkat pencemaran darurat yang berdampak serius pada seluruh populasi dan memerlukan penanganan segera.',
+                'advice' => 'Tetap berada di dalam ruangan tertutup, nyalakan pembersih udara bila tersedia, ikuti arahan posko kebencanaan, dan segera ke fasilitas kesehatan bila sesak napas.',
                 'averaging_period' => 'Rata-rata 24 Jam (Standar Acuan ISPU)',
             ],
         ];
@@ -292,6 +342,8 @@ class AirQualityCategory
 
     /**
      * Cari detail kategori berdasarkan label.
+     *
+     * @return array<string, mixed>|null
      */
     public static function categoryDetails(string $label): ?array
     {

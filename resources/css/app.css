@@ -44,6 +44,176 @@
   --color-status-darurat: #E63946;
 }
 
+/* Base interaction affordances (R-39) & accessible visually-hidden utility */
+@layer base {
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.5rem;
+  background: #1E242B;
+  color: #FFFFFF;
+  font-size: 0.875rem;
+  font-weight: 700;
+  outline: 3px solid #F4A261;
+  outline-offset: 2px;
+}
+
+/* Native <dialog> mobile navigation drawer */
+.mobile-nav-dialog {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.mobile-nav-dialog[open] {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mobile-nav-dialog::backdrop {
+  background: rgba(30, 36, 43, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.mobile-nav-sheet {
+  width: min(20rem, 85dvw);
+  height: 100svh;
+  overflow-y: auto;
+}
+
+/* Responsive province ISPU table with container queries */
+.regional-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 75vh);
+  container-type: inline-size;
+}
+
+.regional-ispu-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.regional-ispu-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+}
+
+@container (width < 640px) {
+  .regional-table-wrapper {
+    max-block-size: none;
+    border: 0;
+  }
+
+  .regional-ispu-table,
+  .regional-ispu-table thead,
+  .regional-ispu-table tbody,
+  .regional-ispu-table tr,
+  .regional-ispu-table th,
+  .regional-ispu-table td {
+    display: block;
+  }
+
+  .regional-ispu-table thead {
+    display: none;
+  }
+
+  .regional-ispu-table {
+    --label-2: "Stasiun Acuan";
+    --label-3: "Skor ISPU";
+    --label-4: "Kategori";
+    --label-5: "PM2.5";
+    --label-6: "Observasi";
+    --label-7: "Aksi";
+  }
+
+  .regional-ispu-table tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid #D1D5DB;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: #FFFFFF;
+  }
+
+  .regional-ispu-table tbody th {
+    position: static;
+    background: #F3F4F6;
+    border-bottom: 1px solid #E5E7EB;
+  }
+
+  .regional-ispu-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    text-align: right;
+    border-bottom: 1px solid #F3F4F6;
+  }
+
+  .regional-ispu-table td:last-child {
+    border-bottom: 0;
+  }
+
+  .regional-ispu-table td::before {
+    font-weight: 600;
+    color: #525866;
+    text-align: left;
+  }
+
+  .regional-ispu-table td:nth-child(2)::before { content: var(--label-2); }
+  .regional-ispu-table td:nth-child(3)::before { content: var(--label-3); }
+  .regional-ispu-table td:nth-child(4)::before { content: var(--label-4); }
+  .regional-ispu-table td:nth-child(5)::before { content: var(--label-5); }
+  .regional-ispu-table td:nth-child(6)::before { content: var(--label-6); }
+  .regional-ispu-table td:nth-child(7)::before { content: var(--label-7); }
+}
+
 /* Liquid Glass Navbar & Surface Tokens */
 .liquid-glass {
   background: rgba(30, 36, 43, 0.72);
@@ -163,21 +333,21 @@
 
 /* Confidence-based fire color & inner ember */
 .gis-marker-fire.high {
-  color: #E05A2B; /* Burnt Orange — high confidence */
+  color: #E05A2B; /* Burnt Orange: high confidence */
 }
 .gis-marker-fire.high .flame-inner {
   fill: #FFE066;
 }
 
 .gis-marker-fire.nominal {
-  color: #F4A261; /* Amber — nominal confidence */
+  color: #F4A261; /* Amber: nominal confidence */
 }
 .gis-marker-fire.nominal .flame-inner {
   fill: #FFF3B0;
 }
 
 .gis-marker-fire.low {
-  color: #52B788; /* Sage Leaf — low confidence */
+  color: #52B788; /* Sage Leaf: low confidence */
 }
 .gis-marker-fire.low .flame-inner {
   fill: #E6FAF6;
@@ -354,43 +524,48 @@
   border-top-color: rgba(30, 36, 43, 0.94) !important;
 }
 
-/* Reduced motion accessibility */
-@media (prefers-reduced-motion: reduce) {
-  .gis-hotspot-container,
-  .gis-cluster-wrapper,
-  .aqi-pin-pulse {
-    transition: none !important;
-    animation: none !important;
+/* Opt in to non-essential motion only when user has no reduced-motion preference */
+@media (prefers-reduced-motion: no-preference) {
+  .gis-hotspot-container {
+    transition: transform 0.16s ease-out;
+  }
+  .gis-cluster-wrapper {
+    transition: transform 0.18s cubic-bezier(0.2, 0, 0.2, 1);
+  }
+  .aqi-pin-container,
+  .unified-fire-pin-container {
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
-/* ========================================================
-   AQI INDONESIA INTERACTIVE MAP STYLING (IQAIR-INSPIRED)
-   ======================================================== */
-.aqi-pin-marker {
+/* ISPU Indonesia Interactive Map Styling */
+.aqi-pin-marker,
+.ispu-cluster-marker,
+.unified-fire-marker,
+.wind-vector-marker,
+.zoom-earth-city-wind-marker,
+.zoom-earth-click-target-marker {
   background: transparent !important;
   border: none !important;
 }
 
 .aqi-pin-container {
   position: relative;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transform: translate3d(0, 0, 0);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .aqi-pin-container:hover {
-  transform: scale(1.18);
+  transform: scale(1.14);
   z-index: 9999 !important;
 }
 
 .aqi-pin-container.selected {
-  transform: scale(1.28);
+  transform: scale(1.24);
   z-index: 10000 !important;
 }
 
@@ -399,205 +574,216 @@
   height: 34px;
   border-radius: 50%;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #FFFFFF;
   font-family: var(--font-display, sans-serif);
   font-weight: 800;
   font-size: 11px;
   line-height: 1;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), 0 0 0 2px rgba(255, 255, 255, 0.95);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3), 0 0 0 2px #FFFFFF;
   position: relative;
   user-select: none;
-  transition: box-shadow 0.2s ease;
 }
 
 .aqi-pin-container.selected .aqi-pin-bubble {
-  box-shadow: 0 0 0 3px #FFFFFF, 0 0 16px rgba(255, 255, 255, 0.8), 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px #1E242B, 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
-.aqi-pin-badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 14px;
-  height: 14px;
+.ispu-cluster-bubble {
   border-radius: 50%;
-  background: #1E242B;
-  border: 1.5px solid #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  font-family: var(--font-display, sans-serif);
+  font-weight: 800;
+  font-size: 12px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35), 0 0 0 2.5px #FFFFFF, 0 0 0 4.5px rgba(30, 36, 43, 0.3);
+  user-select: none;
 }
 
-.aqi-pin-pulse {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 34px;
-  height: 34px;
-  margin-top: -17px;
-  margin-left: -17px;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0;
-  border-width: 2px;
-  border-style: solid;
-}
-
-.aqi-pin-container.high-hazard .aqi-pin-pulse {
-  animation: aqi-ring-pulse 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
-}
-
-@keyframes aqi-ring-pulse {
-  0% {
-    transform: scale(0.9);
-    opacity: 0.8;
-  }
-  60% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-}
-
-/* Custom Leaflet Dark Glass for AQI map */
-.aqi-leaflet-control {
-  background: rgba(30, 36, 43, 0.92);
-  color: #F8F9FA;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
-}
-
-/* ========================================================
-   UNIFIED INDONESIA MAP (IQAIR DUAL-LAYER STYLING)
-   ======================================================== */
 .unified-fire-pin-container {
   position: relative;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transform: translate3d(0, 0, 0);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.unified-fire-pin-container:hover {
-  transform: scale(1.22);
+.unified-fire-pin-container:hover,
+.unified-fire-pin-container.selected {
+  transform: scale(1.2);
   z-index: 10000 !important;
 }
 
 .unified-fire-bubble {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #EF4444 0%, #DC2626 55%, #991B1B 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.45), 0 0 0 2px #FFFFFF;
-  position: relative;
-  z-index: 2;
-}
-
-.unified-fire-pulse {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 32px;
-  height: 32px;
-  margin-top: -16px;
-  margin-left: -16px;
-  border-radius: 50%;
-  pointer-events: none;
-  border: 2px solid rgba(239, 68, 68, 0.85);
-  animation: unified-fire-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
-  z-index: 1;
-}
-
-@keyframes unified-fire-ring {
-  0% {
-    transform: scale(0.9);
-    opacity: 0.85;
-  }
-  60% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-
-.unified-shelter-bubble {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #0284C7;
+  background: #B91C1C;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.4), 0 0 0 2px #FFFFFF;
-  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(185, 28, 28, 0.45), 0 0 0 2px #FFFFFF;
 }
 
-.unified-indoor-bubble {
-  width: 30px;
-  height: 30px;
+/* Wind Vector Arrow Pills on Map */
+.wind-vector-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wind-vector-container {
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+.wind-vector-container:hover,
+.wind-vector-container.selected {
+  transform: scale(1.14);
+  z-index: 9500 !important;
+}
+
+.wind-vector-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 9999px;
+  font-family: var(--font-sans, sans-serif);
+  font-weight: 800;
+  font-size: 10.5px;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32), 0 0 0 1.5px #FFFFFF;
+  user-select: none;
+}
+
+.wind-vector-container.selected .wind-vector-pill {
+  box-shadow: 0 0 0 2.5px #FFFFFF, 0 0 0 4.5px #1E242B, 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* Zoom Earth Style City Wind Value Badges ("Values" Overlay) */
+.ze-city-wind-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ze-city-wind-wrap {
+    transition: transform 0.16s ease-out;
+  }
+}
+
+.ze-city-wind-wrap:hover,
+.ze-city-wind-wrap.selected {
+  transform: scale(1.12);
+  z-index: 9600 !important;
+}
+
+.ze-city-name {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(17, 24, 32, 0.86);
+  color: #FFFFFF;
+  font-family: var(--font-sans, sans-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.ze-city-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-family: var(--font-sans, sans-serif);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 0 1.5px rgba(17, 24, 32, 0.55);
+}
+
+.ze-city-wind-wrap.selected .ze-city-pill {
+  box-shadow: 0 0 0 2.5px #FFFFFF, 0 0 0 4.5px #111820, 0 6px 14px rgba(0, 0, 0, 0.55);
+}
+
+/* Zoom Earth Clicked Coordinate Target Ring Marker */
+.ze-click-target-ring {
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: #6366F1;
+  background: rgba(255, 255, 255, 0.28);
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 0 0 2px rgba(17, 24, 32, 0.75), 0 3px 10px rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(99, 102, 241, 0.4), 0 0 0 2px #FFFFFF;
-  color: #FFFFFF;
 }
 
-/* Floating Filter Pills on Map (IQAir Styled) */
+.ze-click-target-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #111820;
+  box-shadow: 0 0 0 1.5px #FFFFFF;
+}
+
+/* Layer filter toggle controls on map */
 .iqair-filter-pill {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 6px 12px;
-  border-radius: 9999px;
-  font-size: 11px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 0.5rem;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
   user-select: none;
-  backdrop-filter: blur(8px);
+}
+
+@media (pointer: coarse) {
+  .iqair-filter-pill {
+    min-height: 44px;
+  }
+}
+
+.iqair-filter-pill:focus-visible {
+  outline: 2px solid #1E242B;
+  outline-offset: 2px;
 }
 
 .iqair-filter-pill.active {
-  background: rgba(37, 99, 235, 0.95);
+  background: #1E242B;
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid #1E242B;
 }
 
 .iqair-filter-pill.inactive {
-  background: rgba(255, 255, 255, 0.92);
-  color: #374151;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  background: #F9FAFB;
+  color: #1E242B;
+  border: 1px solid #D1D5DB;
 }
 
 .iqair-filter-pill.inactive:hover {
-  background: #FFFFFF;
-  color: #111827;
+  background: #E5E7EB;
 }
 
 /* Print and document capture stability */

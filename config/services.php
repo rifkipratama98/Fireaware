@@ -42,20 +42,25 @@ return [
 
     'ispu' => [
         'url' => env('KLHK_ISPU_API_URL', 'https://ispu.kemenlh.go.id/apiweb'),
-        'token' => env('KLHK_ISPU_TOKEN', 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJ0eXBlIjoiaXNwdS5rZW1lbmxoLmdvLmlkIiwia2V5IjoiRlB4ZnFSQzlKTzY1ZmpxRiIsInNlY3JldCI6Ijk1M2Q0NzZhLTllMDktNDQzNy05OGQ1LTg4ODQwYmIxOThmMCJ9.bkluNcKYjhgBor57qU04_LTvnKSSULUIJ8B2IOV20Yvx996vfWJReM7S-NKYIyycJ3WiORm8kqorzl0aTLrWCQ'),
+        'token' => env('KLHK_ISPU_TOKEN'),
     ],
 
     'firms' => [
         'map_key' => env('FIRMS_MAP_KEY'),
         'url' => env('FIRMS_BASE_URL', 'https://firms.modaps.eosdis.nasa.gov/api/area/csv'),
         'source' => env('FIRMS_SOURCE', 'VIIRS_SNPP_NRT'),
-        'area' => env('FIRMS_AREA', '108.5,-4.5,119.5,4.5'),
+        'area' => env('FIRMS_AREA', '94.0,-11.5,142.0,7.0'),
         'day_range' => (int) env('FIRMS_DAY_RANGE', 1),
     ],
 
     'bmkg' => [
         'karhutla_url' => env('BMKG_KARHUTLA_URL'),
         'warning_url' => env('BMKG_WARNING_URL'),
+    ],
+
+    'open_meteo' => [
+        'url' => env('OPEN_METEO_URL', 'https://api.open-meteo.com/v1/forecast'),
+        'cache_ttl' => (int) env('OPEN_METEO_CACHE_TTL', 1800),
     ],
 
 ];

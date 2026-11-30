@@ -32,5 +32,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="KLHK_ISPU_TOKEN" value=""/>
+        <env name="OPENAQ_API_KEY" value=""/>
     </php>
 </phpunit>

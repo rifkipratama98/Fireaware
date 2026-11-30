@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { motion } from 'motion/react';
 import {
     Wind,
     Activity,
@@ -17,215 +16,255 @@ import {
     Building2,
     SlidersHorizontal,
     HelpCircle,
+    AlertTriangle,
+    Search,
+    Info,
+    ArrowUpDown,
 } from 'lucide-react';
 import { PublicLayout } from '@/Layouts/PublicLayout';
 import UnifiedIndonesiaMap from '@/Components/UnifiedIndonesiaMap';
+import { EmptyState } from '@/Components/EmptyState';
+import {
+    ISPU_LEVELS,
+    NO_DATA_STYLE,
+    getIspuCategory,
+    getIspuCategoryByLabel,
+    formatIndonesiaDateTime,
+} from '@/Lib/ispu';
+import { fetchPointWind, seedPointWindCache } from '@/Lib/wind';
+import { WindTelemetryBlock } from '@/Components/WindTelemetryBlock';
 import { cn } from '@/Lib/utils';
 import ChartJS from 'chart.js/auto';
 
 /**
- * Format Waktu Standar WITA (Asia/Makassar)
+ * Pengukur Setengah Lingkaran ISPU (Skala Resmi 0 - 500 Permen LHK No. 14/2020).
+ * Lima segmen busur dipetakan proporsional terhadap batas skor ISPU (0-50, 51-100, 101-200, 201-300, 301-500).
  */
-function formatWitaDateTime(isoString) {
-    if (!isoString) return '-';
-    try {
-        const d = new Date(isoString);
-        if (Number.isNaN(d.getTime())) return '-';
-        return d.toLocaleString('id-ID', {
-            timeZone: 'Asia/Makassar',
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) + ' WITA';
-    } catch {
-        return '-';
-    }
-}
+function IspuSemiCircularGauge({ ispuValue, categoryLabel }) {
+    const numericIspu = ispuValue !== null && ispuValue !== undefined && !Number.isNaN(Number(ispuValue))
+        ? Math.max(0, Math.min(500, Number(ispuValue)))
+        : null;
 
-/**
- * Peta Warna & Kategori Kualitas Udara (Standar Resmi ISPU Indonesia)
- */
-const ISPU_PALETTE = {
-    Baik: {
-        color: '#2A9D8F',
-        bg: '#E6F4EA',
-        border: '#A8DAB5',
-        text: '#137333',
-        badge: 'bg-[#E6F4EA] text-[#137333] border-[#A8DAB5]',
-        pm25_range: '0 - 15.5 µg/m³',
-        ispu_range: '0 - 50',
-        simple_desc: 'Udara sangat bersih dan segar.',
-        advice: 'Sangat aman untuk berolahraga dan berkegiatan di luar rumah bagi seluruh keluarga.',
-        official_color: 'Hijau',
-    },
-    Sedang: {
-        color: '#2563EB',
-        bg: '#E8F0FE',
-        border: '#AECBFA',
-        text: '#1967D2',
-        badge: 'bg-[#E8F0FE] text-[#1967D2] border-[#AECBFA]',
-        pm25_range: '15.6 - 55.4 µg/m³',
-        ispu_range: '51 - 100',
-        simple_desc: 'Udara masih cukup bersih dan wajar.',
-        advice: 'Aman untuk kebanyakan orang. Warga dengan asma atau alergi sebaiknya kurangi aktivitas berat di luar.',
-        official_color: 'Biru',
-    },
-    'Tidak Sehat': {
-        color: '#E05A2B',
-        bg: '#FEF7E0',
-        border: '#FDD663',
-        text: '#B06000',
-        badge: 'bg-[#FEF7E0] text-[#B06000] border-[#FDD663]',
-        pm25_range: '55.5 - 150.4 µg/m³',
-        ispu_range: '101 - 200',
-        simple_desc: 'Udara mulai tercemar kabut asap.',
-        advice: 'Pakai masker saat keluar rumah. Anak-anak, lansia, dan ibu hamil sebaiknya beraktivitas di dalam rumah.',
-        official_color: 'Kuning',
-    },
-    'Sangat Tidak Sehat': {
-        color: '#E63946',
-        bg: '#FCE8E6',
-        border: '#F5A8A2',
-        text: '#C5221F',
-        badge: 'bg-[#FCE8E6] text-[#C5221F] border-[#F5A8A2]',
-        pm25_range: '150.5 - 250.4 µg/m³',
-        ispu_range: '201 - 300',
-        simple_desc: 'Udara sangat kotor dan berbahaya.',
-        advice: 'Hindari aktivitas di luar rumah. Wajib kenakan masker khusus (N95/KN95) jika harus bepergian.',
-        official_color: 'Merah',
-    },
-    Berbahaya: {
-        color: '#1E242B',
-        bg: '#F1F3F4',
-        border: '#DADCE0',
-        text: '#202124',
-        badge: 'bg-[#F1F3F4] text-[#202124] border-[#DADCE0]',
-        pm25_range: 'Lebih dari 250 µg/m³',
-        ispu_range: '301 - 500',
-        simple_desc: 'Tingkat pencemaran parah dan darurat.',
-        advice: 'Bahaya bagi semua orang. Tutup semua jendela, nyalakan pembersih udara, dan segera cari bantuan medis jika sesak napas.',
-        official_color: 'Hitam',
-    },
-};
+    const cat = numericIspu !== null ? getIspuCategory(numericIspu) : NO_DATA_STYLE;
 
-/**
- * Komponen Pengukur Setengah Lingkaran (Gauge Minimalis)
- */
-function SemiCircularGauge({ value }) {
-    const numericValue = typeof value === 'number' && !Number.isNaN(value) ? value : null;
-    const maxScale = 250.5;
-    const clamped = numericValue !== null ? Math.min(Math.max(numericValue, 0), maxScale) : 0;
-    const percentage = numericValue !== null ? clamped / maxScale : 0;
+    // Geometri busur setengah lingkaran: pusat (120, 118), radius 90, sudut 180 deg (kiri) -> 0 deg (kanan).
+    const cx = 120;
+    const cy = 118;
+    const r = 90;
 
-    const radius = 80;
-    const arcLength = Math.PI * radius;
-    const strokeDashoffset = arcLength * (1 - percentage);
+    const polarToCartesian = (value) => {
+        const ratio = Math.max(0, Math.min(1, value / 500));
+        const angleRad = Math.PI * (1 - ratio);
+        return {
+            x: cx + r * Math.cos(angleRad),
+            y: cy - r * Math.sin(angleRad),
+        };
+    };
+
+    const describeArc = (startVal, endVal) => {
+        const start = polarToCartesian(startVal);
+        const end = polarToCartesian(endVal);
+        return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 0 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+    };
+
+    const segments = [
+        { key: 'good', start: 0, end: 50, color: '#15803D' },
+        { key: 'moderate', start: 50, end: 100, color: '#1D4ED8' },
+        { key: 'unhealthy', start: 100, end: 200, color: '#EAB308' },
+        { key: 'very_unhealthy', start: 200, end: 300, color: '#B91C1C' },
+        { key: 'hazardous', start: 300, end: 500, color: '#1E242B' },
+    ];
+
+    const indicatorPoint = numericIspu !== null ? polarToCartesian(numericIspu) : null;
 
     return (
-        <div className="relative flex flex-col items-center justify-center select-none py-2">
+        <div className="relative flex flex-col items-center justify-center py-2">
             <svg
-                viewBox="0 0 210 120"
-                className="w-52 sm:w-60 h-auto overflow-visible"
-                aria-label={numericValue !== null ? `Kadar debu PM2.5: ${numericValue} µg/m³` : 'Data Belum Tersedia'}
+                role="img"
+                viewBox="0 0 240 136"
+                className="w-60 sm:w-72 h-auto overflow-visible"
+                aria-label={
+                    numericIspu !== null
+                        ? `Skor ISPU ${numericIspu}, kategori ${categoryLabel || cat.label}`
+                        : 'Data skor ISPU belum tersedia'
+                }
             >
-                <defs>
-                    <linearGradient id="gaugeGradientEasy" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="#2A9D8F" />
-                        <stop offset="25%" stopColor="#2563EB" />
-                        <stop offset="60%" stopColor="#E05A2B" />
-                        <stop offset="85%" stopColor="#E63946" />
-                        <stop offset="100%" stopColor="#1E242B" />
-                    </linearGradient>
-                </defs>
-
-                {/* Garis Latar Abu-abu */}
-                <path
-                    d="M 25 110 A 80 80 0 0 1 185 110"
-                    fill="none"
-                    stroke="#E5E7EB"
-                    strokeWidth="12"
-                    strokeLinecap="round"
-                />
-
-                {/* Garis Warna Aktif */}
-                {numericValue !== null && (
-                    <motion.path
-                        d="M 25 110 A 80 80 0 0 1 185 110"
+                {/* Latar 5 segmen resmi ISPU */}
+                {segments.map((seg) => (
+                    <path
+                        key={seg.key}
+                        d={describeArc(seg.start, seg.end)}
                         fill="none"
-                        stroke="url(#gaugeGradientEasy)"
-                        strokeWidth="12"
+                        stroke={seg.color}
+                        strokeWidth="14"
+                        strokeLinecap="butt"
+                        opacity={numericIspu !== null ? 0.25 : 0.16}
+                    />
+                ))}
+
+                {/* Progres aktif dari 0 hingga nilai ISPU */}
+                {numericIspu !== null && numericIspu > 0 && (
+                    <path
+                        d={describeArc(0, numericIspu)}
+                        fill="none"
+                        stroke={cat.pinBg}
+                        strokeWidth="14"
                         strokeLinecap="round"
-                        strokeDasharray={arcLength}
-                        initial={{ strokeDashoffset: arcLength }}
-                        animate={{ strokeDashoffset }}
-                        transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
                     />
                 )}
+
+                {/* Penanda posisi akurat di busur */}
+                {indicatorPoint && (
+                    <g>
+                        <circle
+                            cx={indicatorPoint.x}
+                            cy={indicatorPoint.y}
+                            r="9"
+                            fill="#FFFFFF"
+                            stroke={cat.pinBg}
+                            strokeWidth="4"
+                        />
+                    </g>
+                )}
+
+                {/* Label angka skala akurat di sepanjang busur */}
+                <text x="14" y="132" fontSize="10" fontWeight="600" fill="#525866">0</text>
+                <text x="48" y="42" fontSize="10" fontWeight="600" fill="#525866">100</text>
+                <text x="111" y="20" fontSize="10" fontWeight="600" fill="#525866">250</text>
+                <text x="210" y="132" fontSize="10" fontWeight="600" fill="#525866">500</text>
             </svg>
 
-            {/* Nilai Utama */}
-            <div className="absolute top-12 sm:top-14 flex flex-col items-center text-center">
+            <div className="absolute top-14 sm:top-16 flex flex-col items-center text-center">
                 <span className="text-4xl sm:text-5xl font-extrabold font-display tracking-tight text-[#1E242B]">
-                    {numericValue !== null ? numericValue.toFixed(1) : '-'}
+                    {numericIspu !== null ? numericIspu : '-'}
                 </span>
-                <span className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider mt-1">
-                    µg/m³ (Kadar Debu)
+                <span className="text-xs font-bold text-[#525866] uppercase tracking-wider mt-1">
+                    Skor ISPU (0 - 500)
                 </span>
-            </div>
-
-            {/* Label Skala Sederhana */}
-            <div className="w-52 sm:w-60 flex justify-between px-1 text-[10px] font-medium text-[#9CA3AF] mt-2 font-mono">
-                <span>0 (Bersih)</span>
-                <span>55 (Sedang)</span>
-                <span>150+ (Bahaya)</span>
             </div>
         </div>
     );
 }
 
-/**
- * Halaman Kualitas Udara (Bahasa Bersahabat, Mudah Dipahami, Desain Rapi & Modern)
- */
 export default function AirQuality({
     provinces = [],
     activeProvince = null,
+    initialWind = null,
     stations = [],
     mapStations = [],
-    mapHotspots = null,
+    mapHotspots = [],
+    hotspotMeta = { window_days: 7, recent_count: 0, latest_detected_at: null },
     activeStation = null,
+    stationNotFound = false,
+    requestedStationSlug = null,
     latest = null,
-    history = { available: false, points: [], message: null },
+    history = { available: false, points: [], window_label: '7 Hari Terakhir', is_archived_window: false, message: null },
     historyStats = null,
     category = null,
     allCategories = [],
     regionalSummary = [],
     isConfigured = false,
+    syncHealth = null,
     dataSourceName = 'ISPU Net KLHK',
     dataSourceUrl = 'https://ispu.kemenlh.go.id/app/#/peta',
     lastSyncedAt = null,
 }) {
     const [selectedProvSlug, setSelectedProvSlug] = useState(activeProvince?.slug || '');
     const [selectedStationSlug, setSelectedStationSlug] = useState(activeStation?.slug || '');
+    const [stationFilterQuery, setStationFilterQuery] = useState('');
+    const [isNavigating, setIsNavigating] = useState(false);
+
+    // Filter & sort tabel ringkasan provinsi
+    const [summarySearch, setSummarySearch] = useState('');
+    const [summaryCategoryFilter, setSummaryCategoryFilter] = useState('all');
+    const [summarySort, setSummarySort] = useState('ispu_desc');
+
+    const [stationWind, setStationWind] = useState(initialWind);
+    const [stationWindLoading, setStationWindLoading] = useState(false);
+    const [stationWindError, setStationWindError] = useState(null);
+    const [stationWindRetry, setStationWindRetry] = useState(0);
 
     const chartRef = useRef(null);
     const chartInstanceRef = useRef(null);
+    const analysisSectionRef = useRef(null);
 
     useEffect(() => {
         setSelectedProvSlug(activeProvince?.slug || '');
         setSelectedStationSlug(activeStation?.slug || '');
     }, [activeProvince, activeStation]);
 
+    // Muat telemetri angin aktual stasiun aktif (pakai cache SSR bila tersedia, atau ambil asinkron tanpa memblokir SSR).
+    useEffect(() => {
+        if (!activeStation || activeStation.latitude == null || activeStation.longitude == null) {
+            setStationWind(null);
+            setStationWindLoading(false);
+            setStationWindError(null);
+            return;
+        }
+
+        if (initialWind && stationWindRetry === 0) {
+            seedPointWindCache(activeStation.latitude, activeStation.longitude, initialWind);
+            setStationWind(initialWind);
+            setStationWindLoading(false);
+            setStationWindError(null);
+            return;
+        }
+
+        const controller = new AbortController();
+        setStationWindLoading(true);
+        setStationWindError(null);
+
+        fetchPointWind(
+            activeStation.latitude,
+            activeStation.longitude,
+            activeStation.name,
+            controller.signal,
+            stationWindRetry > 0
+        )
+            .then((data) => {
+                setStationWind(data);
+                setStationWindLoading(false);
+            })
+            .catch((err) => {
+                if (err?.name === 'AbortError') return;
+                setStationWind(null);
+                setStationWindError(err?.message || 'Data angin stasiun ini sementara tidak tersedia.');
+                setStationWindLoading(false);
+            });
+
+        return () => controller.abort();
+    }, [activeStation?.id, activeStation?.latitude, activeStation?.longitude, activeStation?.name, initialWind, stationWindRetry]);
+
+    const filteredStationsDropdown = useMemo(() => {
+        const q = stationFilterQuery.trim().toLowerCase();
+        if (!q) return stations;
+        return stations.filter(
+            (s) =>
+                s.name.toLowerCase().includes(q) ||
+                (s.province?.name || '').toLowerCase().includes(q)
+        );
+    }, [stations, stationFilterQuery]);
+
+    const navigateAirQuality = (params, shouldScrollToAnalysis = false) => {
+        setIsNavigating(true);
+        router.get('/kualitas-udara', params, {
+            preserveState: true,
+            preserveScroll: true,
+            onFinish: () => {
+                setIsNavigating(false);
+                if (shouldScrollToAnalysis && analysisSectionRef.current) {
+                    analysisSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            },
+        });
+    };
+
     const handleProvinceChange = (e) => {
         const slug = e.target.value;
         setSelectedProvSlug(slug);
         setSelectedStationSlug('');
-        router.get(
-            '/kualitas-udara',
-            slug ? { provinsi: slug } : {},
-            { preserveState: true, preserveScroll: true }
-        );
+        setStationFilterQuery('');
+        navigateAirQuality(slug ? { provinsi: slug } : {});
     };
 
     const handleStationChange = (e) => {
@@ -234,54 +273,75 @@ export default function AirQuality({
         const params = {};
         if (selectedProvSlug) params.provinsi = selectedProvSlug;
         if (slug) params.stasiun = slug;
-
-        router.get('/kualitas-udara', params, {
-            preserveState: true,
-            preserveScroll: true,
-        });
+        navigateAirQuality(params);
     };
 
     const handleResetFilter = () => {
         setSelectedProvSlug('');
         setSelectedStationSlug('');
-        router.get('/kualitas-udara', {}, { preserveState: true, preserveScroll: true });
-    };
-
-    const handleSelectProvinceCard = (provSlug) => {
-        setSelectedProvSlug(provSlug);
-        setSelectedStationSlug('');
-        router.get('/kualitas-udara', { provinsi: provSlug }, { preserveState: true, preserveScroll: true });
+        setStationFilterQuery('');
+        navigateAirQuality({});
     };
 
     const handleSelectFromMap = (mapStation) => {
-        if (!mapStation) return;
-        const targetSlug = mapStation.slug;
-        const matched = stations.find(
-            (s) =>
-                s.slug === targetSlug ||
-                s.name.toLowerCase() === mapStation.name?.toLowerCase() ||
-                (mapStation.city && s.name.toLowerCase().includes(mapStation.city.toLowerCase()))
-        );
-        if (matched) {
-            setSelectedStationSlug(matched.slug);
-            if (matched.province?.slug) {
-                setSelectedProvSlug(matched.province.slug);
-            }
-            router.get(
-                '/kualitas-udara',
-                { stasiun: matched.slug },
-                { preserveState: true, preserveScroll: true }
-            );
-        } else if (targetSlug) {
-            router.get(
-                '/kualitas-udara',
-                { stasiun: targetSlug },
-                { preserveState: true, preserveScroll: true }
-            );
+        if (!mapStation?.slug) return;
+        const params = { stasiun: mapStation.slug };
+        if (mapStation.province_slug) {
+            params.provinsi = mapStation.province_slug;
+            setSelectedProvSlug(mapStation.province_slug);
+        } else {
+            setSelectedProvSlug('');
         }
+        setSelectedStationSlug(mapStation.slug);
+        navigateAirQuality(params, true);
     };
 
-    // Render Grafik Tren
+    const handleSelectProvinceSummary = (row) => {
+        if (!row?.province_slug) return;
+        const params = { provinsi: row.province_slug };
+        if (row.station_slug) {
+            params.stasiun = row.station_slug;
+            setSelectedStationSlug(row.station_slug);
+        } else {
+            setSelectedStationSlug('');
+        }
+        setSelectedProvSlug(row.province_slug);
+        navigateAirQuality(params, true);
+    };
+
+    // Filter dan urutkan tabel ringkasan seluruh provinsi Indonesia
+    const filteredSummary = useMemo(() => {
+        const q = summarySearch.trim().toLowerCase();
+        const filtered = regionalSummary.filter((row) => {
+            if (q && !row.province_name.toLowerCase().includes(q) && !(row.station_name || '').toLowerCase().includes(q)) {
+                return false;
+            }
+            if (summaryCategoryFilter !== 'all') {
+                if (summaryCategoryFilter === 'no_data') {
+                    return !row.has_data;
+                }
+                return row.category_key === summaryCategoryFilter;
+            }
+            return true;
+        });
+
+        return [...filtered].sort((a, b) => {
+            if (summarySort === 'name_asc') {
+                return a.province_name.localeCompare(b.province_name, 'id');
+            }
+            if (summarySort === 'ispu_asc') {
+                const va = a.ispu ?? Number.POSITIVE_INFINITY;
+                const vb = b.ispu ?? Number.POSITIVE_INFINITY;
+                return va !== vb ? va - vb : a.province_name.localeCompare(b.province_name, 'id');
+            }
+            // Default: ispu_desc (waspada tertinggi tampil di atas)
+            const va = a.ispu ?? -1;
+            const vb = b.ispu ?? -1;
+            return vb !== va ? vb - va : a.province_name.localeCompare(b.province_name, 'id');
+        });
+    }, [regionalSummary, summarySearch, summaryCategoryFilter, summarySort]);
+
+    // Render grafik tren 7 hari (menggunakan skor ISPU resmi)
     useEffect(() => {
         if (!chartRef.current) return;
 
@@ -297,16 +357,19 @@ export default function AirQuality({
         const ctx = chartRef.current.getContext('2d');
         if (!ctx) return;
 
-        const gradient = ctx.createLinearGradient(0, 0, 0, 240);
-        gradient.addColorStop(0, 'rgba(224, 90, 43, 0.18)');
-        gradient.addColorStop(1, 'rgba(224, 90, 43, 0.0)');
+        const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        const gradient = ctx.createLinearGradient(0, 0, 0, 220);
+        gradient.addColorStop(0, 'rgba(185, 63, 20, 0.22)');
+        gradient.addColorStop(1, 'rgba(185, 63, 20, 0.0)');
 
         const labels = history.points.map((pt) => {
             if (!pt.t) return '-';
             try {
                 const d = new Date(pt.t);
                 return d.toLocaleDateString('id-ID', {
-                    timeZone: 'Asia/Makassar',
                     day: 'numeric',
                     month: 'short',
                     hour: '2-digit',
@@ -317,23 +380,55 @@ export default function AirQuality({
             }
         });
 
-        const dataValues = history.points.map((pt) => Number(pt.v) || 0);
+        const useIspuSeries = history.points.some((pt) => pt.ispu !== null && pt.ispu !== undefined);
+        const dataValues = history.points.map((pt) =>
+            useIspuSeries ? (pt.ispu ?? 0) : (Number(pt.v) || 0)
+        );
+
+        const thresholdPlugin = {
+            id: 'ispuThresholds',
+            afterDraw(chart) {
+                if (!useIspuSeries) return;
+                const { ctx: c, chartArea, scales } = chart;
+                if (!chartArea || !scales.y) return;
+                const yMax = scales.y.max;
+                const lines = [
+                    { val: 50, color: '#15803D', label: 'Batas Baik (50)' },
+                    { val: 100, color: '#1D4ED8', label: 'Batas Sedang (100)' },
+                    { val: 200, color: '#B91C1C', label: 'Batas Tidak Sehat (200)' },
+                ];
+                c.save();
+                lines.forEach((line) => {
+                    if (line.val > yMax) return;
+                    const yPos = scales.y.getPixelForValue(line.val);
+                    c.beginPath();
+                    c.setLineDash([4, 4]);
+                    c.strokeStyle = line.color;
+                    c.lineWidth = 1;
+                    c.moveTo(chartArea.left, yPos);
+                    c.lineTo(chartArea.right, yPos);
+                    c.stroke();
+                });
+                c.restore();
+            },
+        };
 
         const newChart = new ChartJS(ctx, {
             type: 'line',
+            plugins: [thresholdPlugin],
             data: {
                 labels,
                 datasets: [
                     {
-                        label: 'Kadar Debu PM2.5 (µg/m³)',
+                        label: useIspuSeries ? 'Skor ISPU' : 'PM2.5 (µg/m³)',
                         data: dataValues,
-                        borderColor: '#E05A2B',
+                        borderColor: '#B93F14',
                         backgroundColor: gradient,
-                        borderWidth: 2,
+                        borderWidth: 2.2,
                         fill: true,
-                        tension: 0.3,
+                        tension: 0.28,
                         pointBackgroundColor: '#FFFFFF',
-                        pointBorderColor: '#E05A2B',
+                        pointBorderColor: '#B93F14',
                         pointBorderWidth: 2,
                         pointRadius: 3.5,
                         pointHoverRadius: 5,
@@ -343,22 +438,30 @@ export default function AirQuality({
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                animation: { duration: 600 },
+                animation: prefersReducedMotion ? false : { duration: 450 },
                 interaction: { intersect: false, mode: 'index' },
                 plugins: {
                     legend: { display: false },
                     tooltip: {
                         backgroundColor: '#1E242B',
                         titleColor: '#FFFFFF',
-                        bodyColor: '#D1D5DB',
+                        bodyColor: '#E5E7EB',
                         padding: 10,
                         cornerRadius: 8,
-                        titleFont: { size: 11, weight: 'bold' },
-                        bodyFont: { size: 11 },
                         displayColors: false,
                         callbacks: {
-                            title: (items) => `${items[0].label} WITA`,
-                            label: (item) => `Kadar Debu: ${Number(item.raw).toFixed(1)} µg/m³`,
+                            label: (item) => {
+                                const pt = history.points[item.dataIndex];
+                                const parts = [];
+                                if (pt?.ispu !== null && pt?.ispu !== undefined) {
+                                    const c = getIspuCategory(pt.ispu);
+                                    parts.push(`Skor ISPU: ${pt.ispu} (${c?.label || '-'})`);
+                                }
+                                if (pt?.v !== null && pt?.v !== undefined) {
+                                    parts.push(`PM2.5: ${Number(pt.v).toFixed(1)} µg/m³`);
+                                }
+                                return parts.length > 0 ? parts : `${item.raw}`;
+                            },
                         },
                     },
                 },
@@ -366,8 +469,8 @@ export default function AirQuality({
                     x: {
                         grid: { display: false },
                         ticks: {
-                            color: '#9CA3AF',
-                            font: { size: 10 },
+                            color: '#525866',
+                            font: { size: 11 },
                             maxRotation: 0,
                             autoSkip: true,
                             maxTicksLimit: 6,
@@ -375,11 +478,17 @@ export default function AirQuality({
                     },
                     y: {
                         beginAtZero: true,
-                        grid: { color: '#F3F4F6' },
+                        suggestedMax: useIspuSeries ? 120 : 60,
+                        title: {
+                            display: true,
+                            text: useIspuSeries ? 'Skor ISPU' : 'µg/m³',
+                            color: '#525866',
+                            font: { size: 11, weight: 'bold' },
+                        },
+                        grid: { color: '#E5E7EB' },
                         ticks: {
-                            color: '#9CA3AF',
-                            font: { size: 10 },
-                            callback: (v) => `${v}`,
+                            color: '#525866',
+                            font: { size: 11 },
                         },
                     },
                 },
@@ -396,103 +505,156 @@ export default function AirQuality({
         };
     }, [history]);
 
-    const activePalette = useMemo(() => {
-        if (!category?.label) return null;
-        return ISPU_PALETTE[category.label] || null;
+    const activeCategoryStyle = useMemo(() => {
+        if (!category?.label) return NO_DATA_STYLE;
+        return getIspuCategoryByLabel(category.label) || NO_DATA_STYLE;
     }, [category]);
 
+    const hasPm25Discrepancy = Boolean(
+        latest &&
+        latest.value !== null &&
+        latest.pm25_category_label &&
+        category?.label &&
+        latest.pm25_category_label !== category.label
+    );
+
+    const statusToneClass = useMemo(() => {
+        const st = syncHealth?.status;
+        if (st === 'fresh') return 'text-[#166534]';
+        if (st === 'failed') return 'text-[#991B1B]';
+        return 'text-[#92400E]';
+    }, [syncHealth]);
+
     return (
-        <PublicLayout title="Kualitas Udara Indonesia — FireAware">
+        <PublicLayout title="Kualitas Udara Indonesia">
             <div className="bg-[#F8F9FA] text-[#1E242B] min-h-screen pt-24 sm:pt-28 pb-20">
-                {/* 1. HEADER HALAMAN: JELAS & MUDAH DIPAHAMI */}
+                {/* 1. Header Halaman */}
                 <header className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-                    <nav className="flex items-center gap-1.5 text-xs text-[#6B7280] mb-3 font-medium" aria-label="Breadcrumb">
-                        <Link href="/" className="hover:text-[#1E242B] transition-colors">
+                    <nav className="flex items-center gap-1.5 text-xs text-[#525866] mb-3 font-medium" aria-label="Breadcrumb">
+                        <Link
+                            href="/"
+                            className="inline-flex items-center min-h-[36px] px-1 -ml-1 hover:text-[#1E242B] hover:underline focus-visible:outline-2 focus-visible:outline-[#1E242B] rounded"
+                        >
                             Beranda
                         </Link>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF]" />
+                        <ChevronRight className="w-3.5 h-3.5 text-[#525866]" aria-hidden="true" />
                         <span className="text-[#1E242B] font-semibold" aria-current="page">Kualitas Udara</span>
                     </nav>
 
-                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-[#E5E7EB]">
+                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-[#D1D5DB]">
                         <div className="max-w-3xl">
-                            <span className="text-xs font-bold uppercase tracking-wider text-[#E05A2B] block mb-2">
-                                Informasi Asap &amp; Kebersihan Udara
+                            <span className="text-xs font-bold uppercase tracking-wider text-[#B93F14] block mb-2">
+                                Pemantauan Indeks Standar Pencemar Udara (ISPU)
                             </span>
-                            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold font-display tracking-tight text-[#1E242B]">
+                            <h1 id="main-heading" tabIndex={-1} className="text-2xl sm:text-4xl lg:text-5xl font-extrabold font-display tracking-tight text-[#1E242B] focus:outline-none">
                                 Kualitas Udara Indonesia
                             </h1>
-                            <p className="mt-3 text-sm sm:text-base text-[#4B5563] leading-relaxed">
-                                Cek seberapa bersih udara di sekitar Anda dan ketahui apakah ada bahaya kabut asap. Data diambil langsung dari sensor resmi BMKG, KLHK, Kedubes AS, dan stasiun komunitas di seluruh Indonesia.
+                            <p className="mt-3 text-sm sm:text-base text-[#374151] leading-relaxed">
+                                Pantau kebersihan udara dan potensi dampak kabut asap di seluruh provinsi Indonesia berdasarkan data observasi resmi <strong>{dataSourceName}</strong> dengan standar <strong>Permen LHK No. 14 Tahun 2020</strong>.
                             </p>
                         </div>
 
-                        {/* Baris Keterangan Sederhana Tanpa Simbol Bullet */}
-                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#6B7280] shrink-0">
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#525866] shrink-0">
                             <div>
-                                Wilayah Pantauan: <span className="font-semibold text-[#1E242B]">Seluruh Indonesia</span>
+                                Wilayah: <span className="font-semibold text-[#1E242B]">Seluruh Indonesia ({provinces.length} Provinsi)</span>
                             </div>
                             <div>
-                                Acuan Standar: <span className="font-semibold text-[#1E242B]">Resmi Pemerintah (ISPU)</span>
+                                Acuan: <span className="font-semibold text-[#1E242B]">ISPU Resmi KLHK</span>
                             </div>
                             <div>
-                                Status Sensor:{' '}
-                                <span className={cn('font-semibold', isConfigured ? 'text-[#1B4332]' : 'text-[#D97706]')}>
-                                    {isConfigured ? 'Terhubung' : 'Terbatas'}
+                                Status Data:{' '}
+                                <span className={cn('font-bold', statusToneClass)}>
+                                    {syncHealth?.label || (isConfigured ? 'Terhubung' : 'Belum Dikonfigurasi')}
                                 </span>
                             </div>
                         </div>
                     </div>
+
+                    {/* Peringatan transparan bila data usang atau sinkronisasi terakhir terkendala */}
+                    {syncHealth?.is_stale && (
+                        <div
+                            role="status"
+                            className="mt-4 p-3.5 sm:p-4 rounded-lg bg-[#FEF9C3] border border-[#FDE047] text-[#854D0E] flex items-start gap-3 text-xs sm:text-sm"
+                        >
+                            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-[#854D0E]" aria-hidden="true" />
+                            <div className="leading-relaxed">
+                                <strong className="font-bold block text-[#713F12]">
+                                    {syncHealth.label}
+                                </strong>
+                                <span>
+                                    {syncHealth.description}
+                                    {syncHealth.last_observation_at && (
+                                        <> Observasi terakhir di sistem: <strong>{formatIndonesiaDateTime(syncHealth.last_observation_at)}</strong>.</>
+                                    )}
+                                </span>
+                            </div>
+                        </div>
+                    )}
                 </header>
 
-                {/* 2. PETA INTERAKTIF & LAPISAN DATA KUALITAS UDARA INDONESIA (IQAIR-STYLE) */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Peta Interaktif Kualitas Udara Indonesia">
+                {/* 2. Peta Pemantauan ISPU Seluruh Indonesia */}
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-10" aria-labelledby="map-section-title">
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
                         <div>
-                            <span className="text-xs font-bold text-[#E05A2B] uppercase tracking-wider block mb-1">
-                                Peta Pemantauan Langsung (Live Map)
+                            <span className="text-xs font-bold text-[#B93F14] uppercase tracking-wider block mb-1">
+                                Peta Stasiun ISPU Nasional
                             </span>
-                            <h2 className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
-                                Peta Kualitas Udara &amp; Arah Angin Indonesia
+                            <h2 id="map-section-title" className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
+                                Sebaran Stasiun Kualitas Udara &amp; Titik Panas Indonesia
                             </h2>
-                            <p className="text-xs sm:text-sm text-[#4B5563] mt-1 max-w-3xl leading-relaxed">
-                                Pantau sebaran kabut asap, arah aliran angin secara langsung, dan stasiun sensor kualitas udara gabungan resmi pemerintah (BMKG, KLHK), Kedutaan Besar AS, serta komunitas AirVisual di seluruh wilayah Indonesia.
+                            <p className="text-xs sm:text-sm text-[#374151] mt-1 max-w-3xl leading-relaxed">
+                                Klik klaster atau pin angka ISPU untuk memeriksa detail stasiun resmi KLHK, atau gunakan kolom pencarian untuk melompat ke kota maupun provinsi tertentu.
                             </p>
                         </div>
                     </div>
 
                     <UnifiedIndonesiaMap
                         initialHotspots={mapHotspots}
-                        initialStations={mapStations && mapStations.length > 0 ? mapStations : stations}
+                        initialStations={mapStations}
                         activeProvince={activeProvince}
+                        activeStation={activeStation}
                         onSelectStation={handleSelectFromMap}
+                        hotspotWindowDays={hotspotMeta?.window_days || 7}
                         defaultActiveLayers={{
-                            aqi: true,
+                            ispu: true,
                             fires: true,
-                            wind: true,
-                            heatmap: true,
-                            shelters: false,
-                            indoor: false,
+                            heatmap: false,
                         }}
-                        heightClass="h-[580px] sm:h-[660px] lg:h-[720px]"
+                        heightClass="h-[500px] sm:h-[600px] lg:h-[660px]"
                     />
+
+                    {hotspotMeta && hotspotMeta.recent_count === 0 && (
+                        <p className="mt-2.5 text-xs text-[#525866] flex items-center gap-1.5">
+                            <Info className="w-3.5 h-3.5 shrink-0 text-[#525866]" aria-hidden="true" />
+                            <span>
+                                Tidak ada titik panas satelit yang tercatat dalam {hotspotMeta.window_days} hari terakhir.
+                                {hotspotMeta.latest_detected_at && (
+                                    <> Deteksi arsip terakhir tercatat pada {formatIndonesiaDateTime(hotspotMeta.latest_detected_at)}.</>
+                                )}
+                            </span>
+                        </p>
+                    )}
                 </section>
-                 {/* 2. PILIH WILAYAH & STASIUN */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8" aria-label="Pilih Wilayah">
-                    <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-[#E5E7EB] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-[#1E242B]">
-                            <SlidersHorizontal className="w-4 h-4 text-[#E05A2B]" />
-                            <span>Pilih Lokasi yang Ingin Dilihat</span>
+
+                {/* 3. Filter Provinsi & Stasiun Pemantau */}
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8" aria-labelledby="filter-section-title">
+                    <div className="bg-white p-4 rounded-xl border border-[#D1D5DB] flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-4">
+                        <div className="flex items-center gap-2 text-sm font-bold text-[#1E242B] lg:pb-2.5">
+                            <SlidersHorizontal className="w-4 h-4 text-[#B93F14] shrink-0" aria-hidden="true" />
+                            <h2 id="filter-section-title">Pilih Provinsi &amp; Stasiun Analisis</h2>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3">
-                            <div className="flex-1 sm:w-52">
-                                <label htmlFor="aq-province" className="sr-only">Provinsi</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-end gap-3 flex-1 lg:justify-end">
+                            <div className="sm:min-w-[200px]">
+                                <label htmlFor="aq-province" className="block text-xs font-semibold text-[#374151] mb-1">
+                                    Provinsi
+                                </label>
                                 <select
                                     id="aq-province"
                                     value={selectedProvSlug}
                                     onChange={handleProvinceChange}
-                                    className="w-full text-xs font-medium px-3 py-2 rounded-lg border border-[#D1D5DB] bg-white text-[#1E242B] focus:border-[#1E242B] focus:ring-1 focus:ring-[#1E242B] outline-none transition-colors cursor-pointer"
+                                    disabled={isNavigating}
+                                    className="w-full min-h-[44px] text-xs font-medium px-3 py-2 rounded-lg border border-[#9CA3AF] bg-white text-[#1E242B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
                                     <option value="">Semua Provinsi di Indonesia</option>
                                     {provinces.map((p) => (
@@ -503,436 +665,721 @@ export default function AirQuality({
                                 </select>
                             </div>
 
-                            <div className="flex-1 sm:w-60">
-                                <label htmlFor="aq-station" className="sr-only">Stasiun Pemantau</label>
+                            <div className="sm:min-w-[180px]">
+                                <label htmlFor="aq-station-filter" className="block text-xs font-semibold text-[#374151] mb-1">
+                                    Filter Nama Stasiun
+                                </label>
+                                <input
+                                    id="aq-station-filter"
+                                    type="search"
+                                    value={stationFilterQuery}
+                                    onChange={(e) => setStationFilterQuery(e.target.value)}
+                                    placeholder="Ketik nama kota/stasiun..."
+                                    className="w-full min-h-[44px] text-xs font-medium px-3 py-2 rounded-lg border border-[#9CA3AF] bg-white text-[#1E242B] placeholder-[#525866] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]"
+                                />
+                            </div>
+
+                            <div className="sm:min-w-[250px] sm:col-span-2 lg:col-span-1">
+                                <label htmlFor="aq-station" className="block text-xs font-semibold text-[#374151] mb-1">
+                                    Stasiun Pemantau ({filteredStationsDropdown.length})
+                                </label>
                                 <select
                                     id="aq-station"
                                     value={selectedStationSlug}
                                     onChange={handleStationChange}
-                                    disabled={stations.length === 0}
-                                    className="w-full text-xs font-medium px-3 py-2 rounded-lg border border-[#D1D5DB] bg-white text-[#1E242B] focus:border-[#1E242B] focus:ring-1 focus:ring-[#1E242B] outline-none transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                                    disabled={filteredStationsDropdown.length === 0 || isNavigating}
+                                    className="w-full min-h-[44px] text-xs font-medium px-3 py-2 rounded-lg border border-[#9CA3AF] bg-white text-[#1E242B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B] disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
                                 >
-                                    {stations.length > 0 ? (
-                                        stations.map((s) => (
+                                    {filteredStationsDropdown.length > 0 ? (
+                                        filteredStationsDropdown.map((s) => (
                                             <option key={s.id} value={s.slug}>
                                                 {s.name} ({s.province?.name || 'Indonesia'})
                                             </option>
                                         ))
                                     ) : (
-                                        <option value="">Belum ada stasiun aktif</option>
+                                        <option value="">Tidak ada stasiun yang cocok</option>
                                     )}
                                 </select>
                             </div>
 
-                            {(selectedProvSlug || selectedStationSlug) && (
+                            {(selectedProvSlug || selectedStationSlug || stationFilterQuery) && (
                                 <button
                                     type="button"
                                     onClick={handleResetFilter}
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#1E242B] bg-[#F3F4F6] hover:bg-[#E5E7EB] transition-colors cursor-pointer"
+                                    disabled={isNavigating}
+                                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-lg text-xs font-bold text-[#1E242B] bg-[#E5E7EB] hover:bg-[#D1D5DB] transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                                 >
-                                    <RotateCcw className="w-3.5 h-3.5" />
-                                    <span>Kembalikan Semua</span>
+                                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>Reset Pilihan</span>
                                 </button>
                             )}
                         </div>
                     </div>
                 </section>
 
-               
-                {/* 3. HASIL PENGUKURAN UTAMA & GRAFIK MINGGUAN */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Hasil Pemantauan Udara">
-                    <div className="bg-white rounded-lg border border-[#E5E7EB] overflow-hidden">
-                        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#E5E7EB]">
-                            {/* Sisi Kiri: Nilai Udara Saat Ini & Saran Tindakan (7 Kolom) */}
-                            <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
-                                <div>
-                                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6 pb-6 border-b border-[#F3F4F6]">
-                                        <div>
-                                            <span className="text-[11px] font-bold text-[#E05A2B] uppercase tracking-wider block mb-1">
-                                                Lokasi Pemantauan
-                                            </span>
-                                            <h2 className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
-                                                {activeStation ? activeStation.name : 'Wilayah Indonesia'}
-                                            </h2>
-                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B7280] mt-1.5">
-                                                <span className="flex items-center gap-1">
-                                                    <MapPin className="w-3.5 h-3.5 text-[#E05A2B]" />
-                                                    <span>{activeStation?.province?.name || 'Indonesia'}</span>
+                {/* 4. Hasil Pengukuran Utama & Grafik Tren 7 Hari */}
+                <section
+                    id="station-analysis"
+                    ref={analysisSectionRef}
+                    className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12 scroll-mt-24"
+                    aria-labelledby="analysis-station-title"
+                >
+                    <div
+                        className={cn(
+                            'bg-white rounded-xl border border-[#D1D5DB] overflow-hidden transition-opacity',
+                            isNavigating && 'opacity-70'
+                        )}
+                        aria-busy={isNavigating}
+                    >
+                        {stationNotFound ? (
+                            <div className="p-6 sm:p-10">
+                                <EmptyState
+                                    icon={MapPin}
+                                    title="Stasiun Tidak Ditemukan"
+                                    description={`Stasiun "${requestedStationSlug}" tidak ditemukan pada pilihan wilayah saat ini. Pilih stasiun lain atau tampilkan semua stasiun Indonesia.`}
+                                    action={
+                                        <button
+                                            type="button"
+                                            onClick={handleResetFilter}
+                                            className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg text-xs font-bold bg-[#1E242B] text-white hover:bg-[#374151] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                        >
+                                            Tampilkan Semua Stasiun Indonesia
+                                        </button>
+                                    }
+                                />
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#E5E7EB]">
+                                {/* Sisi Kiri: Skor ISPU & Saran Tindakan (7 Kolom) */}
+                                <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
+                                    <div>
+                                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6 pb-5 border-b border-[#E5E7EB]">
+                                            <div>
+                                                <span className="text-xs font-bold text-[#B93F14] uppercase tracking-wider block mb-1">
+                                                    Stasiun Pemantau Terpilih
                                                 </span>
-                                                <span>Sumber Data: {dataSourceName}</span>
-                                                <span className="text-[#1B4332] font-medium">
-                                                    Rata-rata 1 Jam Terakhir
-                                                </span>
+                                                <h2 id="analysis-station-title" className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
+                                                    {activeStation ? activeStation.name : 'Belum Ada Stasiun Aktif'}
+                                                </h2>
+                                                {activeStation && (
+                                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#525866] mt-1.5">
+                                                        <span className="flex items-center gap-1">
+                                                            <MapPin className="w-3.5 h-3.5 text-[#B93F14]" aria-hidden="true" />
+                                                            <span>{activeStation.province?.name || 'Indonesia'}</span>
+                                                        </span>
+                                                        <span>Sumber: {dataSourceName}</span>
+                                                        {latest?.averaging_period && (
+                                                            <span className="text-[#166534] font-semibold">
+                                                                {latest.averaging_period}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                )}
                                             </div>
+
+                                            {latest && category ? (
+                                                <div className="flex flex-col sm:items-end gap-1 shrink-0">
+                                                    <span
+                                                        className="px-3 py-1.5 rounded-md text-xs font-bold border self-start sm:self-auto"
+                                                        style={{
+                                                            backgroundColor: activeCategoryStyle.bgHex,
+                                                            color: activeCategoryStyle.textHex,
+                                                            borderColor: activeCategoryStyle.borderHex,
+                                                        }}
+                                                    >
+                                                        Kategori: {category.label}
+                                                    </span>
+                                                    <span className="text-[11px] text-[#525866]">
+                                                        Warna Resmi ISPU: {category.official_color || activeCategoryStyle.officialColor}
+                                                    </span>
+                                                </div>
+                                            ) : (
+                                                <span className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#F3F4F6] text-[#374151] border border-[#D1D5DB] self-start sm:self-auto">
+                                                    Belum Ada Data
+                                                </span>
+                                            )}
                                         </div>
 
-                                        {latest && category ? (
-                                            <div className="flex flex-col sm:items-end gap-1">
-                                                <span className={cn(
-                                                    'px-3 py-1 rounded text-xs font-bold border self-start sm:self-auto',
-                                                    activePalette?.badge || 'bg-black/5 text-[#1E242B]'
-                                                )}>
-                                                    Kondisi: {category.label}
-                                                </span>
-                                                <span className="text-[10px] text-[#6B7280]">
-                                                    Standar Resmi Indonesia
-                                                </span>
+                                        {latest ? (
+                                            <div className="my-4 flex flex-col items-center">
+                                                <IspuSemiCircularGauge
+                                                    ispuValue={latest.aqi_value}
+                                                    categoryLabel={category?.label}
+                                                />
+
+                                                <div className="mt-3 text-center max-w-lg">
+                                                    <p className="text-xs sm:text-sm font-semibold text-[#1E242B] mb-1">
+                                                        {category?.simple_desc}
+                                                    </p>
+                                                    <p className="text-xs sm:text-sm text-[#374151] leading-relaxed">
+                                                        {category?.advice || activeCategoryStyle.advice}
+                                                    </p>
+                                                </div>
+
+                                                {hasPm25Discrepancy && (
+                                                    <div className="mt-4 w-full p-3 rounded-lg bg-[#F3F4F6] border border-[#D1D5DB] text-xs text-[#374151] flex items-start gap-2.5 text-left">
+                                                        <Info className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
+                                                        <p className="leading-relaxed">
+                                                            <strong>Catatan Parameter Kritis:</strong> Kategori <strong>{category.label}</strong> (ISPU {latest.aqi_value}) ditentukan oleh parameter pencemar tertinggi pada stasiun ini
+                                                            {latest.critical_pollutant ? ` (${latest.critical_pollutant})` : ' (seperti PM10, O3, SO2, CO, atau NO2)'}, sementara konsentrasi PM2.5 berada pada {Number(latest.value).toFixed(2)} µg/m³ ({latest.pm25_category_label}).
+                                                        </p>
+                                                    </div>
+                                                )}
                                             </div>
                                         ) : (
-                                            <span className="px-3 py-1 rounded text-xs font-semibold bg-[#F3F4F6] text-[#6B7280] self-start sm:self-auto">
-                                                Data Belum Ada
-                                            </span>
+                                            <div className="my-6 py-10 px-4 text-center flex flex-col items-center justify-center bg-[#F8F9FA] rounded-lg border border-[#E5E7EB]">
+                                                <Wind className="w-8 h-8 text-[#525866] mb-2" aria-hidden="true" />
+                                                <h3 className="text-sm font-bold text-[#1E242B] mb-1">
+                                                    Belum Ada Data Observasi untuk Stasiun Ini
+                                                </h3>
+                                                <p className="text-xs text-[#525866] max-w-sm leading-relaxed mb-4">
+                                                    Stasiun belum mengirimkan pembacaan terbaru ke sistem. Pilih stasiun lain atau reset filter untuk melihat seluruh stasiun di Indonesia.
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleResetFilter}
+                                                    className="min-h-[44px] px-4 rounded-lg text-xs font-bold text-[#B93F14] bg-[#B93F14]/10 hover:bg-[#B93F14]/15 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
+                                                >
+                                                    Tampilkan Seluruh Indonesia
+                                                </button>
+                                            </div>
                                         )}
                                     </div>
 
-                                    {/* Indikator Setengah Lingkaran */}
-                                    {latest ? (
-                                        <div className="my-4 flex flex-col items-center">
-                                            <SemiCircularGauge value={Number(latest.value)} />
-                                            <div className="mt-4 text-center max-w-md">
-                                                <div className="text-xs font-semibold text-[#1E242B] mb-1">
-                                                    Status Udara:{' '}
-                                                    <strong style={{ color: activePalette?.color || '#E05A2B' }}>
-                                                        {category?.label}
+                                    {/* 4 Angka Kunci */}
+                                    <div className="mt-6 pt-5 border-t border-[#E5E7EB] grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                                        <div>
+                                            <span className="text-[11px] text-[#525866] font-semibold uppercase block">Skor ISPU</span>
+                                            <span className="font-bold text-[#1E242B] text-base mt-0.5 block font-mono">
+                                                {latest?.aqi_value != null ? latest.aqi_value : '-'}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[11px] text-[#525866] font-semibold uppercase block">Kadar PM2.5</span>
+                                            <span className="font-bold text-[#1E242B] text-base mt-0.5 block font-mono">
+                                                {latest && latest.value !== null ? `${Number(latest.value).toFixed(1)} µg/m³` : '-'}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[11px] text-[#525866] font-semibold uppercase block">Parameter Kritis</span>
+                                            <span className="font-bold text-[#1E242B] text-sm mt-0.5 block">
+                                                {latest ? (latest.critical_pollutant || 'ISPU Gabungan') : '-'}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[11px] text-[#525866] font-semibold uppercase block">Waktu Observasi</span>
+                                            <span className="font-bold text-[#1E242B] text-xs mt-1 block leading-snug">
+                                                {latest?.measured_at ? formatIndonesiaDateTime(latest.measured_at) : '-'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Sisi Kanan: Grafik Tren & Info Sumber Data (5 Kolom) */}
+                                <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between space-y-6">
+                                    <div>
+                                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                            <div className="flex items-center gap-2">
+                                                <Activity className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
+                                                <h3 className="text-sm font-bold text-[#1E242B]">
+                                                    Tren ISPU ({history?.window_label || '7 Hari Terakhir'})
+                                                </h3>
+                                            </div>
+                                            {history?.is_archived_window && (
+                                                <span className="px-2 py-0.5 rounded bg-[#FEF9C3] text-[#854D0E] text-[11px] font-bold">
+                                                    Data Arsip
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {historyStats && history?.available && (
+                                            <div className="grid grid-cols-3 gap-2 mb-3 text-center">
+                                                <div className="p-2 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB]">
+                                                    <span className="text-[11px] text-[#525866] block">Minimum</span>
+                                                    <strong className="text-xs font-mono text-[#1E242B]">
+                                                        {historyStats.ispu_min ?? historyStats.min ?? '-'}
                                                     </strong>
                                                 </div>
-                                                <p className="text-xs sm:text-sm text-[#4B5563] leading-relaxed">
-                                                    {activePalette?.advice || category?.advice || 'Pantau terus kondisi udara di sekitar Anda.'}
+                                                <div className="p-2 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB]">
+                                                    <span className="text-[11px] text-[#525866] block">Rata-rata</span>
+                                                    <strong className="text-xs font-mono text-[#1E242B]">
+                                                        {historyStats.ispu_avg ?? historyStats.avg ?? '-'}
+                                                    </strong>
+                                                </div>
+                                                <div className="p-2 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB]">
+                                                    <span className="text-[11px] text-[#525866] block">Maksimum</span>
+                                                    <strong className="text-xs font-mono text-[#1E242B]">
+                                                        {historyStats.ispu_max ?? historyStats.max ?? '-'}
+                                                    </strong>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {history?.available && history.points?.length >= 3 ? (
+                                            <figure>
+                                                <div className="h-48 w-full relative">
+                                                    <canvas
+                                                        ref={chartRef}
+                                                        id="aqTrendChart"
+                                                        aria-label={`Grafik tren ISPU ${activeStation?.name || ''}`}
+                                                    />
+                                                </div>
+                                                <figcaption className="mt-2 text-[11px] text-[#525866]">
+                                                    Berdasarkan {historyStats?.count || history.points.length} titik observasi berkala pada stasiun terpilih.
+                                                </figcaption>
+                                            </figure>
+                                        ) : (
+                                            <div className="h-48 flex flex-col items-center justify-center p-5 text-center bg-[#F8F9FA] rounded-lg border border-[#E5E7EB] text-xs text-[#374151]">
+                                                <Activity className="w-6 h-6 text-[#525866] mb-2" aria-hidden="true" />
+                                                <p className="font-semibold text-[#1E242B] mb-1">Grafik Tren Belum Tersedia</p>
+                                                <p className="text-[#525866] max-w-xs leading-relaxed">
+                                                    {history?.message || 'Diperlukan minimal 3 pembacaan berkala untuk membentuk grafik tren.'}
                                                 </p>
                                             </div>
-                                        </div>
-                                    ) : (
-                                        <div className="my-8 py-10 px-4 text-center flex flex-col items-center justify-center bg-[#F8F9FA] rounded-lg">
-                                            <Wind className="w-8 h-8 text-[#9CA3AF] mb-2" />
-                                            <h3 className="text-sm font-bold text-[#1E242B] mb-1">
-                                                Menunggu Data dari Stasiun
-                                            </h3>
-                                            <p className="text-xs text-[#6B7280] max-w-sm leading-relaxed mb-3">
-                                                Stasiun ini sedang mempersiapkan data pembacaan udara terbaru.
-                                            </p>
-                                            <button
-                                                type="button"
-                                                onClick={handleResetFilter}
-                                                className="text-xs font-semibold text-[#E05A2B] hover:underline"
-                                            >
-                                                Tampilkan Seluruh Kalimantan &rarr;
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* 4 Angka Penting yang Mudah Dipahami */}
-                                <div className="mt-6 pt-5 border-t border-[#E5E7EB] grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                                    <div>
-                                        <span className="text-[10px] text-[#6B7280] font-medium uppercase block">Kadar Debu (PM2.5)</span>
-                                        <span className="font-bold text-[#1E242B] text-sm mt-0.5 block">
-                                            {latest ? `${Number(latest.value).toFixed(1)} µg/m³` : '-'}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <span className="text-[10px] text-[#6B7280] font-medium uppercase block">Skor ISPU</span>
-                                        <span className="font-bold text-[#1E242B] text-sm mt-0.5 block">
-                                            {latest?.aqi_value != null ? latest.aqi_value : '-'}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <span className="text-[10px] text-[#6B7280] font-medium uppercase block">Waktu Pembaruan</span>
-                                        <span className="font-bold text-[#1E242B] text-sm mt-0.5 block truncate">
-                                            {latest?.measured_at ? formatWitaDateTime(latest.measured_at) : '-'}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <span className="text-[10px] text-[#6B7280] font-medium uppercase block">Standar Penilaian</span>
-                                        <span className="font-bold text-[#1B4332] text-sm mt-0.5 block">
-                                            Resmi Pemerintah
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Sisi Kanan: Grafik 7 Hari & Keterangan Sensor (5 Kolom) */}
-                            <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between space-y-6">
-                                <div>
-                                    <div className="flex items-center justify-between mb-3">
-                                        <div className="flex items-center gap-2">
-                                            <Activity className="w-4 h-4 text-[#E05A2B]" />
-                                            <h3 className="text-sm font-bold text-[#1E242B]">
-                                                Tren Kualitas Udara 7 Hari Terakhir
-                                            </h3>
-                                        </div>
-                                        {historyStats && (
-                                            <span className="text-[11px] font-mono font-medium text-[#6B7280]">
-                                                Rata-rata: <strong className="text-[#1E242B]">{historyStats.avg.toFixed(1)}</strong> µg/m³
-                                            </span>
                                         )}
                                     </div>
 
-                                    {history?.available && history.points?.length >= 3 ? (
-                                        <div className="h-48 w-full relative">
-                                            <canvas ref={chartRef} id="aqTrendChart" />
-                                        </div>
-                                    ) : (
-                                        <div className="h-48 flex flex-col items-center justify-center p-4 text-center bg-[#F8F9FA] rounded-lg text-xs text-[#6B7280]">
-                                            <Activity className="w-6 h-6 text-[#9CA3AF] mb-1.5" />
-                                            <span>Sedang mengumpulkan data grafik mingguan</span>
+                                    {/* Telemetri Kecepatan & Arah Angin Stasiun */}
+                                    {activeStation && activeStation.latitude != null && activeStation.longitude != null && (
+                                        <div>
+                                            <WindTelemetryBlock
+                                                wind={stationWind}
+                                                loading={stationWindLoading}
+                                                error={stationWindError}
+                                                onRetry={() => setStationWindRetry((c) => c + 1)}
+                                                theme="light"
+                                            />
                                         </div>
                                     )}
-                                </div>
 
-                                {/* Penjelasan Sumber Data Sederhana */}
-                                <div className="pt-5 border-t border-[#E5E7EB]">
-                                    <div className="flex items-center gap-2 mb-3">
-                                        <Radio className="w-4 h-4 text-[#1B4332]" />
-                                        <h3 className="text-xs font-bold text-[#1E242B] uppercase tracking-wider">
-                                            Tentang Data Udara Ini
-                                        </h3>
+                                    {/* Metadata Sumber & Kesehatan Sinkronisasi */}
+                                    <div className="pt-5 border-t border-[#E5E7EB]">
+                                        <div className="flex items-center gap-2 mb-3">
+                                            <Radio className="w-4 h-4 text-[#1B4332]" aria-hidden="true" />
+                                            <h3 className="text-xs font-bold text-[#1E242B] uppercase tracking-wider">
+                                                Tentang Sumber Data Ini
+                                            </h3>
+                                        </div>
+
+                                        <dl className="space-y-2 text-xs divide-y divide-[#F3F4F6]">
+                                            <div className="flex items-center justify-between pb-1.5 gap-2">
+                                                <dt className="text-[#525866]">Penyedia Jaringan</dt>
+                                                <dd>
+                                                    <a
+                                                        href={dataSourceUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="font-bold text-[#B93F14] hover:underline inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#1E242B] rounded"
+                                                    >
+                                                        <span>{dataSourceName}</span>
+                                                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                                    </a>
+                                                </dd>
+                                            </div>
+                                            <div className="flex items-center justify-between py-1.5 gap-2">
+                                                <dt className="text-[#525866]">Status Sinkronisasi</dt>
+                                                <dd className={cn('font-bold', statusToneClass)}>
+                                                    {syncHealth?.connection_label || (isConfigured ? 'Terhubung' : 'Belum Dikonfigurasi')}
+                                                </dd>
+                                            </div>
+                                            <div className="flex items-center justify-between pt-1.5 gap-2">
+                                                <dt className="text-[#525866]">Pembaruan Sistem</dt>
+                                                <dd className="font-semibold text-[#1E242B]">
+                                                    {lastSyncedAt ? formatIndonesiaDateTime(lastSyncedAt) : '-'}
+                                                </dd>
+                                            </div>
+                                        </dl>
                                     </div>
-
-                                    <div className="space-y-2 text-xs divide-y divide-[#F3F4F6]">
-                                        <div className="flex items-center justify-between pb-1.5">
-                                            <span className="text-[#6B7280]">Penyedia Jaringan Sensor</span>
-                                            <a
-                                                href={dataSourceUrl}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="font-semibold text-[#E05A2B] hover:underline inline-flex items-center gap-1"
-                                            >
-                                                <span>{dataSourceName} Community</span>
-                                                <ExternalLink className="w-3 h-3" />
-                                            </a>
-                                        </div>
-                                        <div className="flex items-center justify-between py-1.5">
-                                            <span className="text-[#6B7280]">Koneksi Server</span>
-                                            <span className={cn('font-semibold', isConfigured ? 'text-[#1B4332]' : 'text-[#D97706]')}>
-                                                {isConfigured ? 'Tersambung Normal' : 'Dalam Penyesuaian'}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between pt-1.5">
-                                            <span className="text-[#6B7280]">Pembaruan Terakhir</span>
-                                            <span className="font-medium text-[#1E242B]">
-                                                {lastSyncedAt ? formatWitaDateTime(lastSyncedAt) : '-'}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <p className="mt-3 text-[11px] text-[#6B7280] leading-relaxed">
-                                        Data diperbarui secara berkala dari stasiun lapangan untuk memberikan peringatan dini jika kabut asap meningkat di wilayah Anda.
-                                    </p>
                                 </div>
                             </div>
-                        </div>
+                        )}
                     </div>
                 </section>
 
-             
-                {/* 5. ARTI WARNA KUALITAS UDARA (STANDAR ISPU) */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Arti Warna Kualitas Udara">
-                    <div className="bg-white p-6 sm:p-8 rounded-lg border border-[#E5E7EB]">
+                {/* 5. Ringkasan Kualitas Udara Seluruh Provinsi Indonesia (Tabel Responsif) */}
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-labelledby="regional-summary-heading">
+                    <div className="bg-white rounded-xl border border-[#D1D5DB] p-5 sm:p-7">
+                        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
+                            <div>
+                                <span className="text-xs font-bold text-[#116A5F] uppercase tracking-wider block mb-1">
+                                    Ringkasan Nasional
+                                </span>
+                                <h2 id="regional-summary-heading" className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
+                                    Ringkasan ISPU Seluruh Provinsi Indonesia
+                                </h2>
+                                <p className="text-xs sm:text-sm text-[#374151] mt-1">
+                                    Menampilkan skor ISPU tertinggi pada masing-masing provinsi agar wilayah dengan kewaspadaan lebih tinggi cepat dikenali.
+                                </p>
+                            </div>
+
+                            {/* Kontrol Filter & Urutkan Tabel */}
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <div className="relative flex-1 sm:flex-initial sm:w-52">
+                                    <label htmlFor="summary-search" className="sr-only">Cari provinsi atau stasiun</label>
+                                    <Search className="w-3.5 h-3.5 text-[#525866] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                                    <input
+                                        id="summary-search"
+                                        type="search"
+                                        value={summarySearch}
+                                        onChange={(e) => setSummarySearch(e.target.value)}
+                                        placeholder="Cari provinsi/stasiun..."
+                                        className="w-full min-h-[44px] pl-8 pr-3 text-xs rounded-lg border border-[#9CA3AF] bg-white text-[#1E242B] placeholder-[#525866] focus-visible:outline-2 focus-visible:outline-[#1E242B]"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label htmlFor="summary-cat-filter" className="sr-only">Filter kategori ISPU</label>
+                                    <select
+                                        id="summary-cat-filter"
+                                        value={summaryCategoryFilter}
+                                        onChange={(e) => setSummaryCategoryFilter(e.target.value)}
+                                        className="min-h-[44px] px-3 text-xs font-medium rounded-lg border border-[#9CA3AF] bg-white text-[#1E242B] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
+                                    >
+                                        <option value="all">Semua Kategori</option>
+                                        {ISPU_LEVELS.map((lvl) => (
+                                            <option key={lvl.key} value={lvl.key}>{lvl.label}</option>
+                                        ))}
+                                        <option value="no_data">Belum Ada Data</option>
+                                    </select>
+                                </div>
+
+                                <div className="flex items-center">
+                                    <label htmlFor="summary-sort" className="sr-only">Urutkan provinsi</label>
+                                    <div className="relative">
+                                        <ArrowUpDown className="w-3.5 h-3.5 text-[#525866] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                                        <select
+                                            id="summary-sort"
+                                            value={summarySort}
+                                            onChange={(e) => setSummarySort(e.target.value)}
+                                            className="min-h-[44px] pl-8 pr-3 text-xs font-medium rounded-lg border border-[#9CA3AF] bg-white text-[#1E242B] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
+                                        >
+                                            <option value="ispu_desc">ISPU Tertinggi</option>
+                                            <option value="ispu_asc">ISPU Terendah</option>
+                                            <option value="name_asc">Provinsi A-Z</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p className="text-xs text-[#525866] mb-3" aria-live="polite">
+                            Menampilkan <strong>{filteredSummary.length}</strong> dari <strong>{regionalSummary.length}</strong> provinsi terdaftar.
+                        </p>
+
+                        {filteredSummary.length > 0 ? (
+                            <div
+                                tabIndex={0}
+                                role="region"
+                                aria-labelledby="regional-summary-heading"
+                                className="regional-table-wrapper rounded-lg border border-[#E5E7EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                            >
+                                <table className="regional-ispu-table w-full text-left border-separate border-spacing-0 text-xs">
+                                    <caption className="sr-only">
+                                        Ringkasan skor ISPU tertinggi dan konsentrasi PM2.5 per provinsi di Indonesia
+                                    </caption>
+                                    <thead>
+                                        <tr className="bg-[#F3F4F6] text-[#1E242B]">
+                                            <th scope="col" className="py-3 px-4 font-bold border-b border-[#D1D5DB]">Provinsi</th>
+                                            <th scope="col" className="py-3 px-4 font-bold border-b border-[#D1D5DB]">Stasiun Acuan</th>
+                                            <th scope="col" className="py-3 px-4 font-bold border-b border-[#D1D5DB]">Skor ISPU</th>
+                                            <th scope="col" className="py-3 px-4 font-bold border-b border-[#D1D5DB]">Kategori</th>
+                                            <th scope="col" className="py-3 px-4 font-bold border-b border-[#D1D5DB]">PM2.5</th>
+                                            <th scope="col" className="py-3 px-4 font-bold border-b border-[#D1D5DB]">Observasi</th>
+                                            <th scope="col" className="py-3 px-4 font-bold border-b border-[#D1D5DB] text-right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#E5E7EB]">
+                                        {filteredSummary.map((row) => {
+                                            const cat = row.ispu !== null ? getIspuCategory(row.ispu) : NO_DATA_STYLE;
+                                            const isActiveRow = activeProvince?.slug === row.province_slug;
+
+                                            return (
+                                                <tr
+                                                    key={row.province_id}
+                                                    className={cn(
+                                                        'transition-colors hover:bg-[#F9FAFB]',
+                                                        isActiveRow && 'bg-[#FEF9C3]/35'
+                                                    )}
+                                                >
+                                                    <th scope="row" className="py-3 px-4 font-bold text-[#1E242B] bg-white">
+                                                        <div>{row.province_name}</div>
+                                                        <div className="text-[11px] font-normal text-[#525866]">
+                                                            {row.station_count} stasiun aktif
+                                                        </div>
+                                                    </th>
+                                                    <td className="py-3 px-4 text-[#374151]">
+                                                        {row.station_name || 'Belum ada stasiun'}
+                                                    </td>
+                                                    <td className="py-3 px-4 font-mono font-bold text-[#1E242B]">
+                                                        {row.ispu !== null ? row.ispu : '-'}
+                                                    </td>
+                                                    <td className="py-3 px-4">
+                                                        <span
+                                                            className="inline-flex items-center px-2.5 py-0.5 rounded font-bold border text-[11px]"
+                                                            style={{
+                                                                backgroundColor: cat.bgHex,
+                                                                color: cat.textHex,
+                                                                borderColor: cat.borderHex,
+                                                            }}
+                                                        >
+                                                            {cat.label}
+                                                        </span>
+                                                    </td>
+                                                    <td className="py-3 px-4 font-mono text-[#374151]">
+                                                        {row.pm25 !== null ? `${Number(row.pm25).toFixed(1)} µg/m³` : '-'}
+                                                    </td>
+                                                    <td className="py-3 px-4 text-[#525866] whitespace-nowrap">
+                                                        {row.measured_at ? formatIndonesiaDateTime(row.measured_at) : '-'}
+                                                    </td>
+                                                    <td className="py-3 px-4 text-right">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleSelectProvinceSummary(row)}
+                                                            disabled={!row.has_station}
+                                                            className="inline-flex items-center justify-center min-h-[36px] px-3 rounded-lg text-xs font-bold text-[#B93F14] bg-[#B93F14]/10 hover:bg-[#B93F14]/15 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
+                                                        >
+                                                            Lihat Detail
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <EmptyState
+                                icon={Search}
+                                title="Tidak Ada Provinsi yang Cocok"
+                                description="Ubah kata kunci pencarian atau filter kategori untuk melihat ringkasan provinsi lainnya."
+                                action={
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSummarySearch('');
+                                            setSummaryCategoryFilter('all');
+                                        }}
+                                        className="min-h-[44px] px-4 rounded-lg text-xs font-bold bg-[#1E242B] text-white hover:bg-[#374151] cursor-pointer"
+                                    >
+                                        Reset Filter Ringkasan
+                                    </button>
+                                }
+                            />
+                        )}
+                    </div>
+                </section>
+
+                {/* 6. Arti Warna & Tingkatan Resmi ISPU */}
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-labelledby="ispu-guide-heading">
+                    <div className="bg-white p-6 sm:p-8 rounded-xl border border-[#D1D5DB]">
                         <div className="max-w-3xl mb-6">
-                            <span className="text-xs font-bold text-[#2A9D8F] uppercase tracking-wider block mb-1">
-                                Panduan Kategori
+                            <span className="text-xs font-bold text-[#116A5F] uppercase tracking-wider block mb-1">
+                                Panduan Standar Resmi
                             </span>
-                            <h2 className="text-xl sm:text-2xl font-bold font-display text-[#1E242B] mb-2">
+                            <h2 id="ispu-guide-heading" className="text-xl sm:text-2xl font-bold font-display text-[#1E242B] mb-2">
                                 Arti Warna dan Tingkatan Kualitas Udara (ISPU)
                             </h2>
-                            <p className="text-xs sm:text-sm text-[#4B5563] leading-relaxed">
-                                Pemerintah membagi kebersihan udara ke dalam 5 tingkatan warna agar masyarakat mudah mengenali kapan udara aman dan kapan harus waspada:
+                            <p className="text-xs sm:text-sm text-[#374151] leading-relaxed">
+                                Berdasarkan Peraturan Menteri LHK Nomor 14 Tahun 2020, mutu udara di Indonesia diklasifikasikan ke dalam 5 tingkatan warna resmi:
                             </p>
                         </div>
 
-                        {/* Garis Warna Berurutan */}
-                        <div className="w-full h-2.5 rounded-full overflow-hidden flex mb-6">
-                            <div className="flex-1 bg-[#2A9D8F]" title="Hijau: Baik" />
-                            <div className="flex-1 bg-[#2563EB]" title="Biru: Sedang" />
-                            <div className="flex-1 bg-[#E05A2B]" title="Kuning: Tidak Sehat" />
-                            <div className="flex-1 bg-[#E63946]" title="Sangat Tidak Sehat" />
-                            <div className="flex-1 bg-[#1E242B]" title="Hitam: Berbahaya" />
+                        {/* Garis Warna Berurutan sesuai Permen LHK 14/2020 */}
+                        <div className="w-full h-3 rounded-full overflow-hidden flex mb-6" role="presentation">
+                            {allCategories.map((cat) => {
+                                const style = getIspuCategoryByLabel(cat.label) || NO_DATA_STYLE;
+                                return (
+                                    <div
+                                        key={cat.key}
+                                        className="flex-1"
+                                        style={{ backgroundColor: cat.hex || style.pinBg }}
+                                        title={`${cat.official_color}: ${cat.label} (${cat.ispu_range})`}
+                                    />
+                                );
+                            })}
                         </div>
 
-                        {/* Daftar 5 Kategori Rapi */}
+                        {/* Daftar 5 Kategori Resmi (sumber tunggal dari AirQualityCategory.php) */}
                         <div className="divide-y divide-[#E5E7EB] border-t border-b border-[#E5E7EB]">
                             {allCategories.map((cat) => {
-                                const palette = ISPU_PALETTE[cat.label] || { color: '#E05A2B', bg: '#f8f9fa' };
+                                const style = getIspuCategoryByLabel(cat.label) || NO_DATA_STYLE;
                                 const isCurrent = category?.label === cat.label;
 
                                 return (
                                     <div
                                         key={cat.key}
                                         className={cn(
-                                            'py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors',
-                                            isCurrent && 'bg-[#F9FAFB] px-3 rounded-lg'
+                                            'py-4 flex flex-col md:flex-row md:items-center justify-between gap-4',
+                                            isCurrent && 'bg-[#F8F9FA] px-3 rounded-lg border-l-4',
                                         )}
+                                        style={isCurrent ? { borderLeftColor: cat.hex || style.pinBg } : undefined}
                                     >
                                         <div className="md:w-1/4">
                                             <div className="flex items-center gap-2 mb-1">
                                                 <span
-                                                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                                                    style={{ backgroundColor: palette.color }}
+                                                    className="w-3 h-3 rounded-full shrink-0 border border-black/15"
+                                                    style={{ backgroundColor: cat.hex || style.pinBg }}
+                                                    aria-hidden="true"
                                                 />
                                                 <h3 className="text-sm font-bold text-[#1E242B]">
                                                     {cat.label}
                                                 </h3>
                                             </div>
-                                            <span className="text-xs text-[#6B7280]">
-                                                Warna resmi: {palette.official_color || cat.official_color || 'Standar'}
+                                            <span className="text-xs text-[#525866]">
+                                                Warna resmi: {cat.official_color}
                                             </span>
                                         </div>
 
                                         <div className="md:w-1/4 text-xs">
                                             <div className="font-mono font-bold text-[#1E242B]">
-                                                {cat.pm25_range}
-                                            </div>
-                                            <span className="text-[#6B7280]">
                                                 Skor ISPU: {cat.ispu_range}
+                                            </div>
+                                            <span className="text-[#525866] font-mono">
+                                                PM2.5: {cat.pm25_range}
                                             </span>
                                         </div>
 
-                                        <div className="md:w-2/4 text-xs text-[#4B5563] leading-relaxed">
+                                        <div className="md:w-2/4 text-xs text-[#374151] leading-relaxed">
                                             <span className="font-semibold text-[#1E242B] block mb-0.5">
-                                                {palette.simple_desc || cat.simple_desc}
+                                                {cat.simple_desc}
                                             </span>
-                                            <span>{palette.advice || cat.advice}</span>
+                                            <span>{cat.advice}</span>
                                         </div>
                                     </div>
                                 );
                             })}
                         </div>
 
-                        {/* Penjelasan Istilah yang Sering Ditemui */}
-                        <div className="mt-6 p-4 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB] text-xs text-[#4B5563] leading-relaxed">
+                        {/* Penjelasan Istilah ISPU & PM2.5 */}
+                        <div className="mt-6 p-4 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB] text-xs text-[#374151] leading-relaxed">
                             <div className="flex items-center gap-1.5 text-[#1E242B] font-bold mb-2">
-                                <HelpCircle className="w-4 h-4 text-[#E05A2B]" />
-                                <span>Istilah Penting yang Perlu Diketahui</span>
+                                <HelpCircle className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
+                                <span>Istilah Penting dalam Pemantauan Udara</span>
                             </div>
                             <div className="space-y-2">
                                 <p>
-                                    <strong>PM2.5 (Debu Halus):</strong> Debu berukuran sangat kecil (sepertiga puluh helai rambut manusia) yang dihasilkan dari kebakaran hutan. Karena sangat halus, debu ini bisa masuk langsung ke saluran pernapasan dan paru-paru.
+                                    <strong>ISPU (Indeks Standar Pencemar Udara):</strong> Skala angka resmi pemerintah Indonesia (0 sampai 500) yang menghitung tingkat pencemaran udara berdasarkan 7 parameter (PM2.5, PM10, SO2, CO, O3, NO2, HC). Skor akhir diambil dari parameter tertinggi (parameter kritis).
                                 </p>
                                 <p>
-                                    <strong>ISPU (Indeks Standar Pencemar Udara):</strong> Angka skor resmi pemerintah Indonesia (skala 0 sampai 500) untuk memudahkan masyarakat mengetahui tingkat kebersihan udara secara cepat.
-                                </p>
-                                <p>
-                                    <strong>AQI (Air Quality Index):</strong> Standar internasional yang sering muncul di aplikasi cuaca HP. Tujuannya sama dengan ISPU, hanya rumus perhitungannya yang sedikit berbeda.
+                                    <strong>PM2.5 (Partikulat Halus):</strong> Partikel asap dan debu berukuran sangat halus (kurang dari 2,5 mikrometer) yang dominan dihasilkan kebakaran hutan dan lahan gambut serta dapat menembus saluran pernapasan bagian dalam.
                                 </p>
                             </div>
                         </div>
                     </div>
                 </section>
 
-                {/* 6. TIPS MELINDUNGI DIRI DARI KABUT ASAP */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Tips Perlindungan Diri">
+                {/* 7. Tips Melindungi Diri dari Kabut Asap */}
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-labelledby="tips-heading">
                     <div className="mb-4">
-                        <span className="text-xs font-bold text-[#E05A2B] uppercase tracking-wider block mb-1">
+                        <span className="text-xs font-bold text-[#B93F14] uppercase tracking-wider block mb-1">
                             Langkah Keselamatan
                         </span>
-                        <h2 className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
+                        <h2 id="tips-heading" className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
                             Cara Melindungi Diri &amp; Keluarga dari Asap
                         </h2>
                     </div>
 
-                    <div className="bg-white rounded-lg border border-[#E5E7EB] divide-y md:divide-y-0 md:divide-x divide-[#E5E7EB] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 overflow-hidden">
-                        {/* 1. Masker */}
+                    <div className="bg-white rounded-xl border border-[#D1D5DB] divide-y md:divide-y-0 md:divide-x divide-[#E5E7EB] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 overflow-hidden">
                         <div className="p-6 flex flex-col justify-between">
                             <div>
-                                <ShieldAlert className="w-5 h-5 text-[#E05A2B] mb-3" />
+                                <ShieldAlert className="w-5 h-5 text-[#B93F14] mb-3" aria-hidden="true" />
                                 <h3 className="text-sm font-bold text-[#1E242B] mb-2">
-                                    Gunakan Masker Khusus (N95/KN95)
+                                    Gunakan Masker Respirator (N95/KN95)
                                 </h3>
-                                <p className="text-xs text-[#4B5563] leading-relaxed">
-                                    Masker kain biasa tidak bisa menyaring debu halus PM2.5. Gunakan masker respirator seperti N95, KN95, atau KF94 saat harus keluar ruangan.
+                                <p className="text-xs text-[#374151] leading-relaxed">
+                                    Masker kain biasa tidak menyaring partikel halus PM2.5. Gunakan masker respirator N95, KN95, atau KF94 saat harus beraktivitas di luar ruangan.
                                 </p>
                             </div>
-                            <div className="mt-4 pt-3 border-t border-[#F3F4F6] text-xs font-semibold text-[#E05A2B]">
+                            <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-xs font-bold text-[#B93F14]">
                                 Masker kain tidak menyaring debu asap
                             </div>
                         </div>
 
-                        {/* 2. Lindungi Anak & Lansia */}
                         <div className="p-6 flex flex-col justify-between">
                             <div>
-                                <HeartPulse className="w-5 h-5 text-[#1B4332] mb-3" />
+                                <HeartPulse className="w-5 h-5 text-[#1B4332] mb-3" aria-hidden="true" />
                                 <h3 className="text-sm font-bold text-[#1E242B] mb-2">
-                                    Jaga Anak, Lansia, dan Ibu Hamil
+                                    Lindungi Anak, Lansia, dan Ibu Hamil
                                 </h3>
-                                <p className="text-xs text-[#4B5563] leading-relaxed">
-                                    Kelompok ini paling rentan mengalami sesak napas. Kurangi bermain atau beraktivitas di luar rumah saat udara sedang tidak sehat.
+                                <p className="text-xs text-[#374151] leading-relaxed">
+                                    Kelompok rentan lebih cepat terdampak kabut asap. Batasi aktivitas luar ruangan saat kategori ISPU mencapai Tidak Sehat atau lebih tinggi.
                                 </p>
                             </div>
-                            <div className="mt-4 pt-3 border-t border-[#F3F4F6] text-xs font-semibold text-[#1B4332]">
-                                Siapkan obat pelega napas di rumah
+                            <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-xs font-bold text-[#1B4332]">
+                                Siapkan obat pelega napas bagi penderita asma
                             </div>
                         </div>
 
-                        {/* 3. Ruangan Bersih */}
                         <div className="p-6 flex flex-col justify-between">
                             <div>
-                                <Building2 className="w-5 h-5 text-[#2A9D8F] mb-3" />
+                                <Building2 className="w-5 h-5 text-[#116A5F] mb-3" aria-hidden="true" />
                                 <h3 className="text-sm font-bold text-[#1E242B] mb-2">
                                     Tutup Rapat Pintu dan Jendela
                                 </h3>
-                                <p className="text-xs text-[#4B5563] leading-relaxed">
-                                    Saat asap pekat bertiup, tutup semua ventilasi rumah. Bersihkan lantai dengan pel basah agar debu asap yang masuk tidak berterbangan lagi.
+                                <p className="text-xs text-[#374151] leading-relaxed">
+                                    Tutup ventilasi rumah saat asap pekat melintas. Bersihkan lantai dengan kain pel basah agar abu tidak kembali beterbangan di dalam ruangan.
                                 </p>
                             </div>
-                            <div className="mt-4 pt-3 border-t border-[#F3F4F6] text-xs font-semibold text-[#2A9D8F]">
-                                Gunakan pembersih udara jika ada
+                            <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-xs font-bold text-[#116A5F]">
+                                Gunakan penyaring udara bila tersedia
                             </div>
                         </div>
 
-                        {/* 4. Minum Air & Periksa */}
                         <div className="p-6 flex flex-col justify-between">
                             <div>
-                                <Radio className="w-5 h-5 text-[#D97706] mb-3" />
+                                <Radio className="w-5 h-5 text-[#92400E] mb-3" aria-hidden="true" />
                                 <h3 className="text-sm font-bold text-[#1E242B] mb-2">
-                                    Banyak Minum Air &amp; Cek Petugas
+                                    Cukupi Cairan &amp; Periksa ke Tenaga Medis
                                 </h3>
-                                <p className="text-xs text-[#4B5563] leading-relaxed">
-                                    Minum air putih yang cukup agar tenggorokan tidak kering. Segera datangi puskesmas terdekat jika Anda atau keluarga merasa sesak napas.
+                                <p className="text-xs text-[#374151] leading-relaxed">
+                                    Minum air putih yang cukup untuk meredakan iritasi tenggorokan. Segera kunjungi puskesmas atau fasilitas kesehatan bila mengalami sesak napas.
                                 </p>
                             </div>
-                            <div className="mt-4 pt-3 border-t border-[#F3F4F6] text-xs font-semibold text-[#D97706]">
-                                Segera berobat bila sesak napas akut
+                            <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-xs font-bold text-[#92400E]">
+                                Segera berobat bila muncul sesak napas akut
                             </div>
                         </div>
                     </div>
                 </section>
 
-                {/* 7. KENAPA ASAP GAMBUT BERBAHAYA */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Edukasi Asap Gambut">
-                    <div className="bg-white rounded-lg border border-[#E5E7EB] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+                {/* 8. Edukasi Asap Lahan Gambut */}
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-labelledby="peatland-heading">
+                    <div className="bg-white rounded-xl border border-[#D1D5DB] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
                         <div className="lg:col-span-5 relative min-h-[240px] lg:min-h-full bg-[#1E242B]">
                             <img
                                 src="/images/smoke-haze.jpg"
-                                alt="Kabut asap kebakaran lahan gambut di Kalimantan"
+                                alt="Kabut asap kebakaran lahan gambut di Indonesia"
+                                width={800}
+                                height={533}
                                 className="w-full h-full object-cover"
                                 loading="lazy"
                             />
                         </div>
 
                         <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center">
-                            <span className="text-xs font-bold text-[#E05A2B] uppercase tracking-wider block mb-1">
+                            <span className="text-xs font-bold text-[#B93F14] uppercase tracking-wider block mb-1">
                                 Edukasi Lingkungan
                             </span>
-                            <h2 className="text-xl sm:text-2xl font-bold font-display text-[#1E242B] mb-3">
+                            <h2 id="peatland-heading" className="text-xl sm:text-2xl font-bold font-display text-[#1E242B] mb-3">
                                 Mengapa Asap Kebakaran Gambut Lebih Berbahaya?
                             </h2>
 
-                            <div className="space-y-3 text-xs sm:text-sm text-[#4B5563] leading-relaxed">
+                            <div className="space-y-3 text-xs sm:text-sm text-[#374151] leading-relaxed">
                                 <p>
-                                    Berbeda dengan kayu biasa, lahan gambut terbakar di bawah tanah tanpa nyala api besar. Api membara perlahan seperti arang yang tertimbun.
+                                    Berbeda dengan kebakaran permukaan biasa, lahan gambut terbakar di bawah tanah tanpa nyala api besar. Bara membara perlahan di lapisan organik yang dalam.
                                 </p>
                                 <p>
-                                    Karena kekurangan udara di bawah tanah, kebakaran ini menghasilkan asap yang sangat pekat dan dipenuhi debu halus <strong>PM2.5</strong>. Asap ini sangat ringan sehingga bisa terbawa angin hingga ratusan kilometer melintasi berbagai kota di Kalimantan.
+                                    Pembakaran tidak sempurna di bawah tanah menghasilkan asap pekat yang kaya partikel halus <strong>PM2.5</strong>. Partikel ringan ini dapat terbawa angin ratusan kilometer melintasi berbagai kota dan provinsi di Indonesia.
                                 </p>
                             </div>
 
-                            <div className="mt-5 pt-4 border-t border-[#E5E7EB] flex flex-wrap items-center gap-6 text-xs text-[#6B7280]">
-                                <span className="flex items-center gap-1.5 font-semibold text-[#1B4332]">
-                                    <Trees className="w-4 h-4 text-[#1B4332]" />
-                                    <span>Konservasi Hutan Gambut</span>
+                            <div className="mt-5 pt-4 border-t border-[#E5E7EB] flex flex-wrap items-center gap-6 text-xs">
+                                <span className="flex items-center gap-1.5 font-bold text-[#1B4332]">
+                                    <Trees className="w-4 h-4 text-[#1B4332]" aria-hidden="true" />
+                                    <span>Konservasi Lahan Gambut</span>
                                 </span>
-                                <span className="flex items-center gap-1.5 font-semibold text-[#E05A2B]">
-                                    <Flame className="w-4 h-4 text-[#E05A2B]" />
+                                <span className="flex items-center gap-1.5 font-bold text-[#B93F14]">
+                                    <Flame className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
                                     <span>Pencegahan Api Bawah Tanah</span>
                                 </span>
                             </div>
@@ -940,18 +1387,18 @@ export default function AirQuality({
                     </div>
                 </section>
 
-                {/* 8. CATATAN KEJUJURAN DATA */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Tentang Data Kami">
-                    <div className="p-6 rounded-lg bg-[#1E242B] text-white text-xs sm:text-sm leading-relaxed">
+                {/* 9. Transparansi & Sumber Data */}
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-labelledby="transparency-heading">
+                    <div className="p-6 rounded-xl bg-[#1E242B] text-white text-xs sm:text-sm leading-relaxed">
                         <div className="flex items-center gap-2 mb-2 text-white font-bold text-sm">
-                            <ShieldCheck className="w-4 h-4 text-[#2A9D8F]" />
-                            <span>Kejujuran dan Sumber Data FireAware</span>
+                            <ShieldCheck className="w-4 h-4 text-[#52B788]" aria-hidden="true" />
+                            <h2 id="transparency-heading">Transparansi &amp; Sumber Data FireAware Indonesia</h2>
                         </div>
-                        <p className="mb-2 text-[#D1D5DB] leading-relaxed">
-                            Data kebersihan udara di halaman ini dihimpun langsung dari sensor publik <strong>{dataSourceName}</strong> dan dinilai berdasarkan standar resmi <strong>Indeks Standar Pencemar Udara (ISPU)</strong> dari Kementerian Lingkungan Hidup dan Kehutanan (KLHK).
+                        <p className="mb-2 text-[#E5E7EB] leading-relaxed">
+                            Seluruh angka kualitas udara pada halaman ini bersumber dari jaringan stasiun resmi <strong>{dataSourceName}</strong> dan diklasifikasikan menggunakan standar <strong>Indeks Standar Pencemar Udara (ISPU)</strong> berdasarkan Permen LHK Nomor 14 Tahun 2020.
                         </p>
-                        <p className="text-[#9CA3AF] text-xs leading-relaxed">
-                            Kebersihan udara di darat dipengaruhi oleh angin dan cuaca. Jumlah titik api satelit belum tentu sama persis dengan kadar asap di darat. FireAware menampilkan data apa adanya dari sensor yang aktif di lapangan tanpa angka rekaan, agar masyarakat mendapat informasi yang dapat dipercaya.
+                        <p className="text-[#D1D5DB] text-xs leading-relaxed">
+                            FireAware hanya menampilkan hasil pengukuran yang tercatat di basis data tanpa angka rekaan atau simulasi. Bila stasiun belum mengirim data baru atau sinkronisasi mengalami kendala, sistem menampilkannya secara terbuka.
                         </p>
                     </div>
                 </section>

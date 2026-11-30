@@ -1,94 +1,107 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
-    Wind,
     Flame,
     Radio,
-    Building2,
-    Home,
     Search,
     Maximize2,
     Minimize2,
     RotateCcw,
     X,
     Navigation,
-    Thermometer,
-    Droplets,
     Check,
     Plus,
     Minus,
-    AlertTriangle,
-    Shield,
-    Clock,
-    MapPin,
     Layers,
+    Activity,
+    Wind,
 } from 'lucide-react';
 import {
-    INDONESIA_AQI_STATIONS,
-    AQI_LEVELS,
-    CLEAN_AIR_FACILITIES,
-    INDOOR_AIR_SENSORS,
-    INDONESIA_HOTSPOTS_DEMO,
-    getAqiCategory,
-    getIndonesiaWindVector,
-} from '@/Data/indonesiaAirQualityStations';
+    ISPU_LEVELS,
+    NO_DATA_STYLE,
+    getIspuCategory,
+    formatIndonesiaDateTime,
+    getConfidenceLevel,
+} from '@/Lib/ispu';
+import {
+    INDONESIA_WIND_CITIES,
+    WIND_UNITS,
+    convertWindSpeedFromMs,
+    fetchIndonesiaWindGrid,
+    fetchPointWind,
+    formatDmsCoord,
+    getCityBadgeColors,
+    interpolateWindAtLatLng,
+} from '@/Lib/wind';
+import { WindDirectionArrow, WindTelemetryBlock } from '@/Components/WindTelemetryBlock';
+import { WindStreamlineCanvas } from '@/Components/WindStreamlineCanvas';
+import { WindVelocityLegend } from '@/Components/WindVelocityLegend';
+import { LoadingState } from '@/Components/LoadingState';
+import { ErrorState } from '@/Components/ErrorState';
 import { cn } from '@/Lib/utils';
 
-// Pilihan Basemap Alami & Satelit (Bebas API Key & Tanpa Watermark)
+const MAX_MAP_ZOOM = 18;
+
 const BASEMAP_CONFIGS = {
-    natgeo: {
-        name: 'Alami (NatGeo)',
-        base: 'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',
-        labels: null,
-        attribution: 'Tiles &copy; National Geographic, Esri, DeLorme, NAVTEQ',
-        maxZoom: 16,
-    },
-    topo: {
-        name: 'Topografi & Jalan',
-        base: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-        labels: null,
-        attribution: 'Tiles &copy; Esri, DeLorme, NAVTEQ, USGS',
-        maxZoom: 18,
-    },
     satellite: {
+        shortLabel: 'Satelit',
         name: 'Citra Satelit',
         base: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS',
-        maxZoom: 18,
+        attribution: 'Tiles &copy; Esri, i-cubed, USDA, USGS',
+        maxNativeZoom: 17,
+        labelsMaxNativeZoom: 16,
+        maxZoom: MAX_MAP_ZOOM,
+    },
+    topo: {
+        shortLabel: 'Topografi',
+        name: 'Topografi & Wilayah',
+        base: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+        labels: null,
+        attribution: 'Tiles &copy; Esri, DeLorme, NAVTEQ, USGS',
+        maxNativeZoom: 16,
+        maxZoom: MAX_MAP_ZOOM,
+    },
+    street: {
+        shortLabel: 'Jalan',
+        name: 'Peta Jalan Detail (OSM)',
+        base: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        labels: null,
+        attribution: '&copy; OpenStreetMap contributors',
+        maxNativeZoom: 18,
+        maxZoom: MAX_MAP_ZOOM,
     },
     dark: {
+        shortLabel: 'Gelap',
         name: 'Mode Gelap',
         base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
         labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-        attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
-        maxZoom: 16,
+        attribution: 'Tiles &copy; Esri, DeLorme, NAVTEQ',
+        maxNativeZoom: 16,
+        labelsMaxNativeZoom: 15,
+        maxZoom: MAX_MAP_ZOOM,
     },
 };
 
-// Titik Lompat Navigasi Wilayah Utama Indonesia
 const QUICK_REGIONS = [
     { name: 'Seluruh Indonesia', center: [-1.5, 117.8], zoom: 5 },
-    { name: 'Sumatera (Riau, Sumsel, Jambi)', center: [-0.5, 102.5], zoom: 7 },
-    { name: 'Kalimantan (Gambut & Hutan)', center: [-1.2, 113.8], zoom: 7 },
+    { name: 'Sumatera', center: [-0.5, 102.5], zoom: 6 },
+    { name: 'Kalimantan', center: [-1.2, 113.8], zoom: 6 },
     { name: 'Jawa & Bali', center: [-7.2, 110.8], zoom: 7 },
-    { name: 'Sulawesi', center: [-2.5, 121.2], zoom: 7 },
+    { name: 'Sulawesi', center: [-2.5, 121.2], zoom: 6 },
     { name: 'Nusa Tenggara', center: [-8.6, 119.5], zoom: 7 },
     { name: 'Maluku & Papua', center: [-3.5, 134.0], zoom: 6 },
-    { name: 'Palangka Raya (Kalteng)', center: [-2.2136, 113.9165], zoom: 10 },
-    { name: 'Pontianak (Kalbar)', center: [-0.0263, 109.3425], zoom: 10 },
-    { name: 'Pekanbaru (Riau)', center: [0.5071, 101.4478], zoom: 10 },
-    { name: 'DKI Jakarta', center: [-6.2088, 106.8456], zoom: 10 },
-    { name: 'Surabaya (Jatim)', center: [-7.2891, 112.7388], zoom: 11 },
 ];
 
 export default function UnifiedIndonesiaMap({
-    initialHotspots = null,
-    initialStations = null,
+    initialHotspots = [],
+    initialStations = [],
     activeProvince = null,
+    activeStation = null,
     onSelectHotspot = null,
     onSelectStation = null,
     defaultActiveLayers = {},
-    heightClass = 'h-[580px] sm:h-[660px] lg:h-[720px]',
+    hotspotWindowDays = 7,
+    heightClass = 'h-[520px] sm:h-[620px] lg:h-[680px]',
 }) {
     const mapWrapperRef = useRef(null);
     const mapContainerRef = useRef(null);
@@ -96,93 +109,139 @@ export default function UnifiedIndonesiaMap({
     const tileGroupRef = useRef(null);
     const LRef = useRef(null);
 
-    // Layer Groups
-    const aqiMarkersLayerRef = useRef(null);
+    const ispuClusterLayerRef = useRef(null);
     const fireMarkersLayerRef = useRef(null);
-    const shelterMarkersLayerRef = useRef(null);
-    const indoorMarkersLayerRef = useRef(null);
-
-    // Canvas Layers
-    const windCanvasRef = useRef(null);
+    const cityWindLayerRef = useRef(null);
+    const clickTargetLayerRef = useRef(null);
     const heatmapCanvasRef = useRef(null);
-    const windAnimFrameRef = useRef(null);
-    const windParticlesRef = useRef([]);
+    const syncCanvasSizeRef = useRef(() => {});
 
-    // Multi-Layer Filter States (Sesuai Konsep IQAir)
-    const [layerOutdoorAqi, setLayerOutdoorAqi] = useState(defaultActiveLayers.aqi ?? true);
-    const [layerOutdoorFires, setLayerOutdoorFires] = useState(defaultActiveLayers.fires ?? true);
-    const [layerOutdoorWind, setLayerOutdoorWind] = useState(defaultActiveLayers.wind ?? true);
-    const [layerOutdoorHeatmap, setLayerOutdoorHeatmap] = useState(defaultActiveLayers.heatmap ?? true);
-    const [layerIndoorShelters, setLayerIndoorShelters] = useState(defaultActiveLayers.shelters ?? false);
-    const [layerIndoorSensors, setLayerIndoorSensors] = useState(defaultActiveLayers.indoor ?? false);
+    const [layerIspu, setLayerIspu] = useState(defaultActiveLayers.ispu ?? defaultActiveLayers.aqi ?? true);
+    const [layerFires, setLayerFires] = useState(defaultActiveLayers.fires ?? true);
+    const [layerHeatmap, setLayerHeatmap] = useState(defaultActiveLayers.heatmap ?? false);
+    const [layerWind, setLayerWind] = useState(defaultActiveLayers.wind ?? true);
+    const [layerWindValues, setLayerWindValues] = useState(defaultActiveLayers.windValues ?? true);
+    const [windUnit, setWindUnit] = useState('kmh');
+    const [windMode, setWindMode] = useState('gust');
+    const [isWindPaused, setIsWindPaused] = useState(() =>
+        typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    );
+    const [layerPanelOpen, setLayerPanelOpen] = useState(false);
 
-    // UI & Navigation States
-    const [basemapType, setBasemapType] = useState('natgeo');
+    const handleCycleWindUnit = useCallback(() => {
+        setWindUnit((prev) => {
+            const idx = WIND_UNITS.findIndex((u) => u.key === prev);
+            return WIND_UNITS[(idx + 1) % WIND_UNITS.length].key;
+        });
+    }, []);
+
+    const [windGrid, setWindGrid] = useState(null);
+    const [windGridLoading, setWindGridLoading] = useState(false);
+    const [windGridError, setWindGridError] = useState(null);
+    const [windGridRetry, setWindGridRetry] = useState(0);
+
+    const [pointWind, setPointWind] = useState(null);
+    const [pointWindLoading, setPointWindLoading] = useState(false);
+    const [pointWindError, setPointWindError] = useState(null);
+    const [pointWindRetry, setPointWindRetry] = useState(0);
+
+    const [basemapType, setBasemapType] = useState('satellite');
+    const [quickRegion, setQuickRegion] = useState('Seluruh Indonesia');
     const [searchQuery, setSearchQuery] = useState('');
-    const [selectedItem, setSelectedItem] = useState(null); // { type: 'aqi' | 'fire' | 'shelter' | 'indoor', data: ... }
+    const [searchFocused, setSearchFocused] = useState(false);
+    const [selectedItem, setSelectedItem] = useState(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isMapReady, setIsMapReady] = useState(false);
+    const [mapError, setMapError] = useState(null);
+    const [retryCounter, setRetryCounter] = useState(0);
 
-    // Sumber Data Stasiun & Hotspot (Dinormalisasi dengan aman agar tidak ada koordinat undefined)
+    // Normalisasi stasiun riil tanpa angka fallback rekaan.
     const allStations = useMemo(() => {
-        const source = initialStations && initialStations.length > 0 ? initialStations : INDONESIA_AQI_STATIONS;
-        return source
+        if (!Array.isArray(initialStations)) return [];
+        return initialStations
             .map((st, idx) => {
                 const lat = Number(st.lat ?? st.latitude);
                 const lng = Number(st.lng ?? st.longitude);
                 if (Number.isNaN(lat) || Number.isNaN(lng) || (lat === 0 && lng === 0)) {
                     return null;
                 }
-                const matched = INDONESIA_AQI_STATIONS.find(
-                    (s) => s.slug === st.slug || s.name?.toLowerCase() === st.name?.toLowerCase() || s.city?.toLowerCase() === st.city?.toLowerCase()
-                );
+
+                const rawIspu = st.ispu ?? st.aqi ?? null;
+                const ispu = rawIspu !== null && rawIspu !== '' && !Number.isNaN(Number(rawIspu))
+                    ? Number(rawIspu)
+                    : null;
+
+                const rawPm25 = st.pm25 ?? null;
+                const pm25 = rawPm25 !== null && rawPm25 !== '' && !Number.isNaN(Number(rawPm25))
+                    ? Number(rawPm25)
+                    : null;
+
                 return {
-                    ...matched,
                     ...st,
-                    id: st.id ?? matched?.id ?? `st-${idx}`,
-                    name: st.name ?? matched?.name ?? 'Stasiun Pemantau',
-                    city: st.city ?? matched?.city ?? st.province?.name ?? 'Indonesia',
-                    province: st.province?.name ?? st.province ?? matched?.province ?? 'Indonesia',
+                    id: st.id ?? `st-${idx}`,
+                    name: st.name ?? 'Stasiun Pemantau ISPU',
+                    slug: st.slug ?? '',
+                    province: st.province?.name ?? st.province ?? 'Indonesia',
+                    province_slug: st.province_slug ?? st.province?.slug ?? '',
                     lat,
                     lng,
-                    aqi: Number(st.aqi ?? st.latest_reading?.value ?? matched?.aqi ?? 45),
-                    pm25: Number(st.pm25 ?? st.latest_reading?.value ?? matched?.pm25 ?? 12.5),
-                    temp: st.temp ?? matched?.temp ?? 31,
-                    humidity: st.humidity ?? matched?.humidity ?? 75,
-                    wind_speed: st.wind_speed ?? matched?.wind_speed ?? 12,
+                    ispu,
+                    pm25,
+                    critical_pollutant: st.critical_pollutant ?? null,
+                    has_reading: st.has_reading ?? (ispu !== null || pm25 !== null),
+                    measured_at: st.measured_at ?? null,
                 };
             })
             .filter(Boolean);
     }, [initialStations]);
 
+    // Normalisasi titik panas riil tanpa fallback demo.
     const allHotspots = useMemo(() => {
-        const source = Array.isArray(initialHotspots) ? initialHotspots : INDONESIA_HOTSPOTS_DEMO;
-        return source
+        if (!Array.isArray(initialHotspots)) return [];
+        return initialHotspots
             .map((spot, idx) => {
                 const lat = Number(spot.lat ?? spot.latitude);
                 const lng = Number(spot.lng ?? spot.longitude);
                 if (Number.isNaN(lat) || Number.isNaN(lng) || (lat === 0 && lng === 0)) {
                     return null;
                 }
+                const conf = spot.confidence !== null && spot.confidence !== undefined && !Number.isNaN(Number(spot.confidence))
+                    ? Number(spot.confidence)
+                    : null;
+                const frp = spot.frp !== null && spot.frp !== undefined && !Number.isNaN(Number(spot.frp))
+                    ? Number(spot.frp)
+                    : null;
+
                 return {
                     ...spot,
                     id: spot.id ?? `hs-${idx}`,
                     lat,
                     lng,
-                    confidence: Number(spot.confidence) || 80,
-                    frp: spot.frp != null ? Number(spot.frp) : 45.0,
+                    confidence: conf,
+                    frp,
                     province: spot.province ?? 'Indonesia',
                 };
             })
             .filter(Boolean);
     }, [initialHotspots]);
 
-    // Ganti Tile Basemap secara dinamis
+    const searchResults = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        if (q.length < 2) return [];
+        return allStations
+            .filter(
+                (st) =>
+                    st.name.toLowerCase().includes(q) ||
+                    st.province.toLowerCase().includes(q)
+            )
+            .slice(0, 6);
+    }, [allStations, searchQuery]);
+
     const applyBasemap = useCallback((type) => {
         if (!mapInstanceRef.current || !LRef.current) return;
         const L = LRef.current;
         const map = mapInstanceRef.current;
-        const config = BASEMAP_CONFIGS[type] || BASEMAP_CONFIGS.natgeo;
+        const config = BASEMAP_CONFIGS[type] || BASEMAP_CONFIGS.satellite;
 
         if (tileGroupRef.current) {
             tileGroupRef.current.clearLayers();
@@ -192,6 +251,7 @@ export default function UnifiedIndonesiaMap({
         const layers = [
             L.tileLayer(config.base, {
                 attribution: config.attribution,
+                maxNativeZoom: config.maxNativeZoom,
                 maxZoom: config.maxZoom,
             }),
         ];
@@ -199,6 +259,7 @@ export default function UnifiedIndonesiaMap({
         if (config.labels) {
             layers.push(
                 L.tileLayer(config.labels, {
+                    maxNativeZoom: config.labelsMaxNativeZoom ?? config.maxNativeZoom,
                     maxZoom: config.maxZoom,
                     opacity: 0.95,
                 })
@@ -210,22 +271,30 @@ export default function UnifiedIndonesiaMap({
         tileGroupRef.current = group;
     }, []);
 
-    // 1. Inisialisasi Peta Leaflet Indonesia
+    // Inisialisasi Leaflet + MarkerCluster.
     useEffect(() => {
         let isMounted = true;
+        setMapError(null);
 
         async function initLeaflet() {
             if (mapInstanceRef.current || !mapContainerRef.current) return;
 
             try {
-                const L = await import('leaflet');
+                const leafletMod = await import('leaflet');
+                const L = leafletMod.default || leafletMod;
+                if (typeof window !== 'undefined') {
+                    window.L = L;
+                }
                 await import('leaflet/dist/leaflet.css');
+                await import('leaflet.markercluster/dist/MarkerCluster.css');
+                await import('leaflet.markercluster/dist/MarkerCluster.Default.css');
+                await import('leaflet.markercluster');
+
                 if (!isMounted || !mapContainerRef.current) return;
                 LRef.current = L;
 
                 const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
-                // Batas Koordinat Kepulauan Indonesia (Sabang s/d Merauke)
                 const indonesiaBounds = L.latLngBounds(
                     L.latLng(-11.5, 94.0),
                     L.latLng(7.0, 142.0)
@@ -235,37 +304,68 @@ export default function UnifiedIndonesiaMap({
                     center: [-1.5, 117.8],
                     zoom: isMobile ? 4 : 5,
                     minZoom: 4,
-                    maxZoom: 14,
+                    maxZoom: MAX_MAP_ZOOM,
                     maxBounds: indonesiaBounds,
                     maxBoundsViscosity: 0.85,
                     zoomControl: false,
-                    attributionControl: false,
+                    attributionControl: true,
                 });
 
                 mapInstanceRef.current = map;
+                applyBasemap('satellite');
 
-                // Pasang Basemap Awal (NatGeo Alami)
-                applyBasemap('natgeo');
+                if (typeof L.markerClusterGroup === 'function') {
+                    ispuClusterLayerRef.current = L.markerClusterGroup({
+                        showCoverageOnHover: false,
+                        maxClusterRadius: 42,
+                        disableClusteringAtZoom: 15,
+                        spiderfyOnMaxZoom: true,
+                        iconCreateFunction: (cluster) => {
+                            const markers = cluster.getAllChildMarkers();
+                            const count = markers.length;
+                            let maxIspu = -1;
+                            markers.forEach((m) => {
+                                const val = m.options?.ispuValue;
+                                if (typeof val === 'number' && val > maxIspu) {
+                                    maxIspu = val;
+                                }
+                            });
+                            const cat = maxIspu >= 0 ? getIspuCategory(maxIspu) : NO_DATA_STYLE;
+                            const bg = cat?.pinBg || NO_DATA_STYLE.pinBg;
+                            const text = cat?.pinText || NO_DATA_STYLE.pinText;
+                            const size = count >= 25 ? 42 : count >= 10 ? 38 : 34;
 
-                // Inisialisasi Layer Grup Marker
-                aqiMarkersLayerRef.current = L.layerGroup().addTo(map);
+                            return L.divIcon({
+                                html: `<div class="ispu-cluster-bubble" style="background-color:${bg};color:${text};width:${size}px;height:${size}px;"><span>${count}</span></div>`,
+                                className: 'ispu-cluster-marker',
+                                iconSize: L.point(size, size),
+                            });
+                        },
+                    }).addTo(map);
+                } else {
+                    ispuClusterLayerRef.current = L.layerGroup().addTo(map);
+                }
+
                 fireMarkersLayerRef.current = L.layerGroup().addTo(map);
-                shelterMarkersLayerRef.current = L.layerGroup().addTo(map);
-                indoorMarkersLayerRef.current = L.layerGroup().addTo(map);
+                cityWindLayerRef.current = L.layerGroup().addTo(map);
+                clickTargetLayerRef.current = L.layerGroup().addTo(map);
 
                 setIsMapReady(true);
             } catch (err) {
-                console.error('Gagal menginisialisasi Leaflet Map:', err);
+                console.error('Gagal menginisialisasi peta Leaflet:', err);
+                if (isMounted) {
+                    setMapError('Peta interaktif gagal dimuat. Periksa koneksi internet Anda lalu coba muat ulang.');
+                }
             }
         }
 
         initLeaflet();
 
         const onFullscreenChange = () => {
-            setIsFullscreen(!!document.fullscreenElement);
+            setIsFullscreen(Boolean(document.fullscreenElement));
             setTimeout(() => {
                 mapInstanceRef.current?.invalidateSize();
-                syncCanvasSize();
+                syncCanvasSizeRef.current();
             }, 200);
         };
         document.addEventListener('fullscreenchange', onFullscreenChange);
@@ -273,58 +373,95 @@ export default function UnifiedIndonesiaMap({
         return () => {
             isMounted = false;
             document.removeEventListener('fullscreenchange', onFullscreenChange);
-            if (windAnimFrameRef.current) {
-                cancelAnimationFrame(windAnimFrameRef.current);
-            }
             if (mapInstanceRef.current) {
                 mapInstanceRef.current.remove();
                 mapInstanceRef.current = null;
             }
+            setIsMapReady(false);
         };
-    }, [applyBasemap]);
+    }, [applyBasemap, retryCounter]);
 
-    // Ganti Basemap
+    // Ikuti perubahan preferensi gerakan sistem pengguna (prefers-reduced-motion).
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+        const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const onChange = (e) => setIsWindPaused(e.matches);
+        mq.addEventListener?.('change', onChange);
+        return () => mq.removeEventListener?.('change', onChange);
+    }, []);
+
+    // Tutup drawer detail dengan tombol Escape.
+    useEffect(() => {
+        if (!selectedItem) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setSelectedItem(null);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [selectedItem]);
+
     useEffect(() => {
         if (isMapReady) {
             applyBasemap(basemapType);
         }
     }, [basemapType, isMapReady, applyBasemap]);
 
-    // Sinkronisasi fokus wilayah jika activeProvince berubah
+    // Sinkronkan kamera peta saat activeStation atau activeProvince berubah dari filter halaman.
     useEffect(() => {
         if (!mapInstanceRef.current || !isMapReady) return;
-        if (activeProvince && activeProvince.center_lat && activeProvince.center_lng) {
+        const map = mapInstanceRef.current;
+
+        const targetLat = activeStation?.latitude ?? activeStation?.lat;
+        const targetLng = activeStation?.longitude ?? activeStation?.lng;
+
+        if (targetLat != null && targetLng != null && !Number.isNaN(Number(targetLat)) && !Number.isNaN(Number(targetLng))) {
+            map.flyTo([Number(targetLat), Number(targetLng)], 10, { duration: 0.9 });
+            return;
+        }
+
+        if (activeProvince?.center_lat && activeProvince?.center_lng) {
             const lat = Number(activeProvince.center_lat);
             const lng = Number(activeProvince.center_lng);
             if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
-                mapInstanceRef.current.flyTo([lat, lng], 7, { duration: 1.1 });
+                map.flyTo([lat, lng], 7, { duration: 0.9 });
+                return;
             }
         }
-    }, [activeProvince, isMapReady]);
 
-    // 2. Render Pin Stasiun Kualitas Udara (Outdoor AQI)
+        if (!activeProvince && !activeStation) {
+            const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+            map.flyTo([-1.5, 117.8], isMobile ? 4 : 5, { duration: 0.8 });
+        }
+    }, [activeProvince, activeStation, isMapReady]);
+
+    // Render pin stasiun ISPU (5 kategori resmi Permen LHK 14/2020).
     useEffect(() => {
-        if (!mapInstanceRef.current || !LRef.current || !aqiMarkersLayerRef.current) return;
+        if (!mapInstanceRef.current || !LRef.current || !ispuClusterLayerRef.current) return;
         const L = LRef.current;
-        const layer = aqiMarkersLayerRef.current;
+        const layer = ispuClusterLayerRef.current;
         layer.clearLayers();
 
-        if (!layerOutdoorAqi) return;
+        if (!layerIspu) return;
+
+        const markers = [];
 
         allStations.forEach((station) => {
-            const lat = Number(station.lat ?? station.latitude);
-            const lng = Number(station.lng ?? station.longitude);
-            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+            const cat = station.ispu !== null ? getIspuCategory(station.ispu) : NO_DATA_STYLE;
+            const style = cat || NO_DATA_STYLE;
+            const isSelected =
+                (selectedItem?.type === 'ispu' && selectedItem?.data?.slug === station.slug) ||
+                (activeStation?.slug && activeStation.slug === station.slug);
 
-            const category = getAqiCategory(station.aqi || 45);
-            const isSelected = selectedItem?.type === 'aqi' && selectedItem?.data?.id === station.id;
+            const displayText = station.ispu !== null ? String(station.ispu) : '-';
 
             const customIcon = L.divIcon({
                 className: 'aqi-pin-marker',
                 html: `
                     <div class="aqi-pin-container ${isSelected ? 'selected' : ''}">
-                        <div class="aqi-pin-bubble" style="background-color: ${category.color};">
-                            <span>${station.aqi || 45}</span>
+                        <div class="aqi-pin-bubble" style="background-color: ${style.pinBg}; color: ${style.pinText};">
+                            <span>${displayText}</span>
                         </div>
                     </div>
                 `,
@@ -332,36 +469,40 @@ export default function UnifiedIndonesiaMap({
                 iconAnchor: [18, 18],
             });
 
-            const marker = L.marker([lat, lng], {
+            const marker = L.marker([station.lat, station.lng], {
                 icon: customIcon,
-                title: `${station.name} — Skor AQI: ${station.aqi || 45}`,
+                title: station.ispu !== null
+                    ? `${station.name} (ISPU: ${station.ispu}, ${style.label})`
+                    : `${station.name} (Belum ada data ISPU)`,
                 zIndexOffset: isSelected ? 1000 : 500,
+                ispuValue: station.ispu,
             });
 
             marker.on('click', () => {
-                setSelectedItem({ type: 'aqi', data: station });
-                if (onSelectStation) onSelectStation(station);
-                mapInstanceRef.current?.panTo([lat, lng], { animate: true, duration: 0.5 });
+                setSelectedItem({ type: 'ispu', data: station });
+                mapInstanceRef.current?.panTo([station.lat, station.lng], { animate: true, duration: 0.45 });
             });
 
-            marker.addTo(layer);
+            markers.push(marker);
         });
-    }, [allStations, layerOutdoorAqi, selectedItem, onSelectStation]);
 
-    // 3. Render Titik Kebakaran / Hotspot (Outdoor Fires)
+        if (typeof layer.addLayers === 'function') {
+            layer.addLayers(markers);
+        } else {
+            markers.forEach((m) => m.addTo(layer));
+        }
+    }, [allStations, layerIspu, selectedItem, activeStation, isMapReady]);
+
+    // Render titik panas aktif (tanpa animasi denyut tak terbatas).
     useEffect(() => {
         if (!mapInstanceRef.current || !LRef.current || !fireMarkersLayerRef.current) return;
         const L = LRef.current;
         const layer = fireMarkersLayerRef.current;
         layer.clearLayers();
 
-        if (!layerOutdoorFires) return;
+        if (!layerFires) return;
 
         allHotspots.forEach((spot) => {
-            const lat = Number(spot.lat ?? spot.latitude);
-            const lng = Number(spot.lng ?? spot.longitude);
-            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
-
             const isSelected = selectedItem?.type === 'fire' && selectedItem?.data?.id === spot.id;
 
             const fireIcon = L.divIcon({
@@ -369,127 +510,152 @@ export default function UnifiedIndonesiaMap({
                 html: `
                     <div class="unified-fire-pin-container ${isSelected ? 'selected' : ''}">
                         <div class="unified-fire-bubble">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
                             </svg>
                         </div>
-                        <div class="unified-fire-pulse"></div>
                     </div>
                 `,
-                iconSize: [38, 38],
-                iconAnchor: [19, 19],
+                iconSize: [34, 34],
+                iconAnchor: [17, 17],
             });
 
-            const marker = L.marker([lat, lng], {
+            const marker = L.marker([spot.lat, spot.lng], {
                 icon: fireIcon,
-                title: `Titik Api di ${spot.province || 'Indonesia'} (FRP: ${spot.frp || '-'} MW)`,
+                title: `Titik Panas di ${spot.province}${spot.frp !== null ? ` (FRP: ${spot.frp} MW)` : ''}`,
                 zIndexOffset: isSelected ? 1200 : 700,
             });
 
             marker.on('click', () => {
                 setSelectedItem({ type: 'fire', data: spot });
                 if (onSelectHotspot) onSelectHotspot(spot);
-                mapInstanceRef.current?.panTo([lat, lng], { animate: true, duration: 0.5 });
+                mapInstanceRef.current?.panTo([spot.lat, spot.lng], { animate: true, duration: 0.45 });
             });
 
             marker.addTo(layer);
         });
-    }, [allHotspots, layerOutdoorFires, selectedItem, onSelectHotspot]);
+    }, [allHotspots, layerFires, selectedItem, onSelectHotspot, isMapReady]);
 
-    // 4. Render Fasilitas Udara Bersih & Posko Evakuasi (Indoor Shelters)
+    // Render lencana angka kecepatan + arah angin 18 kota utama Indonesia bergaya Zoom Earth Values.
     useEffect(() => {
-        if (!mapInstanceRef.current || !LRef.current || !shelterMarkersLayerRef.current) return;
+        if (!mapInstanceRef.current || !LRef.current || !cityWindLayerRef.current) return;
         const L = LRef.current;
-        const layer = shelterMarkersLayerRef.current;
+        const layer = cityWindLayerRef.current;
         layer.clearLayers();
 
-        if (!layerIndoorShelters) return;
+        if (!layerWind || !layerWindValues || !windGrid) return;
 
-        CLEAN_AIR_FACILITIES.forEach((fac) => {
-            const lat = Number(fac.lat ?? fac.latitude);
-            const lng = Number(fac.lng ?? fac.longitude);
-            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+        INDONESIA_WIND_CITIES.forEach((city) => {
+            const sample = interpolateWindAtLatLng(windGrid, city.lat, city.lng);
+            if (!sample) return;
 
-            const isSelected = selectedItem?.type === 'shelter' && selectedItem?.data?.id === fac.id;
+            const activeMs = windMode === 'gust' ? sample.gustMs : sample.speedMs;
+            const activeKmh = windMode === 'gust' ? sample.gustKmh : sample.speedKmh;
+            const conv = convertWindSpeedFromMs(activeMs, windUnit);
+            const badge = getCityBadgeColors(activeKmh);
 
-            const shelterIcon = L.divIcon({
-                className: 'unified-shelter-marker',
+            const cityIcon = L.divIcon({
+                className: 'zoom-earth-city-wind-marker',
                 html: `
-                    <div class="unified-shelter-bubble ${isSelected ? 'scale-125' : ''}">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="4" y="2" width="16" height="20" rx="2" ry="2"/>
-                            <path d="M9 22v-4h6v4"/>
-                            <path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M8 10h.01"/><path d="M16 10h.01"/><path d="M8 14h.01"/><path d="M16 14h.01"/>
-                        </svg>
+                    <div class="ze-city-wind-wrap">
+                        <span class="ze-city-name">${city.name}</span>
+                        <span class="ze-city-pill" style="background-color:${badge.bg};color:${badge.text};">
+                            <span>${conv.intFormatted}</span>
+                            <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${Math.round(sample.toDeg)}deg)">
+                                <path d="M12 19V5"/>
+                                <path d="m5 12 7-7 7 7"/>
+                            </svg>
+                        </span>
                     </div>
                 `,
-                iconSize: [32, 32],
-                iconAnchor: [16, 16],
+                iconSize: [86, 38],
+                iconAnchor: [43, 19],
             });
 
-            const marker = L.marker([lat, lng], {
-                icon: shelterIcon,
-                title: fac.name,
-                zIndexOffset: 600,
+            const marker = L.marker([city.lat, city.lng], {
+                icon: cityIcon,
+                title: `${city.name}: ${conv.formatted} ${conv.unitLabel} (Hembusan ${Math.round(sample.gustKmh)} km/jam, arah dari ${sample.cardinalId})`,
+                zIndexOffset: 380,
             });
 
-            marker.on('click', () => {
-                setSelectedItem({ type: 'shelter', data: fac });
-                mapInstanceRef.current?.panTo([lat, lng], { animate: true, duration: 0.5 });
+            marker.on('click', (e) => {
+                if (e?.originalEvent) {
+                    L.DomEvent.stopPropagation(e.originalEvent);
+                }
+                setSelectedItem({
+                    type: 'wind',
+                    data: {
+                        id: `city-${city.slug}`,
+                        name: city.name,
+                        province: `Titik Cuaca Kota (${formatDmsCoord(city.lat, city.lng)})`,
+                        lat: city.lat,
+                        lng: city.lng,
+                        ...sample,
+                    },
+                });
             });
 
             marker.addTo(layer);
         });
-    }, [layerIndoorShelters, selectedItem]);
+    }, [windGrid, layerWind, layerWindValues, windUnit, windMode, isMapReady]);
 
-    // 5. Render Sensor Udara Dalam Ruangan (Indoor Sensors)
+    // Render cincin target Zoom Earth (◎) dan tangkap klik titik bebas di peta untuk inspeksi kecepatan angin.
     useEffect(() => {
-        if (!mapInstanceRef.current || !LRef.current || !indoorMarkersLayerRef.current) return;
+        if (!mapInstanceRef.current || !LRef.current || !clickTargetLayerRef.current) return undefined;
         const L = LRef.current;
-        const layer = indoorMarkersLayerRef.current;
-        layer.clearLayers();
+        const map = mapInstanceRef.current;
+        const targetLayer = clickTargetLayerRef.current;
+        targetLayer.clearLayers();
 
-        if (!layerIndoorSensors) return;
-
-        INDOOR_AIR_SENSORS.forEach((sen) => {
-            const lat = Number(sen.lat ?? sen.latitude);
-            const lng = Number(sen.lng ?? sen.longitude);
-            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
-
-            const isSelected = selectedItem?.type === 'indoor' && selectedItem?.data?.id === sen.id;
-
-            const indoorIcon = L.divIcon({
-                className: 'unified-indoor-marker',
-                html: `
-                    <div class="unified-indoor-bubble ${isSelected ? 'scale-125' : ''}">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-                            <polyline points="9 22 9 12 15 12 15 22"/>
-                        </svg>
-                    </div>
-                `,
-                iconSize: [32, 32],
-                iconAnchor: [16, 16],
+        if (selectedItem?.type === 'wind' && selectedItem?.data?.lat != null && selectedItem?.data?.lng != null) {
+            const targetIcon = L.divIcon({
+                className: 'zoom-earth-click-target-marker',
+                html: '<div class="ze-click-target-ring"><div class="ze-click-target-dot"></div></div>',
+                iconSize: [22, 22],
+                iconAnchor: [11, 11],
             });
+            L.marker([selectedItem.data.lat, selectedItem.data.lng], {
+                icon: targetIcon,
+                interactive: false,
+                zIndexOffset: 1400,
+            }).addTo(targetLayer);
+        }
 
-            const marker = L.marker([lat, lng], {
-                icon: indoorIcon,
-                title: `${sen.name} (Indoor AQI: ${sen.aqi})`,
-                zIndexOffset: 650,
+        const handleMapClick = (e) => {
+            if (!layerWind || !windGrid || !e?.latlng) return;
+            const { lat, lng } = e.latlng;
+            const sample = interpolateWindAtLatLng(windGrid, lat, lng);
+            if (!sample) return;
+
+            setSelectedItem({
+                type: 'wind',
+                data: {
+                    id: `coord-${lat.toFixed(3)}-${lng.toFixed(3)}`,
+                    name: formatDmsCoord(lat, lng),
+                    province: 'Titik Koordinat Peta Indonesia',
+                    lat,
+                    lng,
+                    ...sample,
+                },
             });
+        };
 
-            marker.on('click', () => {
-                setSelectedItem({ type: 'indoor', data: sen });
-                mapInstanceRef.current?.panTo([lat, lng], { animate: true, duration: 0.5 });
-            });
+        map.on('click', handleMapClick);
+        return () => {
+            map.off('click', handleMapClick);
+        };
+    }, [isMapReady, layerWind, windGrid, selectedItem]);
 
-            marker.addTo(layer);
-        });
-    }, [layerIndoorSensors, selectedItem]);
+    // Render heatmap sebaran ISPU dari RGB resmi semua 5 kategori.
+    const clearHeatmap = useCallback(() => {
+        if (!heatmapCanvasRef.current) return;
+        const canvas = heatmapCanvasRef.current;
+        const ctx = canvas.getContext('2d');
+        ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    }, []);
 
-    // 6. Render Lapisan Panas Polutan (Heatmap Overlay)
     const drawHeatmap = useCallback(() => {
-        if (!heatmapCanvasRef.current || !mapInstanceRef.current || !LRef.current) return;
+        if (!heatmapCanvasRef.current || !mapInstanceRef.current) return;
         const canvas = heatmapCanvasRef.current;
         const ctx = canvas.getContext('2d');
         const map = mapInstanceRef.current;
@@ -498,28 +664,23 @@ export default function UnifiedIndonesiaMap({
         const height = canvas.height;
         ctx.clearRect(0, 0, width, height);
 
-        if (!layerOutdoorHeatmap) return;
+        if (!layerHeatmap) return;
 
         const zoom = map.getZoom();
-        const baseRadius = Math.max(55, Math.round(42 * Math.pow(1.22, zoom - 4)));
+        const baseRadius = Math.max(50, Math.round(40 * Math.pow(1.2, zoom - 4)));
 
-        // Gambar sebaran dari stasiun udara
         allStations.forEach((station) => {
-            const lat = Number(station.lat ?? station.latitude);
-            const lng = Number(station.lng ?? station.longitude);
-            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
-
-            const pt = map.latLngToContainerPoint([lat, lng]);
+            if (station.ispu === null) return;
+            const pt = map.latLngToContainerPoint([station.lat, station.lng]);
             if (pt.x < -baseRadius * 2 || pt.x > width + baseRadius * 2 || pt.y < -baseRadius * 2 || pt.y > height + baseRadius * 2) {
                 return;
             }
 
-            const category = getAqiCategory(station.aqi || 45);
+            const cat = getIspuCategory(station.ispu) || NO_DATA_STYLE;
             const grad = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, baseRadius);
-
-            grad.addColorStop(0, category.bgColor.replace('0.15', '0.40').replace('0.18', '0.46').replace('0.20', '0.50'));
-            grad.addColorStop(0.5, category.bgColor.replace('0.15', '0.20').replace('0.18', '0.24').replace('0.20', '0.26'));
-            grad.addColorStop(0.85, category.bgColor.replace('0.15', '0.05').replace('0.18', '0.07').replace('0.20', '0.09'));
+            grad.addColorStop(0, `rgba(${cat.rgb}, 0.42)`);
+            grad.addColorStop(0.5, `rgba(${cat.rgb}, 0.20)`);
+            grad.addColorStop(0.85, `rgba(${cat.rgb}, 0.06)`);
             grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
             ctx.fillStyle = grad;
@@ -527,158 +688,23 @@ export default function UnifiedIndonesiaMap({
             ctx.arc(pt.x, pt.y, baseRadius, 0, Math.PI * 2);
             ctx.fill();
         });
+    }, [allStations, layerHeatmap]);
 
-        // Gambar asap merah/oranye di sekitar titik api (hotspot)
-        allHotspots.forEach((spot) => {
-            const lat = Number(spot.lat ?? spot.latitude);
-            const lng = Number(spot.lng ?? spot.longitude);
-            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
-
-            const pt = map.latLngToContainerPoint([lat, lng]);
-            if (pt.x < -baseRadius * 2 || pt.x > width + baseRadius * 2 || pt.y < -baseRadius * 2 || pt.y > height + baseRadius * 2) {
-                return;
-            }
-
-            const fireRadius = Math.round(baseRadius * 1.35);
-            const grad = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, fireRadius);
-
-            grad.addColorStop(0, 'rgba(239, 68, 68, 0.52)');
-            grad.addColorStop(0.45, 'rgba(249, 115, 22, 0.28)');
-            grad.addColorStop(0.8, 'rgba(234, 179, 8, 0.10)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, fireRadius, 0, Math.PI * 2);
-            ctx.fill();
-        });
-    }, [allStations, allHotspots, layerOutdoorHeatmap]);
-
-    // 7. Render Animasi Aliran Angin (Wind Streamlines)
-    const initWindParticles = useCallback(() => {
-        if (!mapInstanceRef.current) return;
-        const map = mapInstanceRef.current;
-        const bounds = map.getBounds();
-
-        const southWest = bounds.getSouthWest();
-        const northEast = bounds.getNorthEast();
-
-        const particles = [];
-        const count = 220;
-
-        for (let i = 0; i < count; i++) {
-            const lat = southWest.lat + Math.random() * (northEast.lat - southWest.lat);
-            const lng = southWest.lng + Math.random() * (northEast.lng - southWest.lng);
-            particles.push({
-                lat,
-                lng,
-                age: Math.floor(Math.random() * 80),
-                maxAge: 70 + Math.floor(Math.random() * 60),
-                speedMultiplier: 0.85 + Math.random() * 0.4,
-            });
-        }
-
-        windParticlesRef.current = particles;
-    }, []);
-
-    const animateWind = useCallback(() => {
-        if (!windCanvasRef.current || !mapInstanceRef.current) return;
-        const canvas = windCanvasRef.current;
-        const ctx = canvas.getContext('2d');
-        const map = mapInstanceRef.current;
-
-        const width = canvas.width;
-        const height = canvas.height;
-
-        if (!layerOutdoorWind) {
-            ctx.clearRect(0, 0, width, height);
-            return;
-        }
-
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.085)';
-        ctx.fillRect(0, 0, width, height);
-        ctx.globalCompositeOperation = 'source-over';
-
-        const bounds = map.getBounds();
-        const southWest = bounds.getSouthWest();
-        const northEast = bounds.getNorthEast();
-
-        const particles = windParticlesRef.current;
-
-        for (let i = 0; i < particles.length; i++) {
-            const p = particles[i];
-            const p0 = map.latLngToContainerPoint([p.lat, p.lng]);
-
-            const wind = getIndonesiaWindVector(p.lat, p.lng);
-
-            const dt = 0.0028 * p.speedMultiplier;
-            p.lat += wind.v * dt;
-            p.lng += wind.u * dt;
-            p.age++;
-
-            const p1 = map.latLngToContainerPoint([p.lat, p.lng]);
-
-            if (
-                p0.x >= 0 &&
-                p0.x <= width &&
-                p0.y >= 0 &&
-                p0.y <= height &&
-                p1.x >= 0 &&
-                p1.x <= width &&
-                p1.y >= 0 &&
-                p1.y <= height
-            ) {
-                ctx.beginPath();
-                ctx.moveTo(p0.x, p0.y);
-                ctx.lineTo(p1.x, p1.y);
-
-                // Warna partikel angin putih-kebiruan bercahaya
-                ctx.strokeStyle = basemapType === 'natgeo' || basemapType === 'topo'
-                    ? 'rgba(255, 255, 255, 0.88)'
-                    : 'rgba(224, 242, 254, 0.75)';
-                ctx.lineWidth = 1.35;
-                ctx.lineCap = 'round';
-                ctx.stroke();
-            }
-
-            if (
-                p.age >= p.maxAge ||
-                p.lat < southWest.lat ||
-                p.lat > northEast.lat ||
-                p.lng < southWest.lng ||
-                p.lng > northEast.lng
-            ) {
-                p.lat = southWest.lat + Math.random() * (northEast.lat - southWest.lat);
-                p.lng = southWest.lng + Math.random() * (northEast.lng - southWest.lng);
-                p.age = 0;
-            }
-        }
-
-        windAnimFrameRef.current = requestAnimationFrame(animateWind);
-    }, [layerOutdoorWind, basemapType]);
-
-    // Sinkronisasi Canvas
     const syncCanvasSize = useCallback(() => {
-        if (!mapContainerRef.current) return;
+        if (!mapContainerRef.current || !heatmapCanvasRef.current) return;
         const rect = mapContainerRef.current.getBoundingClientRect();
         const w = Math.round(rect.width);
         const h = Math.round(rect.height);
-
         if (w === 0 || h === 0) return;
 
-        if (windCanvasRef.current) {
-            windCanvasRef.current.width = w;
-            windCanvasRef.current.height = h;
-        }
-        if (heatmapCanvasRef.current) {
-            heatmapCanvasRef.current.width = w;
-            heatmapCanvasRef.current.height = h;
-        }
-
-        initWindParticles();
+        heatmapCanvasRef.current.width = w;
+        heatmapCanvasRef.current.height = h;
         drawHeatmap();
-    }, [initWindParticles, drawHeatmap]);
+    }, [drawHeatmap]);
+
+    useEffect(() => {
+        syncCanvasSizeRef.current = syncCanvasSize;
+    }, [syncCanvasSize]);
 
     useEffect(() => {
         if (!mapInstanceRef.current || !isMapReady) return;
@@ -686,67 +712,121 @@ export default function UnifiedIndonesiaMap({
 
         syncCanvasSize();
 
-        const onMapChange = () => {
-            initWindParticles();
-            drawHeatmap();
-        };
-
-        map.on('moveend', onMapChange);
-        map.on('zoomend', onMapChange);
+        map.on('movestart', clearHeatmap);
+        map.on('zoomstart', clearHeatmap);
+        map.on('moveend', drawHeatmap);
+        map.on('zoomend', drawHeatmap);
         map.on('resize', syncCanvasSize);
 
         return () => {
-            map.off('moveend', onMapChange);
-            map.off('zoomend', onMapChange);
+            map.off('movestart', clearHeatmap);
+            map.off('zoomstart', clearHeatmap);
+            map.off('moveend', drawHeatmap);
+            map.off('zoomend', drawHeatmap);
             map.off('resize', syncCanvasSize);
         };
-    }, [isMapReady, syncCanvasSize, initWindParticles, drawHeatmap]);
-
-    useEffect(() => {
-        if (!isMapReady || !layerOutdoorWind) {
-            if (windAnimFrameRef.current) {
-                cancelAnimationFrame(windAnimFrameRef.current);
-            }
-            if (windCanvasRef.current) {
-                const ctx = windCanvasRef.current.getContext('2d');
-                ctx?.clearRect(0, 0, windCanvasRef.current.width, windCanvasRef.current.height);
-            }
-            return;
-        }
-
-        windAnimFrameRef.current = requestAnimationFrame(animateWind);
-
-        return () => {
-            if (windAnimFrameRef.current) {
-                cancelAnimationFrame(windAnimFrameRef.current);
-            }
-        };
-    }, [isMapReady, layerOutdoorWind, animateWind]);
+    }, [isMapReady, syncCanvasSize, clearHeatmap, drawHeatmap]);
 
     useEffect(() => {
         if (isMapReady) {
             drawHeatmap();
         }
-    }, [isMapReady, layerOutdoorHeatmap, drawHeatmap]);
+    }, [isMapReady, layerHeatmap, drawHeatmap]);
 
-    // Navigasi Lompat Wilayah
-    const handleJumpToRegion = (region) => {
-        if (!mapInstanceRef.current) return;
-        mapInstanceRef.current.flyTo(region.center, region.zoom, { duration: 1.2 });
+    // Muat medan vektor kecepatan dan arah angin reguler (U, V dalam m/s) untuk animasi streamline.
+    useEffect(() => {
+        if (!layerWind) {
+            setWindGridLoading(false);
+            setWindGridError(null);
+            return undefined;
+        }
+
+        const controller = new AbortController();
+        setWindGridLoading(true);
+        setWindGridError(null);
+
+        fetchIndonesiaWindGrid(controller.signal, windGridRetry > 0)
+            .then((payload) => {
+                setWindGrid(payload.grid || null);
+                setWindGridLoading(false);
+            })
+            .catch((err) => {
+                if (err?.name === 'AbortError') return;
+                setWindGridError(err?.message || 'Gagal memuat medan kecepatan angin Indonesia.');
+                setWindGridLoading(false);
+            });
+
+        return () => controller.abort();
+    }, [layerWind, windGridRetry]);
+
+    // Muat telemetri angin spesifik untuk stasiun ISPU atau titik panas yang sedang dipilih di peta.
+    useEffect(() => {
+        if (!selectedItem) {
+            setPointWind(null);
+            setPointWindLoading(false);
+            setPointWindError(null);
+            return;
+        }
+
+        const lat = selectedItem.data?.lat ?? selectedItem.data?.latitude;
+        const lng = selectedItem.data?.lng ?? selectedItem.data?.longitude;
+        if (lat == null || lng == null) {
+            setPointWind(null);
+            return;
+        }
+
+        const controller = new AbortController();
+        setPointWindLoading(true);
+        setPointWindError(null);
+
+        fetchPointWind(
+            lat,
+            lng,
+            selectedItem.data?.name || selectedItem.data?.province || '',
+            controller.signal,
+            pointWindRetry > 0
+        )
+            .then((data) => {
+                setPointWind(data);
+                setPointWindLoading(false);
+            })
+            .catch((err) => {
+                if (err?.name === 'AbortError') return;
+                setPointWindError(err?.message || 'Data angin titik ini sementara tidak tersedia.');
+                setPointWindLoading(false);
+            });
+
+        return () => controller.abort();
+    }, [selectedItem, pointWindRetry]);
+
+    const handleJumpToRegion = (regionName) => {
+        setQuickRegion(regionName);
+        const reg = QUICK_REGIONS.find((r) => r.name === regionName);
+        if (reg && mapInstanceRef.current) {
+            mapInstanceRef.current.flyTo(reg.center, reg.zoom, { duration: 1 });
+        }
     };
 
-    // Zoom Buttons
+    const handleSelectSearchResult = (station) => {
+        setSearchQuery(station.name);
+        setSearchFocused(false);
+        setSelectedItem({ type: 'ispu', data: station });
+        if (mapInstanceRef.current) {
+            mapInstanceRef.current.flyTo([station.lat, station.lng], 11, { duration: 0.9 });
+        }
+    };
+
     const handleZoomIn = () => mapInstanceRef.current?.zoomIn();
     const handleZoomOut = () => mapInstanceRef.current?.zoomOut();
 
-    // Reset View
     const handleResetView = () => {
+        setQuickRegion('Seluruh Indonesia');
+        setSelectedItem(null);
         if (!mapInstanceRef.current) return;
         const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-        mapInstanceRef.current.flyTo([-1.5, 117.8], isMobile ? 4 : 5, { duration: 1 });
+        mapInstanceRef.current.flyTo([-1.5, 117.8], isMobile ? 4 : 5, { duration: 0.9 });
     };
 
-    // Fullscreen API
     const handleToggleFullscreen = () => {
         if (!mapWrapperRef.current) return;
         if (!document.fullscreenElement) {
@@ -756,29 +836,28 @@ export default function UnifiedIndonesiaMap({
         }
     };
 
+    const activeLayerCount = [layerIspu, layerFires, layerWind, layerWindValues, layerHeatmap].filter(Boolean).length;
+
     return (
         <div
             ref={mapWrapperRef}
             className={cn(
-                'relative w-full rounded-2xl overflow-hidden border border-[#D1D5DB] shadow-lg select-none transition-all duration-300 flex flex-col bg-[#F3F4F6]',
+                'relative w-full rounded-xl overflow-hidden border border-[#D1D5DB] shadow-md transition-all duration-200 flex flex-col bg-[#F3F4F6]',
                 isFullscreen && 'rounded-none border-none h-screen'
             )}
         >
-            {/* ========================================================
-               1. HEADER NAVIGASI & PENCARIAN (ATAS PETA)
-               ======================================================== */}
-            <div className="bg-white px-3 sm:px-4 py-2 sm:py-2.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2 z-30">
-                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
-                    {/* Pilih Wilayah Indonesia */}
-                    <div className="flex items-center bg-[#F9FAFB] rounded-lg border border-[#D1D5DB] px-2.5 py-1 text-xs text-[#1E242B]">
-                        <Navigation className="w-3.5 h-3.5 text-[#E05A2B] mr-1.5 shrink-0" />
+            {/* Toolbar Navigasi, Pencarian Stasiun & Basemap */}
+            <div className="bg-white px-3 sm:px-4 py-2.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2.5 z-30">
+                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                    {/* Lompat Wilayah */}
+                    <div className="flex items-center bg-[#F9FAFB] rounded-lg border border-[#D1D5DB] px-2.5 min-h-[44px] sm:min-h-[38px] text-xs text-[#1E242B] focus-within:ring-2 focus-within:ring-[#1E242B]">
+                        <Navigation className="w-3.5 h-3.5 text-[#B93F14] mr-1.5 shrink-0" aria-hidden="true" />
+                        <label htmlFor="map-quick-region" className="sr-only">Fokus Wilayah Peta</label>
                         <select
-                            onChange={(e) => {
-                                const reg = QUICK_REGIONS.find((r) => r.name === e.target.value);
-                                if (reg) handleJumpToRegion(reg);
-                            }}
-                            className="bg-transparent font-semibold outline-none cursor-pointer pr-3 text-xs"
-                            defaultValue="Seluruh Indonesia"
+                            id="map-quick-region"
+                            value={quickRegion}
+                            onChange={(e) => handleJumpToRegion(e.target.value)}
+                            className="bg-transparent font-semibold cursor-pointer pr-2 text-xs text-[#1E242B] focus:outline-none"
                         >
                             {QUICK_REGIONS.map((r) => (
                                 <option key={r.name} value={r.name}>
@@ -788,362 +867,563 @@ export default function UnifiedIndonesiaMap({
                         </select>
                     </div>
 
+                    {/* Pencarian Stasiun / Provinsi */}
+                    <div className="relative flex-1 min-w-[180px] max-w-xs">
+                        <label htmlFor="map-station-search" className="sr-only">Cari stasiun atau provinsi di peta</label>
+                        <div className="flex items-center bg-[#F9FAFB] rounded-lg border border-[#D1D5DB] px-2.5 min-h-[44px] sm:min-h-[38px] focus-within:ring-2 focus-within:ring-[#1E242B]">
+                            <Search className="w-3.5 h-3.5 text-[#525866] mr-1.5 shrink-0" aria-hidden="true" />
+                            <input
+                                id="map-station-search"
+                                type="search"
+                                value={searchQuery}
+                                onFocus={() => setSearchFocused(true)}
+                                onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Cari stasiun atau provinsi..."
+                                className="w-full bg-transparent text-xs text-[#1E242B] placeholder-[#525866] focus:outline-none"
+                            />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchQuery('')}
+                                    aria-label="Hapus pencarian stasiun"
+                                    className="min-w-[44px] min-h-[44px] -mr-2 inline-flex items-center justify-center text-[#525866] hover:text-[#1E242B] rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
+                                >
+                                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+
+                        {searchFocused && searchQuery.trim().length >= 2 && (
+                            <div
+                                role="listbox"
+                                aria-label="Hasil pencarian stasiun"
+                                className="absolute left-0 right-0 top-full mt-1 bg-white border border-[#D1D5DB] rounded-lg shadow-xl z-50 max-h-64 overflow-y-auto"
+                            >
+                                {searchResults.length > 0 ? (
+                                    searchResults.map((st) => {
+                                        const cat = st.ispu !== null ? getIspuCategory(st.ispu) : NO_DATA_STYLE;
+                                        return (
+                                            <button
+                                                key={st.id}
+                                                type="button"
+                                                role="option"
+                                                onMouseDown={(e) => e.preventDefault()}
+                                                onClick={() => handleSelectSearchResult(st)}
+                                                className="w-full text-left px-3 py-2.5 text-xs hover:bg-[#F3F4F6] flex items-center justify-between gap-2 border-b border-[#F3F4F6] last:border-b-0 cursor-pointer"
+                                            >
+                                                <div className="min-w-0">
+                                                    <div className="font-semibold text-[#1E242B] truncate">{st.name}</div>
+                                                    <div className="text-[11px] text-[#525866] truncate">{st.province}</div>
+                                                </div>
+                                                <span
+                                                    className="px-2 py-0.5 rounded font-mono font-bold text-[11px] shrink-0"
+                                                    style={{ backgroundColor: cat.pinBg, color: cat.pinText }}
+                                                >
+                                                    {st.ispu !== null ? st.ispu : '-'}
+                                                </span>
+                                            </button>
+                                        );
+                                    })
+                                ) : (
+                                    <div className="px-3 py-3 text-xs text-[#525866]">
+                                        Tidak ada stasiun yang cocok dengan "{searchQuery}".
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        <span className="sr-only" aria-live="polite">
+                            {searchQuery.trim().length >= 2 ? `${searchResults.length} stasiun ditemukan` : ''}
+                        </span>
+                    </div>
+
                     {/* Basemap Switcher */}
-                    <div className="flex items-center bg-[#F9FAFB] p-0.5 rounded-lg border border-[#D1D5DB] text-[11px]">
+                    <div
+                        role="group"
+                        aria-label="Pilihan peta dasar"
+                        className="flex items-center bg-[#F9FAFB] p-0.5 rounded-lg border border-[#D1D5DB]"
+                    >
                         {Object.entries(BASEMAP_CONFIGS).map(([key, item]) => (
                             <button
                                 key={key}
                                 type="button"
+                                aria-pressed={basemapType === key}
                                 onClick={() => setBasemapType(key)}
                                 className={cn(
-                                    'px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer',
+                                    'px-2.5 min-h-[44px] sm:min-h-[36px] rounded-md text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]',
                                     basemapType === key
-                                        ? 'bg-[#1E242B] text-white shadow-sm font-bold'
-                                        : 'text-[#4B5563] hover:text-[#1E242B]'
+                                        ? 'bg-[#1E242B] text-white'
+                                        : 'text-[#374151] hover:text-[#1E242B] hover:bg-[#E5E7EB]/60'
                                 )}
                             >
-                                {item.name.split(' ')[0]}
+                                {item.shortLabel}
                             </button>
                         ))}
                     </div>
+                </div>
 
+                {/* Tombol Reset & Layar Penuh */}
+                <div className="flex items-center gap-1.5">
                     <button
                         type="button"
                         onClick={handleResetView}
-                        title="Pusatkan Seluruh Indonesia"
-                        className="p-1.5 rounded-lg bg-[#F9FAFB] text-[#4B5563] border border-[#D1D5DB] hover:bg-[#E5E7EB] transition-colors cursor-pointer"
+                        aria-label="Pusatkan peta ke seluruh Indonesia"
+                        title="Pusatkan ke seluruh Indonesia"
+                        className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] inline-flex items-center justify-center rounded-lg bg-[#F9FAFB] text-[#1E242B] border border-[#D1D5DB] hover:bg-[#E5E7EB] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
                     >
-                        <RotateCcw className="w-3.5 h-3.5" />
+                        <RotateCcw className="w-4 h-4" aria-hidden="true" />
                     </button>
-                </div>
 
-                <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold text-[#6B7280] hidden md:inline">
-                        Platform Nasional Indonesia
-                    </span>
                     <button
                         type="button"
                         onClick={handleToggleFullscreen}
-                        title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
-                        className="p-1.5 rounded-lg bg-[#1E242B] text-white hover:bg-[#374151] transition-colors cursor-pointer shadow-sm"
+                        aria-label={isFullscreen ? 'Keluar layar penuh' : 'Tampilkan peta layar penuh'}
+                        title={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
+                        className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] inline-flex items-center justify-center rounded-lg bg-[#1E242B] text-white hover:bg-[#374151] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                     >
-                        {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                        {isFullscreen
+                            ? <Minimize2 className="w-4 h-4" aria-hidden="true" />
+                            : <Maximize2 className="w-4 h-4" aria-hidden="true" />}
                     </button>
                 </div>
             </div>
 
-            {/* ========================================================
-               2. WADAH KANVAS & PETA INTERAKTIF
-               ======================================================== */}
+            {/* Viewport Peta Leaflet */}
             <div className={cn('relative w-full overflow-hidden bg-[#CFE2F3]', isFullscreen ? 'flex-1 h-full' : heightClass)}>
-                {/* Wadah Tile Leaflet */}
                 <div ref={mapContainerRef} className="absolute inset-0 w-full h-full z-10" />
 
-                {/* Kanvas Heatmap Polutan PM2.5 & Asap */}
                 <canvas
                     ref={heatmapCanvasRef}
+                    aria-hidden="true"
                     className="absolute inset-0 pointer-events-none z-20"
                     style={{ mixBlendMode: 'multiply', opacity: 0.85 }}
                 />
 
-                {/* Kanvas Aliran Partikel Angin */}
-                <canvas
-                    ref={windCanvasRef}
-                    className="absolute inset-0 pointer-events-none z-30"
-                    style={{ opacity: 0.95 }}
+                <WindStreamlineCanvas
+                    mapInstance={mapInstanceRef.current}
+                    isMapReady={isMapReady}
+                    windGrid={windGrid}
+                    active={layerWind}
+                    paused={isWindPaused}
+                    isDarkBasemap={basemapType === 'satellite' || basemapType === 'dark'}
+                    windMode={windMode}
                 />
 
-                {/* ========================================================
-                   3. FLOATING FILTER PANEL KANAN (PERSIS SEPERTI GAMBAR IQAIR)
-                   ======================================================== */}
-                <div className="absolute top-4 right-4 z-40 flex flex-col gap-3 w-48 sm:w-56 pointer-events-auto">
-                    {/* Grup Outdoor */}
-                    <div className="flex flex-col gap-1.5">
-                        <span className="text-[11px] font-bold text-[#1E242B] drop-shadow-sm px-1 flex items-center justify-between">
-                            <span>Outdoor</span>
-                        </span>
-
-                        {/* 1. Stasiun Kualitas Udara */}
-                        <button
-                            type="button"
-                            onClick={() => setLayerOutdoorAqi(!layerOutdoorAqi)}
-                            className={cn('iqair-filter-pill', layerOutdoorAqi ? 'active' : 'inactive')}
-                        >
-                            <div className="flex items-center gap-2 truncate">
-                                <Radio className="w-4 h-4 shrink-0" />
-                                <span className="truncate">Stasiun kualitas udara</span>
-                            </div>
-                            {layerOutdoorAqi && <Check className="w-3.5 h-3.5 shrink-0" />}
-                        </button>
-
-                        {/* 2. Kebakaran / Hotspot */}
-                        <button
-                            type="button"
-                            onClick={() => setLayerOutdoorFires(!layerOutdoorFires)}
-                            className={cn('iqair-filter-pill', layerOutdoorFires ? 'active' : 'inactive')}
-                        >
-                            <div className="flex items-center gap-2 truncate">
-                                <Flame className="w-4 h-4 shrink-0 text-amber-300" />
-                                <span className="truncate">Kebakaran</span>
-                            </div>
-                            {layerOutdoorFires && <Check className="w-3.5 h-3.5 shrink-0" />}
-                        </button>
-
-                        {/* 3. Angin */}
-                        <button
-                            type="button"
-                            onClick={() => setLayerOutdoorWind(!layerOutdoorWind)}
-                            className={cn('iqair-filter-pill', layerOutdoorWind ? 'active' : 'inactive')}
-                        >
-                            <div className="flex items-center gap-2 truncate">
-                                <Wind className="w-4 h-4 shrink-0" />
-                                <span className="truncate">Angin</span>
-                            </div>
-                            {layerOutdoorWind && <Check className="w-3.5 h-3.5 shrink-0" />}
-                        </button>
+                {/* Loading State saat Leaflet inisialisasi */}
+                {!isMapReady && !mapError && (
+                    <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#F8F9FA]/90 p-4">
+                        <LoadingState message="Memuat peta pemantauan ISPU Indonesia..." size="sm" />
                     </div>
+                )}
 
-                    {/* Grup Indoor */}
-                    <div className="flex flex-col gap-1.5 pt-1">
-                        <span className="text-[11px] font-bold text-[#1E242B] drop-shadow-sm px-1">
-                            Indoor
+                {/* Error State saat peta gagal dimuat */}
+                {mapError && (
+                    <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#F8F9FA]/95 p-4">
+                        <ErrorState
+                            title="Peta Tidak Dapat Dimuat"
+                            description={mapError}
+                            onRetry={() => setRetryCounter((c) => c + 1)}
+                            className="max-w-md"
+                        />
+                    </div>
+                )}
+
+                {/* Kontrol Lapisan Data (Dapat Dilipat pada Layar Mobile) */}
+                <div className="absolute top-3 right-3 z-30 flex flex-col items-end gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setLayerPanelOpen((open) => !open)}
+                        aria-expanded={layerPanelOpen}
+                        aria-controls="map-layer-controls"
+                        className="sm:hidden inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-[#1E242B] text-white text-xs font-semibold shadow-md border border-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    >
+                        <Layers className="w-4 h-4" aria-hidden="true" />
+                        <span>Lapisan ({activeLayerCount}/5)</span>
+                    </button>
+
+                    <div
+                        id="map-layer-controls"
+                        className={cn(
+                            'flex-col gap-1.5 w-60 bg-white/95 p-2 rounded-xl border border-[#D1D5DB] shadow-md',
+                            layerPanelOpen ? 'flex' : 'hidden sm:flex'
+                        )}
+                    >
+                        <span className="text-[11px] font-bold text-[#1E242B] px-1">
+                            Lapisan Peta
                         </span>
 
-                        {/* 4. Fasilitas Udara Bersih */}
                         <button
                             type="button"
-                            onClick={() => setLayerIndoorShelters(!layerIndoorShelters)}
-                            className={cn('iqair-filter-pill', layerIndoorShelters ? 'active' : 'inactive')}
+                            aria-pressed={layerIspu}
+                            onClick={() => setLayerIspu((v) => !v)}
+                            className={cn('iqair-filter-pill', layerIspu ? 'active' : 'inactive')}
                         >
-                            <div className="flex items-center gap-2 truncate">
-                                <Building2 className="w-4 h-4 shrink-0" />
-                                <span className="truncate">Fasilitas Udara Bersih</span>
-                            </div>
-                            {layerIndoorShelters && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            <span className="flex items-center gap-2 truncate">
+                                <Radio className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span className="truncate">Stasiun ISPU ({allStations.length})</span>
+                            </span>
+                            {layerIspu && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
                         </button>
 
-                        {/* 5. Sensor Dalam Ruangan */}
                         <button
                             type="button"
-                            onClick={() => setLayerIndoorSensors(!layerIndoorSensors)}
-                            className={cn('iqair-filter-pill', layerIndoorSensors ? 'active' : 'inactive')}
+                            aria-pressed={layerFires}
+                            onClick={() => setLayerFires((v) => !v)}
+                            className={cn('iqair-filter-pill', layerFires ? 'active' : 'inactive')}
                         >
-                            <div className="flex items-center gap-2 truncate">
-                                <Home className="w-4 h-4 shrink-0" />
-                                <span className="truncate">Sensor Dalam Ruangan</span>
-                            </div>
-                            {layerIndoorSensors && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            <span className="flex items-center gap-2 truncate">
+                                <Flame className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span className="truncate">Titik Panas ({allHotspots.length})</span>
+                            </span>
+                            {layerFires && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                        </button>
+
+                        <button
+                            type="button"
+                            aria-pressed={layerWind}
+                            onClick={() => setLayerWind((v) => !v)}
+                            className={cn('iqair-filter-pill', layerWind ? 'active' : 'inactive')}
+                        >
+                            <span className="flex items-center gap-2 truncate">
+                                <Wind className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span className="truncate">Hembusan &amp; Vektor Angin</span>
+                            </span>
+                            {layerWind && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                        </button>
+
+                        <button
+                            type="button"
+                            aria-pressed={layerWindValues}
+                            onClick={() => setLayerWindValues((v) => !v)}
+                            className={cn('iqair-filter-pill', layerWindValues ? 'active' : 'inactive')}
+                        >
+                            <span className="flex items-center gap-2 truncate">
+                                <Navigation className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span className="truncate">Angka Kecepatan Kota</span>
+                            </span>
+                            {layerWindValues && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                        </button>
+
+                        <button
+                            type="button"
+                            aria-pressed={layerHeatmap}
+                            onClick={() => setLayerHeatmap((v) => !v)}
+                            className={cn('iqair-filter-pill', layerHeatmap ? 'active' : 'inactive')}
+                        >
+                            <span className="flex items-center gap-2 truncate">
+                                <Activity className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span className="truncate">Sebaran Warna ISPU</span>
+                            </span>
+                            {layerHeatmap && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
                         </button>
                     </div>
                 </div>
 
-                {/* ========================================================
-                   4. KONTROL ZOOM KANAN BAWAH (SESUAI GAMBAR)
-                   ======================================================== */}
-                <div className="absolute bottom-14 right-4 z-40 flex flex-col rounded-lg bg-white shadow-md border border-[#D1D5DB] overflow-hidden">
+                {/* Kontrol Zoom (Tersembunyi di Mobile saat Drawer Terbuka agar Tidak Bertabrakan) */}
+                <div
+                    className={cn(
+                        'absolute bottom-28 right-3 z-30 flex flex-col rounded-lg bg-white shadow-md border border-[#D1D5DB] overflow-hidden',
+                        selectedItem && 'hidden sm:flex'
+                    )}
+                >
                     <button
                         type="button"
                         onClick={handleZoomIn}
-                        className="p-2 hover:bg-[#F3F4F6] transition-colors border-b border-[#E5E7EB] text-[#1E242B] cursor-pointer"
+                        aria-label="Perbesar peta"
                         title="Perbesar"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center hover:bg-[#F3F4F6] transition-colors border-b border-[#E5E7EB] text-[#1E242B] cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E242B]"
                     >
-                        <Plus className="w-4 h-4" />
+                        <Plus className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <button
                         type="button"
                         onClick={handleZoomOut}
-                        className="p-2 hover:bg-[#F3F4F6] transition-colors text-[#1E242B] cursor-pointer"
+                        aria-label="Perkecil peta"
                         title="Perkecil"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center hover:bg-[#F3F4F6] transition-colors text-[#1E242B] cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E242B]"
                     >
-                        <Minus className="w-4 h-4" />
+                        <Minus className="w-4 h-4" aria-hidden="true" />
                     </button>
                 </div>
 
-                {/* ========================================================
-                   5. DRAWER KARTU INFORMASI SAAT PIN DIKLIK
-                   ======================================================== */}
+                {/* Kartu Detail Titik Terpilih */}
                 {selectedItem && (
-                    <div className="absolute bottom-14 left-4 right-4 sm:right-auto sm:w-96 z-40 bg-[#1E242B]/95 backdrop-blur-xl border border-white/20 rounded-xl shadow-2xl p-4 text-white animate-in slide-in-from-bottom-3 duration-150">
-                        <div className="flex items-start justify-between gap-3 mb-2">
-                            <div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#F4A261] block">
-                                    {selectedItem.type === 'aqi'
-                                        ? (selectedItem.data.source === 'ispu' ? 'Stasiun Resmi ISPU Net (KLHK)' : 'Stasiun Pemantau Udara')
-                                        : selectedItem.type === 'fire'
-                                        ? 'Titik Panas Satelit (Hotspot)'
-                                        : selectedItem.type === 'shelter'
-                                        ? 'Fasilitas Shelter Udara Bersih'
-                                        : 'Sensor Indoor Terkalibrasi'}
+                    <div
+                        role="region"
+                        aria-label="Detail titik terpilih di peta"
+                        className="absolute bottom-6 left-3 right-3 sm:right-auto sm:top-3 sm:bottom-auto sm:w-96 max-h-[75%] overflow-y-auto z-40 bg-[#1E242B]/95 backdrop-blur-md border border-white/20 rounded-xl shadow-2xl p-4 text-white select-text"
+                    >
+                        <div className="flex items-start justify-between gap-3 mb-2.5">
+                            <div className="min-w-0">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-[#F4A261] block">
+                                    {selectedItem.type === 'ispu'
+                                        ? 'Stasiun Resmi ISPU Net KLHK'
+                                        : selectedItem.type === 'wind'
+                                            ? 'Inspeksi Kecepatan & Hembusan Angin'
+                                            : `Titik Panas Satelit (${hotspotWindowDays} Hari Terakhir)`}
                                 </span>
                                 <h3 className="text-sm sm:text-base font-extrabold font-display leading-tight text-white mt-0.5">
                                     {selectedItem.data.name || selectedItem.data.city || 'Titik Terpilih'}
                                 </h3>
-                                <div className="text-[11px] text-gray-300 mt-0.5">
-                                    {selectedItem.data.province || selectedItem.data.city}
+                                <div className="text-xs text-[#D1D5DB] mt-0.5">
+                                    {selectedItem.data.province}
                                 </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setSelectedItem(null)}
-                                className="text-gray-400 hover:text-white p-1 rounded hover:bg-white/10 transition-colors cursor-pointer"
+                                aria-label="Tutup panel detail titik"
+                                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#D1D5DB] hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-white"
                             >
-                                <X className="w-4 h-4" />
+                                <X className="w-4 h-4" aria-hidden="true" />
                             </button>
                         </div>
 
-                        {/* Rincian Stasiun AQI */}
-                        {selectedItem.type === 'aqi' && (
-                            <div>
-                                <div className="flex items-center justify-between p-2.5 rounded-lg bg-black/40 border border-white/10 mb-2">
-                                    <div className="flex items-center gap-2.5">
-                                        <div
-                                            className="w-11 h-11 rounded-lg flex items-center justify-center font-extrabold font-display text-2xl text-white shadow-lg shrink-0"
-                                            style={{ backgroundColor: getAqiCategory(selectedItem.data.aqi).color }}
-                                        >
-                                            {selectedItem.data.aqi}
-                                        </div>
-                                        <div>
-                                            <span className="text-[10px] text-gray-400 uppercase tracking-wider block font-semibold">
-                                                Skor AQI
-                                            </span>
-                                            <span
-                                                className="text-xs font-bold leading-none mt-0.5 block"
-                                                style={{ color: getAqiCategory(selectedItem.data.aqi).color }}
+                        {selectedItem.type === 'ispu' && (() => {
+                            const st = selectedItem.data;
+                            const cat = st.ispu !== null ? getIspuCategory(st.ispu) : NO_DATA_STYLE;
+                            return (
+                                <div>
+                                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-black/40 border border-white/10 mb-2.5 gap-3">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div
+                                                className="w-12 h-12 rounded-lg flex items-center justify-center font-extrabold font-display text-xl shrink-0"
+                                                style={{ backgroundColor: cat.pinBg, color: cat.pinText }}
                                             >
-                                                {getAqiCategory(selectedItem.data.aqi).label}
+                                                {st.ispu !== null ? st.ispu : '-'}
+                                            </div>
+                                            <div className="min-w-0">
+                                                <span className="text-[11px] text-[#D1D5DB] uppercase tracking-wider block font-semibold">
+                                                    Skor ISPU
+                                                </span>
+                                                <span className="text-sm font-bold text-white block truncate">
+                                                    {cat.label}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div className="text-right shrink-0">
+                                            <span className="text-[11px] text-[#D1D5DB] uppercase tracking-wider block font-semibold">
+                                                PM2.5
+                                            </span>
+                                            <span className="text-sm font-bold font-mono text-white block">
+                                                {st.pm25 !== null ? `${st.pm25.toFixed(1)} µg/m³` : '-'}
                                             </span>
                                         </div>
                                     </div>
-                                    <div className="text-right">
-                                        <span className="text-[10px] text-gray-400 uppercase tracking-wider block font-semibold">
-                                            Kadar PM2.5
-                                        </span>
-                                        <span className="text-sm font-bold font-mono text-white mt-0.5 block">
-                                            {selectedItem.data.pm25} µg/m³
-                                        </span>
-                                    </div>
-                                </div>
 
-                                <div className="grid grid-cols-3 gap-2 py-1.5 border-t border-b border-white/10 text-xs mb-2 text-gray-300">
-                                    <div>{selectedItem.data.temp}°C Suhu</div>
-                                    <div>{selectedItem.data.humidity}% Hum</div>
-                                    <div className="truncate">{selectedItem.data.wind_speed} km/j</div>
-                                </div>
-
-                                <div className="text-[11px] text-gray-300 leading-relaxed bg-white/5 p-2 rounded-lg">
-                                    <strong className="text-white block mb-0.5">Saran Aktivitas:</strong>
-                                    {getAqiCategory(selectedItem.data.aqi).advice}
-                                </div>
-
-                                {onSelectStation && (
-                                    <button
-                                        type="button"
-                                        onClick={() => onSelectStation(selectedItem.data)}
-                                        className="w-full mt-2.5 py-2 px-3 rounded-lg text-xs font-semibold bg-[#E05A2B] hover:bg-[#c94d22] text-white transition-colors cursor-pointer text-center flex items-center justify-center gap-1.5 shadow-sm"
-                                    >
-                                        <span>Pilih &amp; Analisis Stasiun Ini</span>
-                                    </button>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Rincian Titik Api (Hotspot) */}
-                        {selectedItem.type === 'fire' && (
-                            <div>
-                                <div className="p-3 rounded-lg bg-red-950/60 border border-red-500/40 mb-2 flex items-center justify-between">
-                                    <div>
-                                        <span className="text-[10px] uppercase font-bold text-red-300 block">
-                                            Tingkat Keyakinan
-                                        </span>
-                                        <span className="text-lg font-extrabold text-white">
-                                            {selectedItem.data.confidence}% (Tinggi)
-                                        </span>
-                                    </div>
-                                    <div className="text-right">
-                                        <span className="text-[10px] uppercase font-bold text-red-300 block">
-                                            Radiasi Termal (FRP)
-                                        </span>
-                                        <span className="text-lg font-extrabold text-white">
-                                            {selectedItem.data.frp || 42.5} MW
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-1 text-xs text-gray-300 divide-y divide-white/10">
-                                    <div className="flex justify-between py-1">
-                                        <span className="text-gray-400">Sensor Satelit</span>
-                                        <span className="font-semibold text-white">{selectedItem.data.sensor || 'VIIRS S-NPP'}</span>
-                                    </div>
-                                    <div className="flex justify-between py-1">
-                                        <span className="text-gray-400">Koordinat</span>
-                                        <span className="font-mono text-white">
-                                            {Number(selectedItem.data.lat).toFixed(4)}, {Number(selectedItem.data.lng).toFixed(4)}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-between py-1">
-                                        <span className="text-gray-400">Peringatan</span>
-                                        <span className="text-red-300 font-semibold">Potensi Karhutla Aktif</span>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Rincian Fasilitas Udara Bersih */}
-                        {selectedItem.type === 'shelter' && (
-                            <div className="space-y-2 text-xs">
-                                <div className="p-2.5 rounded-lg bg-sky-950/60 border border-sky-500/40">
-                                    <div className="font-bold text-white mb-1">Fasilitas Ramah Warga:</div>
-                                    <div className="flex flex-wrap gap-1">
-                                        {selectedItem.data.facilities?.map((f, i) => (
-                                            <span key={i} className="px-2 py-0.5 rounded bg-sky-900/80 text-sky-200 text-[10px]">
-                                                {f}
+                                    <div className="space-y-1 text-xs text-[#D1D5DB] mb-2.5 border-t border-b border-white/10 py-2">
+                                        {st.critical_pollutant && (
+                                            <div className="flex justify-between gap-2">
+                                                <span>Parameter Kritis</span>
+                                                <span className="font-semibold text-white">{st.critical_pollutant}</span>
+                                            </div>
+                                        )}
+                                        <div className="flex justify-between gap-2">
+                                            <span>Waktu Observasi</span>
+                                            <span className="font-medium text-white">
+                                                {formatIndonesiaDateTime(st.measured_at)}
                                             </span>
-                                        ))}
+                                        </div>
+                                        <div className="flex justify-between gap-2">
+                                            <span>Koordinat</span>
+                                            <span className="font-mono text-white">
+                                                {st.lat.toFixed(4)}, {st.lng.toFixed(4)}
+                                            </span>
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="flex justify-between text-gray-300">
-                                    <span>Kapasitas: {selectedItem.data.capacity}</span>
-                                    <span className="text-emerald-400 font-bold">{selectedItem.data.status}</span>
-                                </div>
-                            </div>
-                        )}
 
-                        {/* Rincian Sensor Dalam Ruangan */}
-                        {selectedItem.type === 'indoor' && (
-                            <div className="space-y-2 text-xs">
-                                <div className="p-2.5 rounded-lg bg-indigo-950/60 border border-indigo-500/40 flex items-center justify-between">
-                                    <div>
-                                        <span className="text-[10px] text-indigo-300 block">Kualitas Udara Ruangan</span>
-                                        <span className="text-xl font-bold text-emerald-400">
-                                            AQI {selectedItem.data.aqi} (Bersih)
-                                        </span>
+                                    <div className="mb-2.5">
+                                        <WindTelemetryBlock
+                                            wind={pointWind}
+                                            loading={pointWindLoading}
+                                            error={pointWindError}
+                                            onRetry={() => setPointWindRetry((c) => c + 1)}
+                                            theme="dark"
+                                            compact
+                                        />
                                     </div>
-                                    <div className="text-right">
-                                        <span className="text-[10px] text-indigo-300 block">PM2.5 Ruangan</span>
-                                        <span className="text-base font-bold text-white">
-                                            {selectedItem.data.pm25} µg/m³
-                                        </span>
+
+                                    <p className="text-xs text-[#E5E7EB] leading-relaxed bg-white/5 p-2.5 rounded-lg">
+                                        {cat.advice}
+                                    </p>
+
+                                    {onSelectStation && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onSelectStation(st)}
+                                            className="w-full mt-2.5 min-h-[44px] px-3 rounded-lg text-xs font-bold bg-[#C2410C] hover:bg-[#9A3412] text-white transition-colors cursor-pointer text-center flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                        >
+                                            Lihat Analisis Lengkap Stasiun
+                                        </button>
+                                    )}
+                                </div>
+                            );
+                        })()}
+
+                        {selectedItem.type === 'fire' && (() => {
+                            const spot = selectedItem.data;
+                            const confInfo = getConfidenceLevel(spot.confidence);
+                            return (
+                                <div>
+                                    <div className="p-2.5 rounded-lg bg-red-950/60 border border-red-500/40 mb-2.5 flex items-center justify-between gap-2">
+                                        <div>
+                                            <span className="text-[11px] uppercase font-bold text-red-200 block">
+                                                Keyakinan Satelit
+                                            </span>
+                                            <span className="text-base font-extrabold text-white">
+                                                {spot.confidence !== null ? `${spot.confidence}% (${confInfo.label})` : confInfo.label}
+                                            </span>
+                                        </div>
+                                        <div className="text-right">
+                                            <span className="text-[11px] uppercase font-bold text-red-200 block">
+                                                Radiasi Termal (FRP)
+                                            </span>
+                                            <span className="text-base font-extrabold text-white">
+                                                {spot.frp !== null ? `${spot.frp} MW` : '-'}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-1 text-xs text-[#D1D5DB] divide-y divide-white/10">
+                                        <div className="flex justify-between py-1">
+                                            <span>Sensor Satelit</span>
+                                            <span className="font-semibold text-white">{spot.sensor || spot.source || '-'}</span>
+                                        </div>
+                                        <div className="flex justify-between py-1">
+                                            <span>Waktu Deteksi</span>
+                                            <span className="font-semibold text-white">{formatIndonesiaDateTime(spot.detected_at)}</span>
+                                        </div>
+                                        <div className="flex justify-between py-1">
+                                            <span>Koordinat</span>
+                                            <span className="font-mono text-white">
+                                                {spot.lat.toFixed(4)}, {spot.lng.toFixed(4)}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="mt-2.5">
+                                        <WindTelemetryBlock
+                                            wind={pointWind}
+                                            loading={pointWindLoading}
+                                            error={pointWindError}
+                                            onRetry={() => setPointWindRetry((c) => c + 1)}
+                                            theme="dark"
+                                            compact
+                                        />
                                     </div>
                                 </div>
-                                <div className="text-gray-300 text-[11px]">
-                                    Sistem penyaring HEPA ruangan bekerja secara aktif memproteksi warga dari kabut asap luar ruangan.
+                            );
+                        })()}
+
+                        {selectedItem.type === 'wind' && (() => {
+                            const w = selectedItem.data;
+                            const baseConv = convertWindSpeedFromMs(w.speedMs ?? 0, windUnit);
+                            const gustConv = convertWindSpeedFromMs(w.gustMs ?? w.speedMs ?? 0, windUnit);
+                            const badge = getCityBadgeColors(w.gustKmh ?? w.speedKmh ?? 0);
+                            return (
+                                <div>
+                                    {/* Bar Rentang Kecepatan Rata-rata -> Hembusan (Gusts) Bergaya Zoom Earth */}
+                                    <div className="p-3 rounded-xl bg-black/45 border border-white/15 mb-2.5">
+                                        <div className="flex items-center justify-between text-[11px] font-bold text-[#CBD5E1] mb-1.5">
+                                            <span>Kecepatan Rata-rata</span>
+                                            <span>Hembusan (Gusts)</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <span
+                                                className="px-2 py-1 rounded-md font-mono font-extrabold text-xs shrink-0"
+                                                style={{ backgroundColor: badge.bg, color: badge.text }}
+                                            >
+                                                {baseConv.formatted}
+                                            </span>
+                                            <div
+                                                className="flex-1 h-2.5 rounded-full border border-white/20"
+                                                style={{
+                                                    background:
+                                                        'linear-gradient(90deg, #4E7ED0 0%, #6CD4BC 45%, #F5C046 80%, #EB5546 100%)',
+                                                }}
+                                            />
+                                            <span
+                                                className="px-2 py-1 rounded-md font-mono font-extrabold text-xs shrink-0"
+                                                style={{ backgroundColor: badge.bg, color: badge.text }}
+                                            >
+                                                {gustConv.formatted} {gustConv.unitLabel}
+                                            </span>
+                                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-white/15 text-white shrink-0">
+                                                <WindDirectionArrow toDeg={w.toDeg} size={15} />
+                                            </span>
+                                        </div>
+                                        <div className="mt-2 flex items-center justify-between text-[11px] text-[#E2E8F0]">
+                                            <span>
+                                                Arah dari <strong className="text-white">{w.cardinalLongId} ({w.cardinalId}, {w.fromDeg}°)</strong>
+                                            </span>
+                                            <span className="font-mono text-[#7CE6D8]">
+                                                {w.lat.toFixed(3)}, {w.lng.toFixed(3)}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <WindTelemetryBlock
+                                        wind={pointWind}
+                                        loading={pointWindLoading}
+                                        error={pointWindError}
+                                        onRetry={() => setPointWindRetry((c) => c + 1)}
+                                        theme="dark"
+                                        compact
+                                    />
                                 </div>
-                            </div>
-                        )}
+                            );
+                        })()}
                     </div>
                 )}
 
-                {/* ========================================================
-                   6. LEGENDA SKALA INDIKATOR AQI (PERSIS DI GAMBAR IQAIR)
-                   ======================================================== */}
-                <div className="absolute bottom-2 left-3 right-3 sm:left-4 sm:right-auto z-40 bg-white/95 backdrop-blur-md rounded-lg shadow-md border border-[#D1D5DB] px-2 py-1.5 overflow-x-auto">
-                    <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold select-none whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded bg-[#99CC33] text-[#1E242B]">Baik</span>
-                        <span className="px-2 py-0.5 rounded bg-[#FFDF40] text-[#1E242B]">Sedang</span>
-                        <span className="px-2 py-0.5 rounded bg-[#FF9933] text-[#1E242B]">Tidak sehat bagi kelompok sensitif</span>
-                        <span className="px-2 py-0.5 rounded bg-[#CC0033] text-white">Tidak sehat</span>
-                        <span className="px-2 py-0.5 rounded bg-[#660099] text-white">Sangat tidak sehat</span>
-                        <span className="px-2 py-0.5 rounded bg-[#7E0023] text-white">Berbahaya</span>
+                {/* Baris Bawah: Legenda Kecepatan Angin (Kiri) & Legenda Kategori ISPU (Kanan) sesuai tata letak ISPU KLH */}
+                <div
+                    className={cn(
+                        'absolute bottom-6 left-3 right-3 z-30 flex flex-col xl:flex-row xl:items-end xl:justify-between gap-2 pointer-events-none',
+                        selectedItem && 'hidden sm:flex'
+                    )}
+                >
+                    <div>
+                        {layerWind && (
+                            <WindVelocityLegend
+                                mapInstance={mapInstanceRef.current}
+                                isMapReady={isMapReady}
+                                windGrid={windGrid}
+                                loading={windGridLoading}
+                                error={windGridError}
+                                onRetry={() => setWindGridRetry((c) => c + 1)}
+                                paused={isWindPaused}
+                                onTogglePause={() => setIsWindPaused((prev) => !prev)}
+                                windUnit={windUnit}
+                                onCycleUnit={handleCycleWindUnit}
+                                windMode={windMode}
+                                onChangeWindMode={setWindMode}
+                            />
+                        )}
+                    </div>
+
+                    <div
+                        aria-label="Legenda skala resmi ISPU"
+                        className="pointer-events-auto self-start xl:self-end max-w-full rounded-xl bg-[#121820]/90 border border-white/15 px-3.5 py-2.5 shadow-xl overflow-x-auto text-white"
+                    >
+                        <div className="text-[11px] font-bold text-center text-white mb-1.5 whitespace-nowrap">
+                            Kategori Indeks Standar Pencemar Udara (ISPU)
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] font-bold whitespace-nowrap">
+                            {ISPU_LEVELS.map((lvl) => (
+                                <div key={lvl.key} className="flex flex-col items-center gap-0.5">
+                                    <span
+                                        className="px-2.5 py-0.5 rounded-full border border-white/25 font-extrabold"
+                                        style={{ backgroundColor: lvl.pinBg, color: lvl.pinText }}
+                                    >
+                                        {lvl.ispuRange}
+                                    </span>
+                                    <span className="text-[10px] font-semibold text-[#F8FAFC]">
+                                        {lvl.label}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 </div>
             </div>

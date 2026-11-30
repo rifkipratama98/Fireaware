@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { motion, AnimatePresence } from 'motion/react';
 import { PublicLayout } from '@/Layouts/PublicLayout';
 import { Button } from '@/Components/Button';
 import UnifiedIndonesiaMap from '@/Components/UnifiedIndonesiaMap';
+import { ErrorState } from '@/Components/ErrorState';
+import { WindTelemetryBlock } from '@/Components/WindTelemetryBlock';
+import { formatIndonesiaDateTime } from '@/Lib/ispu';
+import { fetchPointWind } from '@/Lib/wind';
 import { cn } from '@/Lib/utils';
 import {
     Flame,
@@ -16,10 +19,342 @@ import {
     X,
     Sliders,
     ChevronRight,
-    ArrowUpRight,
     RefreshCw,
     Crosshair,
+    AlertTriangle,
+    Info,
 } from 'lucide-react';
+
+function toLocalIsoDate(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function getConfidenceStyle(conf) {
+    const val = Number(conf);
+    if (conf === null || conf === undefined || Number.isNaN(val)) {
+        return {
+            label: 'Tidak diketahui',
+            bg: '#E5E7EB',
+            text: '#1E242B',
+            level: 'unknown',
+        };
+    }
+    if (val >= 80) {
+        return {
+            label: 'Tinggi (>=80%)',
+            bg: '#B91C1C',
+            text: '#FFFFFF',
+            level: 'high',
+        };
+    }
+    if (val >= 60) {
+        return {
+            label: 'Sedang (60-79%)',
+            bg: '#FEF9C3',
+            text: '#854D0E',
+            level: 'nominal',
+        };
+    }
+    return {
+        label: 'Rendah (<60%)',
+        bg: '#DCFCE7',
+        text: '#166534',
+        level: 'low',
+    };
+}
+
+function formatSourceLabel(src) {
+    if (!src) return 'Tidak tercatat';
+    const s = String(src).toLowerCase();
+    if (s === 'demo') return 'Data Demo / Simulasi';
+    if (s.includes('firms')) return 'NASA FIRMS NRT (Satelit)';
+    if (s.includes('bmkg')) return 'BMKG Stasiun Meteorologi';
+    if (s.includes('klhk')) return 'KLHK SiPongi Karhutla';
+    return src;
+}
+
+function formatCoord(val) {
+    if (val == null || Number.isNaN(Number(val))) return '-';
+    return Number(val).toFixed(4);
+}
+
+function HotspotFilterFields({
+    idPrefix,
+    provinces,
+    selectedProvince,
+    setSelectedProvince,
+    datePreset,
+    handlePresetClick,
+    fromDate,
+    setFromDate,
+    toDate,
+    setToDate,
+    setDatePreset,
+    selectedConfidence,
+    setSelectedConfidence,
+    dateRangeInvalid,
+    loading,
+    onReset,
+    showResetButton = false,
+}) {
+    const errorId = `${idPrefix}-date-error`;
+
+    return (
+        <div className="space-y-4">
+            <div>
+                <label
+                    htmlFor={`${idPrefix}-province`}
+                    className="block text-xs font-bold text-[#1E242B] mb-1.5"
+                >
+                    Wilayah Pemantauan
+                </label>
+                <select
+                    id={`${idPrefix}-province`}
+                    name="provinsi"
+                    value={selectedProvince}
+                    onChange={(e) => setSelectedProvince(e.target.value)}
+                    className="w-full min-h-[44px] text-base lg:text-xs font-medium text-[#1E242B] bg-white border border-[#767676] rounded-lg px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B] cursor-pointer"
+                >
+                    <option value="">Seluruh Indonesia (Semua Provinsi)</option>
+                    {provinces.map((p) => (
+                        <option key={p.id} value={p.slug}>
+                            {p.name}
+                        </option>
+                    ))}
+                </select>
+            </div>
+
+            <fieldset>
+                <legend className="block text-xs font-bold text-[#1E242B] mb-1.5">
+                    Preset Rentang Waktu Deteksi
+                </legend>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {[
+                        { label: 'Hari Ini', days: 0 },
+                        { label: '3 Hari', days: 3 },
+                        { label: '7 Hari', days: 7 },
+                        { label: '14 Hari', days: 14 },
+                    ].map((preset) => (
+                        <button
+                            key={preset.days}
+                            type="button"
+                            aria-pressed={datePreset === preset.days}
+                            onClick={() => handlePresetClick(preset.days)}
+                            className={cn(
+                                'min-h-[44px] px-2 text-xs font-semibold rounded-lg border text-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]',
+                                datePreset === preset.days
+                                    ? 'bg-[#1E242B] text-white border-[#1E242B]'
+                                    : 'bg-[#F8F9FA] text-[#1E242B] border-[#9CA3AF] hover:bg-[#E5E7EB]'
+                            )}
+                        >
+                            {preset.label}
+                        </button>
+                    ))}
+                </div>
+            </fieldset>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                    <label
+                        htmlFor={`${idPrefix}-from-date`}
+                        className="block text-xs font-semibold text-[#374151] mb-1"
+                    >
+                        Dari Tanggal
+                    </label>
+                    <input
+                        id={`${idPrefix}-from-date`}
+                        name="dari"
+                        type="date"
+                        value={fromDate}
+                        aria-invalid={dateRangeInvalid ? 'true' : undefined}
+                        aria-describedby={dateRangeInvalid ? errorId : undefined}
+                        onChange={(e) => {
+                            setFromDate(e.target.value);
+                            setDatePreset(null);
+                        }}
+                        className="w-full min-h-[44px] text-base lg:text-xs text-[#1E242B] bg-white border border-[#767676] rounded-lg px-2.5 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]"
+                    />
+                </div>
+                <div>
+                    <label
+                        htmlFor={`${idPrefix}-to-date`}
+                        className="block text-xs font-semibold text-[#374151] mb-1"
+                    >
+                        Sampai Tanggal
+                    </label>
+                    <input
+                        id={`${idPrefix}-to-date`}
+                        name="sampai"
+                        type="date"
+                        value={toDate}
+                        aria-invalid={dateRangeInvalid ? 'true' : undefined}
+                        aria-describedby={dateRangeInvalid ? errorId : undefined}
+                        onChange={(e) => {
+                            setToDate(e.target.value);
+                            setDatePreset(null);
+                        }}
+                        className="w-full min-h-[44px] text-base lg:text-xs text-[#1E242B] bg-white border border-[#767676] rounded-lg px-2.5 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]"
+                    />
+                </div>
+            </div>
+
+            {dateRangeInvalid && (
+                <p id={errorId} role="alert" className="text-xs font-semibold text-[#991B1B]">
+                    Tanggal "Dari" tidak boleh lebih akhir dari tanggal "Sampai".
+                </p>
+            )}
+
+            <div>
+                <label
+                    htmlFor={`${idPrefix}-confidence`}
+                    className="block text-xs font-bold text-[#1E242B] mb-1.5"
+                >
+                    Tingkat Keyakinan Satelit
+                </label>
+                <select
+                    id={`${idPrefix}-confidence`}
+                    name="confidence"
+                    value={selectedConfidence}
+                    onChange={(e) => setSelectedConfidence(e.target.value)}
+                    className="w-full min-h-[44px] text-base lg:text-xs font-medium text-[#1E242B] bg-white border border-[#767676] rounded-lg px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B] cursor-pointer"
+                >
+                    <option value="all">Semua Ambang Batas (0-100%)</option>
+                    <option value="high">Tinggi (&gt;= 80%)</option>
+                    <option value="nominal">Sedang (60-79%)</option>
+                    <option value="low">Rendah (&lt; 60%)</option>
+                </select>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-1">
+                <Button
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    disabled={loading}
+                    className="w-full min-h-[44px] justify-center font-bold text-xs bg-[#C2410C] hover:bg-[#9A3412] from-[#C2410C] via-[#C2410C] to-[#9A3412]"
+                >
+                    {loading ? (
+                        <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                        <MapPin className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    <span>Terapkan Filter</span>
+                </Button>
+                {showResetButton && (
+                    <Button
+                        type="button"
+                        onClick={onReset}
+                        variant="outline"
+                        size="md"
+                        className="w-full min-h-[44px] text-xs font-bold"
+                    >
+                        Reset Default
+                    </Button>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function HotspotDetailContent({
+    hotspot,
+    copied,
+    onCopyCoord,
+    wind = null,
+    windLoading = false,
+    windError = null,
+    onRetryWind = null,
+}) {
+    const confStyle = getConfidenceStyle(hotspot.confidence);
+
+    return (
+        <div className="space-y-3 text-xs">
+            <div className="p-3 rounded-lg bg-[#F8F9FA] border border-[#D1D5DB]">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-[11px] uppercase font-bold text-[#525866] tracking-wider">
+                        ID #{hotspot.id}
+                    </span>
+                    <span
+                        className="px-2 py-0.5 rounded text-[11px] font-bold"
+                        style={{ backgroundColor: confStyle.bg, color: confStyle.text }}
+                    >
+                        {confStyle.label}
+                    </span>
+                </div>
+                <h3 className="text-sm font-bold text-[#1E242B] font-display">
+                    {hotspot.province || 'Indonesia'}
+                </h3>
+                {hotspot.city && (
+                    <div className="text-xs text-[#525866] mt-0.5">{hotspot.city}</div>
+                )}
+            </div>
+
+            <dl className="space-y-2 divide-y divide-[#E5E7EB]">
+                <div className="pt-2 flex items-center justify-between gap-2">
+                    <dt className="text-[#525866] font-medium">Koordinat WGS84</dt>
+                    <dd className="flex items-center gap-1.5 font-mono font-semibold text-[#1E242B]">
+                        <span>
+                            {formatCoord(hotspot.lat)}, {formatCoord(hotspot.lng)}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => onCopyCoord(hotspot.lat, hotspot.lng)}
+                            aria-label="Salin koordinat titik panas"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#F3F4F6] hover:bg-[#E5E7EB] transition-colors cursor-pointer text-[#1E242B] focus-visible:outline-2 focus-visible:outline-[#1E242B]"
+                        >
+                            {copied ? (
+                                <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+                            ) : (
+                                <Copy className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
+                            )}
+                        </button>
+                    </dd>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between gap-2">
+                    <dt className="text-[#525866] font-medium">Waktu Deteksi</dt>
+                    <dd className="text-[#1E242B] font-semibold text-right">
+                        {formatIndonesiaDateTime(hotspot.detected_at)}
+                    </dd>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between gap-2">
+                    <dt className="text-[#525866] font-medium">Sensor Satelit</dt>
+                    <dd className="text-[#1E242B] font-semibold">
+                        {hotspot.sensor || '-'}
+                    </dd>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between gap-2">
+                    <dt className="text-[#525866] font-medium">Radiasi Termal (FRP)</dt>
+                    <dd className="text-[#B93F14] font-bold font-mono">
+                        {hotspot.frp != null ? `${Number(hotspot.frp).toLocaleString('id-ID')} MW` : '-'}
+                    </dd>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between gap-2">
+                    <dt className="text-[#525866] font-medium">Sumber Data</dt>
+                    <dd className="text-[#1E242B] font-semibold text-right">
+                        {formatSourceLabel(hotspot.source)}
+                    </dd>
+                </div>
+            </dl>
+
+            <div className="pt-1">
+                <WindTelemetryBlock
+                    wind={wind}
+                    loading={windLoading}
+                    error={windError}
+                    onRetry={onRetryWind}
+                    theme="light"
+                />
+            </div>
+        </div>
+    );
+}
 
 export default function HotspotMap({
     provinces = [],
@@ -29,98 +364,109 @@ export default function HotspotMap({
     initialHotspots = [],
     lastUpdatedAt = null,
     syncStatus = {
-        code: 'latest',
-        label: 'Data terbaru',
-        description: 'Telemetri satelit termutakhir.',
+        code: 'unavailable',
+        label: 'Belum ada data titik panas',
+        description: 'Belum ada rekaman titik panas satelit tersimpan.',
         lastSyncAt: null,
         lastObservationAt: null,
     },
+    isFirmsConfigured = false,
+    hasDemoHotspots = false,
     apiEndpoint = '/api/hotspot-map/data',
 }) {
-    // Filter State
     const [selectedProvince, setSelectedProvince] = useState(filter.provinsi || '');
     const [fromDate, setFromDate] = useState(filter.dari || '');
     const [toDate, setToDate] = useState(filter.sampai || '');
-    const [selectedConfidence, setSelectedConfidence] = useState('all'); // all | high | nominal | low
+    const [selectedConfidence, setSelectedConfidence] = useState('all');
     const [datePreset, setDatePreset] = useState(null);
 
-    // Data & UI State
     const [hotspots, setHotspots] = useState(initialHotspots);
     const [rawPointsCache, setRawPointsCache] = useState(initialHotspots);
-    const [meta, setMeta] = useState({ total: initialHotspots.length, updated_at: lastUpdatedAt, source: 'NASA FIRMS' });
-    const [loading, setLoading] = useState(initialHotspots.length === 0);
+    const [meta, setMeta] = useState({
+        total: initialHotspots.length,
+        updated_at: lastUpdatedAt,
+        source: hasDemoHotspots ? 'demo' : (isFirmsConfigured ? 'nasa_firms' : 'unconfigured'),
+        is_demo: hasDemoHotspots,
+    });
+    const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [selectedHotspot, setSelectedHotspot] = useState(null);
+    const [hotspotWind, setHotspotWind] = useState(null);
+    const [hotspotWindLoading, setHotspotWindLoading] = useState(false);
+    const [hotspotWindError, setHotspotWindError] = useState(null);
+    const [hotspotWindRetry, setHotspotWindRetry] = useState(0);
     const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
     const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
     const [copied, setCopied] = useState(false);
 
     const abortControllerRef = useRef(null);
+    const filterDialogRef = useRef(null);
+    const detailDialogRef = useRef(null);
+
+    const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
     const selectedProvinceObj = useMemo(
         () => provinces.find((p) => p.slug === selectedProvince) || (selectedProvince ? activeProvince : null),
         [provinces, selectedProvince, activeProvince]
     );
 
-    // Date & Number Format Helpers
-    const formatDateTime = useCallback((isoString) => {
-        if (!isoString) return '-';
-        try {
-            const d = new Date(isoString);
-            if (Number.isNaN(d.getTime())) return '-';
-            return (
-                d.toLocaleString('id-ID', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                }) + ' WIB'
-            );
-        } catch {
-            return '-';
+    // Kelola native <dialog> untuk filter & detail mobile.
+    useEffect(() => {
+        const dialog = filterDialogRef.current;
+        if (!dialog) return;
+        if (mobileFilterOpen) {
+            if (!dialog.open) dialog.showModal();
+        } else if (dialog.open) {
+            dialog.close();
         }
-    }, []);
+    }, [mobileFilterOpen]);
 
-    const formatDateOnly = useCallback((isoString) => {
-        if (!isoString) return '-';
-        try {
-            const d = new Date(isoString);
-            if (Number.isNaN(d.getTime())) return '-';
-            return d.toLocaleDateString('id-ID', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
+    useEffect(() => {
+        const dialog = detailDialogRef.current;
+        if (!dialog) return;
+        if (mobileDetailOpen && selectedHotspot) {
+            if (!dialog.open) dialog.showModal();
+        } else if (dialog.open) {
+            dialog.close();
+        }
+    }, [mobileDetailOpen, selectedHotspot]);
+
+    // Muat kecepatan dan arah angin pada titik koordinat hotspot terpilih.
+    useEffect(() => {
+        if (!selectedHotspot || selectedHotspot.lat == null || selectedHotspot.lng == null) {
+            setHotspotWind(null);
+            setHotspotWindLoading(false);
+            setHotspotWindError(null);
+            return;
+        }
+
+        const controller = new AbortController();
+        setHotspotWindLoading(true);
+        setHotspotWindError(null);
+
+        fetchPointWind(
+            selectedHotspot.lat,
+            selectedHotspot.lng,
+            selectedHotspot.province || 'Titik Panas',
+            controller.signal,
+            hotspotWindRetry > 0
+        )
+            .then((data) => {
+                setHotspotWind(data);
+                setHotspotWindLoading(false);
+            })
+            .catch((err) => {
+                if (err?.name === 'AbortError') return;
+                setHotspotWind(null);
+                setHotspotWindError(err?.message || 'Data angin titik panas ini sementara tidak tersedia.');
+                setHotspotWindLoading(false);
             });
-        } catch {
-            return '-';
-        }
-    }, []);
 
-    const formatTimeOnly = useCallback((isoString) => {
-        if (!isoString) return '-';
-        try {
-            const d = new Date(isoString);
-            if (Number.isNaN(d.getTime())) return '-';
-            return (
-                d.toLocaleTimeString('id-ID', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                }) + ' WIB'
-            );
-        } catch {
-            return '-';
-        }
-    }, []);
+        return () => controller.abort();
+    }, [selectedHotspot, hotspotWindRetry]);
 
-    const formatCoord = (val) => {
-        if (val == null || Number.isNaN(val)) return '-';
-        return Number(val).toFixed(4);
-    };
-
-    // Filter points by confidence level
     const filterPointsByConfidence = useCallback((points, confLevel) => {
-        if (!points || !Array.isArray(points)) return [];
+        if (!Array.isArray(points)) return [];
         if (confLevel === 'all') return points;
 
         return points.filter((p) => {
@@ -132,71 +478,30 @@ export default function HotspotMap({
         });
     }, []);
 
-    // Helper: Categorize confidence value
-    const getConfidenceCategory = useCallback((conf) => {
-        const val = Number(conf) || 0;
-        if (val >= 80) {
-            return {
-                label: 'High (Tinggi)',
-                color: '#E05A2B',
-                bg: '#E05A2B',
-                level: 'high',
-            };
-        }
-        if (val >= 60) {
-            return {
-                label: 'Nominal (Sedang)',
-                color: '#F4A261',
-                bg: '#F4A261',
-                level: 'nominal',
-            };
-        }
-        return {
-            label: 'Low (Rendah)',
-            color: '#52B788',
-            bg: '#1B4332',
-            level: 'low',
-        };
-    }, []);
-
-    // Source Label Helper
-    const sourceLabel = (src) => {
-        if (!src) return 'NASA FIRMS';
-        const s = String(src).toLowerCase();
-        if (s.includes('firms')) return 'NASA FIRMS NRT (Satelit)';
-        if (s.includes('bmkg')) return 'BMKG Stasiun Meteorologi';
-        if (s.includes('klhk')) return 'KLHK SiPongi Karhutla';
-        return src;
-    };
-
-    // Quick Date Presets Helper
     const handlePresetClick = (days) => {
         setDatePreset(days);
         const today = new Date();
         const start = new Date();
 
         if (days === 0) {
-            // Hari ini saja
-            const str = today.toISOString().split('T')[0];
+            const str = toLocalIsoDate(today);
             setFromDate(str);
             setToDate(str);
         } else {
             start.setDate(today.getDate() - days);
-            setFromDate(start.toISOString().split('T')[0]);
-            setToDate(today.toISOString().split('T')[0]);
+            setFromDate(toLocalIsoDate(start));
+            setToDate(toLocalIsoDate(today));
         }
     };
 
-    // Copy Coordinates to Clipboard
     const handleCopyCoord = (lat, lng) => {
-        const text = `${lat}, ${lng}`;
+        const text = `${formatCoord(lat)}, ${formatCoord(lng)}`;
         navigator.clipboard?.writeText(text).then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         });
     };
 
-    // Fetch Data from Backend API
     const fetchData = useCallback(
         async (params) => {
             if (abortControllerRef.current) {
@@ -219,21 +524,16 @@ export default function HotspotMap({
 
                 if (!res.ok) {
                     const errJson = await res.json().catch(() => ({}));
-                    throw new Error(errJson.error || `HTTP ${res.status}`);
+                    throw new Error(errJson.error || `Gagal memuat data (HTTP ${res.status}).`);
                 }
 
                 const json = await res.json();
-                const rawPoints = json.data || [];
+                const rawPoints = Array.isArray(json.data) ? json.data : [];
                 setRawPointsCache(rawPoints);
-
-                // Filter points by confidence level
-                const filtered = filterPointsByConfidence(rawPoints, params.confidence);
-
-                setHotspots(filtered);
+                setHotspots(filterPointsByConfidence(rawPoints, params.confidence));
                 setMeta(json.meta || {});
                 setLoading(false);
 
-                // Update URL search params cleanly without reload
                 const url = new URL(window.location.href);
                 if (params.provinsi) url.searchParams.set('provinsi', params.provinsi);
                 else url.searchParams.delete('provinsi');
@@ -244,7 +544,6 @@ export default function HotspotMap({
                 window.history.replaceState({}, '', url.toString());
             } catch (err) {
                 if (err.name === 'AbortError') return;
-                console.error('Error fetching hotspot map data:', err);
                 setError(err.message || 'Terjadi gangguan saat mengambil data titik panas.');
                 setLoading(false);
             }
@@ -252,29 +551,20 @@ export default function HotspotMap({
         [apiEndpoint, filterPointsByConfidence]
     );
 
-    // Initial Fetch on Mount (skip if initialHotspots already preloaded from server without date filters)
     useEffect(() => {
-        if (initialHotspots && initialHotspots.length > 0 && !fromDate && !toDate) {
-            return;
-        }
-
-        fetchData({
-            provinsi: selectedProvince,
-            dari: fromDate,
-            sampai: toDate,
-            confidence: selectedConfidence,
-        });
-
         return () => {
             if (abortControllerRef.current) {
                 abortControllerRef.current.abort();
             }
         };
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    }, []);
 
-    // Apply Filter form submission
     const handleApplyFilter = (e) => {
         if (e) e.preventDefault();
+        if (dateRangeInvalid) {
+            e?.currentTarget?.querySelector?.('[aria-invalid="true"]')?.focus();
+            return;
+        }
         setMobileFilterOpen(false);
 
         fetchData({
@@ -285,7 +575,6 @@ export default function HotspotMap({
         });
     };
 
-    // Reset Filter completely
     const handleResetFilter = () => {
         setSelectedProvince('');
         setFromDate('');
@@ -294,6 +583,7 @@ export default function HotspotMap({
         setDatePreset(null);
         setSelectedHotspot(null);
         setMobileFilterOpen(false);
+        setError(null);
 
         fetchData({
             provinsi: '',
@@ -303,14 +593,11 @@ export default function HotspotMap({
         });
     };
 
-    // Direct Confidence Filter Click on Stat Cards
     const handleConfidenceChange = (newConf) => {
         setSelectedConfidence(newConf);
-        const filtered = filterPointsByConfidence(rawPointsCache, newConf);
-        setHotspots(filtered);
+        setHotspots(filterPointsByConfidence(rawPointsCache, newConf));
     };
 
-    // Precomputed Statistics for Quick Metrics Strip
     const stats = useMemo(() => {
         const total = rawPointsCache.length;
         let high = 0;
@@ -327,155 +614,205 @@ export default function HotspotMap({
         return { total, high, nominal, low };
     }, [rawPointsCache]);
 
+    const statusBadgeClass = useMemo(() => {
+        if (syncStatus.code === 'latest') return 'text-[#166534]';
+        if (syncStatus.code === 'failed') return 'text-[#991B1B]';
+        return 'text-[#854D0E]';
+    }, [syncStatus.code]);
+
+    const showStatusNotice = ['not_configured', 'demo', 'failed', 'outdated'].includes(syncStatus.code) || meta.is_demo;
+
     return (
-        <PublicLayout title="Peta Sebaran Titik Panas & Kualitas Udara | FireAware Indonesia">
-            <div className="min-h-screen bg-[#F6F5F2] pt-24 sm:pt-28 pb-16 selection:bg-[#E05A2B]/20 selection:text-[#E05A2B]">
-                {/* 1. CLEAN GEOSPATIAL HEADER */}
+        <PublicLayout title="Peta Titik Panas & Kualitas Udara">
+            <div className="min-h-screen bg-[#F6F5F2] pt-24 sm:pt-28 pb-16">
+                {/* 1. Header Halaman */}
                 <header className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-5">
-                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-black/10">
+                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#D1D5DB]">
                         <div>
-                            <nav className="flex items-center gap-1.5 text-xs text-[#1E242B]/60 mb-2" aria-label="Breadcrumb">
-                                <Link href="/" className="hover:text-[#E05A2B] transition-colors">
+                            <nav className="flex items-center gap-1.5 text-xs text-[#525866] mb-2 font-medium" aria-label="Breadcrumb">
+                                <Link
+                                    href="/"
+                                    className="inline-flex items-center min-h-[44px] px-1 -ml-1 hover:text-[#1E242B] hover:underline focus-visible:outline-2 focus-visible:outline-[#1E242B] rounded"
+                                >
                                     Beranda
                                 </Link>
-                                <ChevronRight className="w-3.5 h-3.5 opacity-40" />
-                                <span className="font-semibold text-[#1E242B]">Peta Hotspot & Kualitas Udara</span>
+                                <ChevronRight className="w-3.5 h-3.5 text-[#525866]" aria-hidden="true" />
+                                <span className="font-semibold text-[#1E242B]" aria-current="page">
+                                    Peta Hotspot &amp; ISPU
+                                </span>
                             </nav>
 
                             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display text-[#1E242B]">
                                 Peta Titik Panas &amp; Kualitas Udara Indonesia
                             </h1>
 
-                            <p className="mt-1 text-xs sm:text-sm text-[#1E242B]/70 max-w-3xl leading-relaxed">
-                                Pemantauan spasial terpadu anomali termal satelit polar NASA FIRMS (VIIRS dan MODIS), stasiun indeks kualitas udara (AQI/ISPU), dan pergerakan aliran angin real-time di seluruh kepulauan Indonesia.
+                            <p className="mt-1.5 text-xs sm:text-sm text-[#374151] max-w-3xl leading-relaxed">
+                                Pemantauan spasial terpadu anomali termal satelit NASA FIRMS (VIIRS/MODIS) dan jaringan stasiun resmi ISPU Net KLHK di seluruh wilayah Indonesia.
                             </p>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
-                            {/* Observation Timestamp & Sync Status */}
                             <div
-                                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-black/10 shadow-2xs text-xs text-[#1E242B]/80 font-medium"
+                                className="inline-flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-white border border-[#D1D5DB] text-xs text-[#374151] font-medium"
                                 title={syncStatus.description}
                             >
-                                <Clock className="w-3.5 h-3.5 text-[#F4A261]" />
+                                <Clock className="w-3.5 h-3.5 text-[#B93F14]" aria-hidden="true" />
                                 <span>
-                                    Observasi: <strong className="text-[#1E242B]">{formatDateTime(meta.updated_at || lastUpdatedAt)}</strong>
+                                    Observasi Hotspot:{' '}
+                                    <strong className="text-[#1E242B]">
+                                        {formatIndonesiaDateTime(meta.updated_at || lastUpdatedAt)}
+                                    </strong>
                                 </span>
-                                <span className="text-black/20">|</span>
-                                <span className="text-[11px] font-semibold text-[#1B4332]">{syncStatus.label}</span>
+                                <span className="text-[#D1D5DB]" aria-hidden="true">|</span>
+                                <span className={cn('font-bold', statusBadgeClass)}>
+                                    {syncStatus.label}
+                                </span>
                             </div>
 
-                            {/* Mobile Filter Toggle Button */}
                             <button
                                 type="button"
                                 onClick={() => setMobileFilterOpen(true)}
-                                className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E05A2B] text-white font-semibold text-xs shadow-2xs hover:bg-[#c94e24] transition-all cursor-pointer"
+                                aria-expanded={mobileFilterOpen}
+                                aria-controls="mobile-hotspot-filter-dialog"
+                                className="lg:hidden inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-lg bg-[#C2410C] text-white font-bold text-xs hover:bg-[#9A3412] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                             >
-                                <Sliders className="w-3.5 h-3.5" />
+                                <Sliders className="w-4 h-4" aria-hidden="true" />
                                 <span>Filter Parameter</span>
                             </button>
                         </div>
                     </div>
+
+                    {/* Banner Status Kejujuran Data (Demo / Belum Dikonfigurasi / Terkendala / Usang) */}
+                    {showStatusNotice && (
+                        <div
+                            role="status"
+                            className={cn(
+                                'mt-4 p-3.5 sm:p-4 rounded-lg border flex items-start gap-3 text-xs sm:text-sm',
+                                syncStatus.code === 'failed'
+                                    ? 'bg-[#FEE2E2] border-[#FCA5A5] text-[#991B1B]'
+                                    : 'bg-[#FEF9C3] border-[#FDE047] text-[#854D0E]'
+                            )}
+                        >
+                            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="leading-relaxed">
+                                <strong className="font-bold block">
+                                    {meta.is_demo ? 'Mode Data Demo / Simulasi Aktif' : syncStatus.label}
+                                </strong>
+                                <span>{syncStatus.description}</span>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Error State saat fetch filter gagal */}
+                    {error && (
+                        <div role="alert" className="mt-4">
+                            <ErrorState
+                                title="Gagal Memuat Data Titik Panas"
+                                description={error}
+                                onRetry={() => handleApplyFilter()}
+                            />
+                        </div>
+                    )}
                 </header>
 
-                {/* 2. COMPACT TELEMETRY METRIC STRIP (Segmented Filter & Quick Stat) */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4" aria-label="Statistik dan Filter Keyakinan">
-                    <div className="bg-white border border-black/10 rounded-xl p-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto scrollbar-none py-0.5">
-                            {/* Semua */}
+                {/* 2. Filter Cepat Keyakinan Satelit */}
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4" aria-label="Statistik dan filter keyakinan satelit">
+                    <div className="bg-white border border-[#D1D5DB] rounded-xl p-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto py-0.5">
                             <button
                                 type="button"
+                                aria-pressed={selectedConfidence === 'all'}
                                 onClick={() => handleConfidenceChange('all')}
                                 className={cn(
-                                    'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0',
+                                    'inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]',
                                     selectedConfidence === 'all'
-                                        ? 'bg-[#1E242B] text-white shadow-2xs'
-                                        : 'text-[#1E242B]/70 hover:text-[#1E242B] hover:bg-black/5'
+                                        ? 'bg-[#1E242B] text-white'
+                                        : 'text-[#374151] hover:text-[#1E242B] hover:bg-[#F3F4F6]'
                                 )}
                             >
                                 <span>Semua Titik</span>
                                 <span className={cn(
                                     'px-1.5 py-0.5 rounded text-[11px] font-mono font-bold',
-                                    selectedConfidence === 'all' ? 'bg-white/20 text-white' : 'bg-black/5 text-[#1E242B]'
+                                    selectedConfidence === 'all' ? 'bg-white/20 text-white' : 'bg-[#E5E7EB] text-[#1E242B]'
                                 )}>
-                                    {loading ? '…' : stats.total.toLocaleString('id-ID')}
+                                    {loading ? '...' : stats.total.toLocaleString('id-ID')}
                                 </span>
                             </button>
 
-                            {/* High Confidence */}
                             <button
                                 type="button"
+                                aria-pressed={selectedConfidence === 'high'}
                                 onClick={() => handleConfidenceChange(selectedConfidence === 'high' ? 'all' : 'high')}
                                 className={cn(
-                                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0',
+                                    'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]',
                                     selectedConfidence === 'high'
-                                        ? 'bg-[#E05A2B] text-white shadow-2xs'
-                                        : 'text-[#1E242B]/70 hover:text-[#E05A2B] hover:bg-black/5'
+                                        ? 'bg-[#B91C1C] text-white'
+                                        : 'text-[#374151] hover:text-[#991B1B] hover:bg-[#FEE2E2]/50'
                                 )}
                             >
-                                <Flame className="w-3.5 h-3.5 text-[#E05A2B]" />
-                                <span>Tinggi (≥80%)</span>
+                                <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Tinggi (&gt;=80%)</span>
                                 <span className={cn(
                                     'px-1.5 py-0.5 rounded text-[11px] font-mono font-bold',
-                                    selectedConfidence === 'high' ? 'bg-white/25 text-white' : 'bg-[#E05A2B]/10 text-[#E05A2B]'
+                                    selectedConfidence === 'high' ? 'bg-white/20 text-white' : 'bg-[#FEE2E2] text-[#991B1B]'
                                 )}>
-                                    {loading ? '…' : stats.high.toLocaleString('id-ID')}
+                                    {loading ? '...' : stats.high.toLocaleString('id-ID')}
                                 </span>
                             </button>
 
-                            {/* Nominal Confidence */}
                             <button
                                 type="button"
+                                aria-pressed={selectedConfidence === 'nominal'}
                                 onClick={() => handleConfidenceChange(selectedConfidence === 'nominal' ? 'all' : 'nominal')}
                                 className={cn(
-                                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0',
+                                    'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]',
                                     selectedConfidence === 'nominal'
-                                        ? 'bg-[#F4A261] text-[#1E242B] shadow-2xs'
-                                        : 'text-[#1E242B]/70 hover:text-[#a85817] hover:bg-black/5'
+                                        ? 'bg-[#EAB308] text-[#1E242B]'
+                                        : 'text-[#374151] hover:text-[#854D0E] hover:bg-[#FEF9C3]/60'
                                 )}
                             >
-                                <Flame className="w-3.5 h-3.5 text-[#F4A261]" />
+                                <Flame className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>Sedang (60-79%)</span>
                                 <span className={cn(
                                     'px-1.5 py-0.5 rounded text-[11px] font-mono font-bold',
-                                    selectedConfidence === 'nominal' ? 'bg-[#1E242B]/15 text-[#1E242B]' : 'bg-[#F4A261]/20 text-[#a85817]'
+                                    selectedConfidence === 'nominal' ? 'bg-[#1E242B]/15 text-[#1E242B]' : 'bg-[#FEF9C3] text-[#854D0E]'
                                 )}>
-                                    {loading ? '…' : stats.nominal.toLocaleString('id-ID')}
+                                    {loading ? '...' : stats.nominal.toLocaleString('id-ID')}
                                 </span>
                             </button>
 
-                            {/* Low Confidence */}
                             <button
                                 type="button"
+                                aria-pressed={selectedConfidence === 'low'}
                                 onClick={() => handleConfidenceChange(selectedConfidence === 'low' ? 'all' : 'low')}
                                 className={cn(
-                                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0',
+                                    'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]',
                                     selectedConfidence === 'low'
-                                        ? 'bg-[#1B4332] text-white shadow-2xs'
-                                        : 'text-[#1E242B]/70 hover:text-[#1B4332] hover:bg-black/5'
+                                        ? 'bg-[#1B4332] text-white'
+                                        : 'text-[#374151] hover:text-[#166534] hover:bg-[#DCFCE7]/60'
                                 )}
                             >
-                                <Flame className="w-3.5 h-3.5 text-[#52B788]" />
+                                <Flame className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>Rendah (&lt;60%)</span>
                                 <span className={cn(
                                     'px-1.5 py-0.5 rounded text-[11px] font-mono font-bold',
-                                    selectedConfidence === 'low' ? 'bg-white/20 text-white' : 'bg-[#52B788]/15 text-[#1B4332]'
+                                    selectedConfidence === 'low' ? 'bg-white/20 text-white' : 'bg-[#DCFCE7] text-[#166534]'
                                 )}>
-                                    {loading ? '…' : stats.low.toLocaleString('id-ID')}
+                                    {loading ? '...' : stats.low.toLocaleString('id-ID')}
                                 </span>
                             </button>
                         </div>
 
-                        <div className="hidden lg:flex items-center gap-2 text-[11px] text-[#1E242B]/60 px-2 font-medium">
-                            <span>Pilih layer di kanan peta untuk mengaktifkan Stasiun, Kebakaran, atau Angin</span>
+                        <div className="hidden lg:flex items-center gap-2 text-xs text-[#525866] px-2 font-medium" aria-live="polite">
+                            <span>Menampilkan {hotspots.length.toLocaleString('id-ID')} titik panas &amp; {mapStations.length} stasiun ISPU</span>
                         </div>
                     </div>
                 </section>
 
-                {/* 3. MAIN GEOSPATIAL MAP WORKSPACE */}
-                <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                {/* 3. Area Kerja Peta & Sidebar (tanpa <main> ganda karena PublicLayout sudah punya <main>) */}
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                        {/* LEFT: UNIFIED INDONESIA MAP VIEWPORT (Expansive 8/9 cols) */}
+                        {/* Kiri: Peta Terpadu Indonesia */}
                         <div className="lg:col-span-8 xl:col-span-9 order-1">
                             <UnifiedIndonesiaMap
                                 initialHotspots={hotspots}
@@ -489,529 +826,252 @@ export default function HotspotMap({
                                 }}
                                 onSelectStation={(station) => {
                                     if (station?.slug) {
-                                        router.visit(`/kualitas-udara?stasiun=${station.slug}`);
+                                        const params = new URLSearchParams({ stasiun: station.slug });
+                                        if (station.province_slug) {
+                                            params.set('provinsi', station.province_slug);
+                                        }
+                                        router.visit(`/kualitas-udara?${params.toString()}`);
                                     }
                                 }}
                                 defaultActiveLayers={{
                                     fires: true,
-                                    aqi: true,
-                                    wind: true,
-                                    heatmap: true,
-                                    shelters: false,
-                                    indoor: false,
+                                    ispu: true,
+                                    heatmap: false,
                                 }}
-                                heightClass="h-[580px] sm:h-[660px] lg:h-[730px]"
+                                heightClass="h-[540px] sm:h-[620px] lg:h-[700px]"
                             />
 
-                            {/* Scientific Disclaimer & Projection Note */}
-                            <div className="flex flex-wrap items-center justify-between gap-3 mt-2.5 px-1 text-xs text-[#1E242B]/60">
+                            <div className="flex flex-wrap items-center justify-between gap-3 mt-2.5 px-1 text-xs text-[#525866]">
                                 <div className="flex items-center gap-1.5">
-                                    <Shield className="w-3.5 h-3.5 text-[#2A9D8F]" />
-                                    <span>Telemetri NASA FIRMS NRT, ISPU Net KLHK &amp; BMKG diproyeksikan dengan datum WGS 84 (EPSG:4326).</span>
+                                    <Shield className="w-3.5 h-3.5 text-[#116A5F]" aria-hidden="true" />
+                                    <span>
+                                        {meta.attribution || 'Telemetri NASA FIRMS NRT & ISPU Net KLHK diproyeksikan dengan datum WGS 84 (EPSG:4326).'}
+                                    </span>
                                 </div>
-                                <span className="font-mono text-[11px] text-[#1E242B]/50">Peta Nasional Indonesia</span>
+                                <span className="font-mono text-[11px] text-[#525866]">Peta Nasional Indonesia</span>
                             </div>
                         </div>
 
-                        {/* RIGHT: DESKTOP CONTROL SIDEBAR (Filter & Detail Panels) */}
+                        {/* Kanan: Sidebar Filter & Detail Telemetri */}
                         <aside className="lg:col-span-4 xl:col-span-3 order-2 space-y-4">
-                            {/* 1. FILTER PANEL */}
-                            <div className="p-4 sm:p-5 rounded-xl bg-white border border-black/10 shadow-2xs">
-                                <form onSubmit={handleApplyFilter} aria-label="Filter Parameter Spasial">
-                                    <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-black/5">
+                            <search className="hidden lg:block p-5 rounded-xl bg-white border border-[#D1D5DB]">
+                                <form
+                                    action="/peta-hotspot"
+                                    method="GET"
+                                    onSubmit={handleApplyFilter}
+                                    aria-labelledby="desktop-filter-heading"
+                                >
+                                    <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#E5E7EB]">
                                         <div className="flex items-center gap-2">
-                                            <Sliders className="w-4 h-4 text-[#E05A2B]" />
-                                            <h2 className="text-sm font-bold text-[#1E242B] font-display">
+                                            <Sliders className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
+                                            <h2 id="desktop-filter-heading" className="text-sm font-bold text-[#1E242B] font-display">
                                                 Filter Wilayah &amp; Waktu
                                             </h2>
                                         </div>
                                         <button
                                             type="button"
                                             onClick={handleResetFilter}
-                                            className="text-xs text-[#1E242B]/50 hover:text-[#E05A2B] inline-flex items-center gap-1 font-semibold transition-colors cursor-pointer"
+                                            className="min-h-[44px] px-2 rounded text-xs text-[#525866] hover:text-[#B93F14] inline-flex items-center gap-1 font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
                                         >
-                                            <RotateCcw className="w-3 h-3" />
+                                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                                             <span>Reset</span>
                                         </button>
                                     </div>
 
-                                    {/* Province Selection */}
-                                    <div className="mb-3.5">
-                                        <label htmlFor="filterProvince" className="block text-xs font-semibold text-[#1E242B]/80 mb-1">
-                                            Wilayah Pemantauan
-                                        </label>
-                                        <select
-                                            id="filterProvince"
-                                            value={selectedProvince}
-                                            onChange={(e) => setSelectedProvince(e.target.value)}
-                                            className="w-full text-xs font-semibold text-[#1E242B] bg-[#F6F5F2] border border-black/10 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-1 focus:ring-[#E05A2B] cursor-pointer"
-                                        >
-                                            <option value="">Seluruh Indonesia (Semua Provinsi)</option>
-                                            {provinces.map((p) => (
-                                                <option key={p.id} value={p.slug}>
-                                                    {p.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    {/* Quick Date Presets */}
-                                    <div className="mb-3.5">
-                                        <label className="block text-xs font-semibold text-[#1E242B]/80 mb-1">
-                                            Preset Waktu Deteksi
-                                        </label>
-                                        <div className="grid grid-cols-4 gap-1">
-                                            {[
-                                                { label: 'Hari Ini', days: 0 },
-                                                { label: '3 Hari', days: 3 },
-                                                { label: '7 Hari', days: 7 },
-                                                { label: '14 Hari', days: 14 },
-                                            ].map((preset) => (
-                                                <button
-                                                    key={preset.days}
-                                                    type="button"
-                                                    onClick={() => handlePresetClick(preset.days)}
-                                                    className={cn(
-                                                        'py-1 text-[11px] font-semibold rounded-md border text-center transition-colors cursor-pointer',
-                                                        datePreset === preset.days
-                                                            ? 'bg-[#1E242B] text-white border-[#1E242B]'
-                                                            : 'bg-[#F6F5F2] text-[#1E242B]/70 border-black/5 hover:bg-black/5'
-                                                    )}
-                                                >
-                                                    {preset.label}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    {/* Custom Date Range */}
-                                    <div className="grid grid-cols-2 gap-2 mb-3.5">
-                                        <div>
-                                            <label htmlFor="fromDate" className="block text-[11px] font-medium text-[#1E242B]/70 mb-1">
-                                                Dari Tanggal
-                                            </label>
-                                            <input
-                                                id="fromDate"
-                                                type="date"
-                                                value={fromDate}
-                                                onChange={(e) => {
-                                                    setFromDate(e.target.value);
-                                                    setDatePreset(null);
-                                                }}
-                                                className="w-full text-xs text-[#1E242B] bg-[#F6F5F2] border border-black/10 rounded-lg p-2 focus:outline-none focus:ring-1 focus:ring-[#E05A2B]"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label htmlFor="toDate" className="block text-[11px] font-medium text-[#1E242B]/70 mb-1">
-                                                Sampai Tanggal
-                                            </label>
-                                            <input
-                                                id="toDate"
-                                                type="date"
-                                                value={toDate}
-                                                onChange={(e) => {
-                                                    setToDate(e.target.value);
-                                                    setDatePreset(null);
-                                                }}
-                                                className="w-full text-xs text-[#1E242B] bg-[#F6F5F2] border border-black/10 rounded-lg p-2 focus:outline-none focus:ring-1 focus:ring-[#E05A2B]"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    {/* Confidence Level Select */}
-                                    <div className="mb-4">
-                                        <label htmlFor="filterConfidence" className="block text-xs font-semibold text-[#1E242B]/80 mb-1">
-                                            Ambang Batas Keyakinan
-                                        </label>
-                                        <select
-                                            id="filterConfidence"
-                                            value={selectedConfidence}
-                                            onChange={(e) => setSelectedConfidence(e.target.value)}
-                                            className="w-full text-xs font-semibold text-[#1E242B] bg-[#F6F5F2] border border-black/10 rounded-lg p-2 focus:outline-none focus:ring-1 focus:ring-[#E05A2B] cursor-pointer"
-                                        >
-                                            <option value="all">Semua Ambang Batas (0-100%)</option>
-                                            <option value="high">High Confidence (≥ 80%)</option>
-                                            <option value="nominal">Nominal Confidence (60-79%)</option>
-                                            <option value="low">Low Confidence (&lt; 60%)</option>
-                                        </select>
-                                    </div>
-
-                                    {/* Action Buttons */}
-                                    <div className="flex flex-col gap-2">
-                                        <Button
-                                            type="submit"
-                                            variant="primary"
-                                            size="sm"
-                                            disabled={loading}
-                                            className="w-full justify-center font-bold text-xs"
-                                        >
-                                            {loading ? (
-                                                <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                                            ) : (
-                                                <MapPin className="w-3.5 h-3.5 mr-1.5" />
-                                            )}
-                                            <span>Terapkan Parameter</span>
-                                        </Button>
-                                    </div>
+                                    <HotspotFilterFields
+                                        idPrefix="desktop"
+                                        provinces={provinces}
+                                        selectedProvince={selectedProvince}
+                                        setSelectedProvince={setSelectedProvince}
+                                        datePreset={datePreset}
+                                        handlePresetClick={handlePresetClick}
+                                        fromDate={fromDate}
+                                        setFromDate={setFromDate}
+                                        toDate={toDate}
+                                        setToDate={setToDate}
+                                        setDatePreset={setDatePreset}
+                                        selectedConfidence={selectedConfidence}
+                                        setSelectedConfidence={setSelectedConfidence}
+                                        dateRangeInvalid={dateRangeInvalid}
+                                        loading={loading}
+                                        onReset={handleResetFilter}
+                                    />
                                 </form>
-                            </div>
+                            </search>
 
-                            {/* 2. HOTSPOT DETAIL PANEL */}
-                            <div className="p-4 sm:p-5 rounded-xl bg-white border border-black/10 shadow-2xs">
-                                <div className="flex items-center justify-between pb-3 mb-3 border-b border-black/5">
+                            {/* Panel Detail Titik Panas */}
+                            <div className="p-5 rounded-xl bg-white border border-[#D1D5DB]">
+                                <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#E5E7EB]">
                                     <div className="flex items-center gap-2">
-                                        <MapPin className="w-4 h-4 text-[#E05A2B]" />
+                                        <MapPin className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
                                         <h2 className="text-sm font-bold text-[#1E242B] font-display">
-                                            Telemetri Sensor Terperinci
+                                            Telemetri Titik Panas
                                         </h2>
                                     </div>
                                     {selectedHotspot && (
                                         <button
                                             type="button"
                                             onClick={() => setSelectedHotspot(null)}
-                                            className="text-xs text-[#1E242B]/50 hover:text-[#1E242B] transition-colors cursor-pointer"
-                                            title="Tutup rincian"
+                                            aria-label="Tutup detail titik panas"
+                                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#525866] hover:text-[#1E242B] hover:bg-[#F3F4F6] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
                                         >
-                                            <X className="w-3.5 h-3.5" />
+                                            <X className="w-4 h-4" aria-hidden="true" />
                                         </button>
                                     )}
                                 </div>
 
                                 {selectedHotspot ? (
-                                    <div className="space-y-3 text-xs">
-                                        {/* Header Info */}
-                                        <div className="p-3 rounded-lg bg-[#F6F5F2] border border-black/5">
-                                            <div className="flex items-center justify-between gap-2 mb-1">
-                                                <span className="text-[10px] uppercase font-bold text-[#1E242B]/50 tracking-wider">
-                                                    ID #{selectedHotspot.id}
-                                                </span>
-                                                <span
-                                                    className="px-2 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-wider"
-                                                    style={{ backgroundColor: getConfidenceCategory(selectedHotspot.confidence).color }}
-                                                >
-                                                    {getConfidenceCategory(selectedHotspot.confidence).label}
-                                                </span>
-                                            </div>
-                                            <h3 className="text-sm font-bold text-[#1E242B] font-display">
-                                                {selectedHotspot.province || 'Wilayah Terdeteksi'}
-                                            </h3>
-                                            {selectedHotspot.regency && (
-                                                <div className="text-[11px] text-[#1E242B]/70">{selectedHotspot.regency}</div>
-                                            )}
-                                        </div>
-
-                                        {/* Telemetry Metrics */}
-                                        <div className="space-y-1.5 divide-y divide-black/5">
-                                            {/* Koordinat */}
-                                            <div className="pt-1.5 flex items-center justify-between">
-                                                <span className="text-[#1E242B]/60 font-medium">Koordinat WGS84</span>
-                                                <div className="flex items-center gap-1 font-mono font-semibold text-[#1E242B]">
-                                                    <span>
-                                                        {formatCoord(Number(selectedHotspot.lat))}, {formatCoord(Number(selectedHotspot.lng))}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleCopyCoord(Number(selectedHotspot.lat), Number(selectedHotspot.lng))}
-                                                        className="p-1 rounded bg-[#F6F5F2] hover:bg-black/5 transition-colors cursor-pointer text-[#1E242B]"
-                                                        title="Salin koordinat"
-                                                    >
-                                                        {copied ? <Check className="w-3 h-3 text-[#2A9D8F]" /> : <Copy className="w-3 h-3 text-[#E05A2B]" />}
-                                                    </button>
-                                                </div>
-                                            </div>
-
-                                            {/* Tanggal & Waktu */}
-                                            <div className="pt-1.5 flex items-center justify-between">
-                                                <span className="text-[#1E242B]/60 font-medium">Waktu Deteksi</span>
-                                                <span className="text-[#1E242B] font-semibold text-right">
-                                                    {formatDateOnly(selectedHotspot.detected_at)}, {formatTimeOnly(selectedHotspot.detected_at)}
-                                                </span>
-                                            </div>
-
-                                            {/* Sensor Satelit */}
-                                            <div className="pt-1.5 flex items-center justify-between">
-                                                <span className="text-[#1E242B]/60 font-medium">Sensor Satelit</span>
-                                                <span className="text-[#1E242B] font-semibold">
-                                                    {selectedHotspot.sensor || 'VIIRS / MODIS'}
-                                                </span>
-                                            </div>
-
-                                            {/* FRP Daya Panas */}
-                                            <div className="pt-1.5 flex items-center justify-between">
-                                                <span className="text-[#1E242B]/60 font-medium">Radiasi Termal (FRP)</span>
-                                                <span className="text-[#E05A2B] font-bold">
-                                                    {selectedHotspot.frp != null ? `${Number(selectedHotspot.frp).toLocaleString('id-ID')} MW` : '-'}
-                                                </span>
-                                            </div>
-
-                                            {/* Suhu Kecerahan jika ada */}
-                                            {selectedHotspot.brightness != null && (
-                                                <div className="pt-1.5 flex items-center justify-between">
-                                                    <span className="text-[#1E242B]/60 font-medium">Suhu Sensor (Brightness)</span>
-                                                    <span className="text-[#1E242B] font-semibold">
-                                                        {Number(selectedHotspot.brightness).toFixed(1)} K
-                                                    </span>
-                                                </div>
-                                            )}
-
-                                            {/* Sumber Data */}
-                                            <div className="pt-1.5 flex items-center justify-between">
-                                                <span className="text-[#1E242B]/60 font-medium">Sumber Data</span>
-                                                <span className="text-[#1E242B]/80 font-medium truncate max-w-[150px]" title={sourceLabel(selectedHotspot.source)}>
-                                                    {sourceLabel(selectedHotspot.source)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
+                                    <HotspotDetailContent
+                                        hotspot={selectedHotspot}
+                                        copied={copied}
+                                        onCopyCoord={handleCopyCoord}
+                                        wind={hotspotWind}
+                                        windLoading={hotspotWindLoading}
+                                        windError={hotspotWindError}
+                                        onRetryWind={() => setHotspotWindRetry((c) => c + 1)}
+                                    />
                                 ) : (
-                                    <div className="py-8 text-center text-[#1E242B]/60 flex flex-col items-center justify-center">
-                                        <Crosshair className="w-7 h-7 text-[#1E242B]/30 mb-2 stroke-[1.5]" />
-                                        <p className="text-xs font-medium max-w-[200px] leading-relaxed">
-                                            Klik salah satu titik api (🔥) pada peta untuk membaca rincian telemetri sensor satelit secara mendalam.
-                                        </p>
+                                    <div className="py-6 text-center text-[#525866] flex flex-col items-center justify-center">
+                                        {hotspots.length === 0 ? (
+                                            <>
+                                                <Info className="w-7 h-7 text-[#525866] mb-2" aria-hidden="true" />
+                                                <p className="text-xs font-semibold text-[#1E242B] mb-1">
+                                                    Tidak Ada Titik Panas Ditampilkan
+                                                </p>
+                                                <p className="text-xs text-[#525866] leading-relaxed">
+                                                    {isFirmsConfigured
+                                                        ? 'Tidak ada deteksi hotspot pada rentang filter saat ini.'
+                                                        : 'Integrasi NASA FIRMS belum diaktifkan. Stasiun ISPU KLHK tetap dapat dipantau pada peta.'}
+                                                </p>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Crosshair className="w-7 h-7 text-[#525866] mb-2" aria-hidden="true" />
+                                                <p className="text-xs font-medium max-w-[220px] leading-relaxed">
+                                                    Pilih salah satu penanda titik panas pada peta untuk membaca koordinat, sensor, dan daya termal (FRP).
+                                                </p>
+                                            </>
+                                        )}
                                     </div>
                                 )}
                             </div>
                         </aside>
                     </div>
-                </main>
+                </div>
             </div>
 
-            {/* 4. MOBILE OFFCANVAS FILTER DRAWER */}
-            <AnimatePresence>
-                {mobileFilterOpen && (
-                    <div className="fixed inset-0 z-50 lg:hidden">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setMobileFilterOpen(false)}
-                            className="fixed inset-0 bg-[#1E242B]/75 backdrop-blur-xs"
-                            aria-hidden="true"
-                        />
-                        <motion.div
-                            initial={{ x: '100%' }}
-                            animate={{ x: 0 }}
-                            exit={{ x: '100%' }}
-                            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-                            className="fixed inset-y-0 right-0 w-full max-w-sm bg-white shadow-2xl p-5 flex flex-col justify-between overflow-y-auto"
-                        >
-                            <div>
-                                <div className="flex items-center justify-between pb-3 mb-4 border-b border-black/10">
-                                    <div className="flex items-center gap-2">
-                                        <Sliders className="w-4 h-4 text-[#E05A2B]" />
-                                        <h3 className="font-bold text-base font-display text-[#1E242B]">
-                                            Filter Parameter Wilayah
-                                        </h3>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setMobileFilterOpen(false)}
-                                        className="p-1.5 rounded-lg text-[#1E242B]/60 hover:text-[#1E242B] hover:bg-black/5 cursor-pointer"
-                                        aria-label="Tutup filter"
-                                    >
-                                        <X className="w-5 h-5" />
-                                    </button>
-                                </div>
-
-                                <form onSubmit={handleApplyFilter} className="space-y-3.5">
-                                    <div>
-                                        <label className="block text-xs font-semibold text-[#1E242B]/80 mb-1">
-                                            Wilayah Pemantauan
-                                        </label>
-                                        <select
-                                            value={selectedProvince}
-                                            onChange={(e) => setSelectedProvince(e.target.value)}
-                                            className="w-full text-xs font-semibold text-[#1E242B] bg-[#F6F5F2] border border-black/10 rounded-lg px-2.5 py-2"
-                                        >
-                                            <option value="">Seluruh Indonesia (Semua Provinsi)</option>
-                                            {provinces.map((p) => (
-                                                <option key={p.id} value={p.slug}>
-                                                    {p.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-semibold text-[#1E242B]/80 mb-1">
-                                            Preset Waktu Deteksi
-                                        </label>
-                                        <div className="grid grid-cols-4 gap-1">
-                                            {[
-                                                { label: 'Hari Ini', days: 0 },
-                                                { label: '3 Hari', days: 3 },
-                                                { label: '7 Hari', days: 7 },
-                                                { label: '14 Hari', days: 14 },
-                                            ].map((preset) => (
-                                                <button
-                                                    key={preset.days}
-                                                    type="button"
-                                                    onClick={() => handlePresetClick(preset.days)}
-                                                    className={cn(
-                                                        'py-1 text-[11px] font-semibold rounded-md border text-center cursor-pointer',
-                                                        datePreset === preset.days
-                                                            ? 'bg-[#1E242B] text-white border-[#1E242B]'
-                                                            : 'bg-[#F6F5F2] text-[#1E242B]/70 border-black/5'
-                                                    )}
-                                                >
-                                                    {preset.label}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <div>
-                                            <label className="block text-[11px] font-medium text-[#1E242B]/70 mb-1">Dari Tanggal</label>
-                                            <input
-                                                type="date"
-                                                value={fromDate}
-                                                onChange={(e) => setFromDate(e.target.value)}
-                                                className="w-full text-xs text-[#1E242B] bg-[#F6F5F2] border border-black/10 rounded-lg p-2"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-[11px] font-medium text-[#1E242B]/70 mb-1">Sampai</label>
-                                            <input
-                                                type="date"
-                                                value={toDate}
-                                                onChange={(e) => setToDate(e.target.value)}
-                                                className="w-full text-xs text-[#1E242B] bg-[#F6F5F2] border border-black/10 rounded-lg p-2"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-semibold text-[#1E242B]/80 mb-1">
-                                            Tingkat Keyakinan (Confidence)
-                                        </label>
-                                        <select
-                                            value={selectedConfidence}
-                                            onChange={(e) => setSelectedConfidence(e.target.value)}
-                                            className="w-full text-xs font-semibold text-[#1E242B] bg-[#F6F5F2] border border-black/10 rounded-lg p-2"
-                                        >
-                                            <option value="all">Semua Ambang Batas (0-100%)</option>
-                                            <option value="high">High Confidence (≥ 80%)</option>
-                                            <option value="nominal">Nominal Confidence (60-79%)</option>
-                                            <option value="low">Low Confidence (&lt; 60%)</option>
-                                        </select>
-                                    </div>
-
-                                    <div className="pt-3 flex flex-col gap-2">
-                                        <Button type="submit" variant="primary" size="md" className="w-full font-bold shadow-none">
-                                            <span>Terapkan Parameter</span>
-                                        </Button>
-                                        <Button type="button" onClick={handleResetFilter} variant="outline" size="md" className="w-full">
-                                            <span>Reset Default</span>
-                                        </Button>
-                                    </div>
-                                </form>
+            {/* 4. Native <dialog> Filter Mobile */}
+            <dialog
+                ref={filterDialogRef}
+                id="mobile-hotspot-filter-dialog"
+                aria-labelledby="mobile-filter-heading"
+                onCancel={(e) => {
+                    e.preventDefault();
+                    setMobileFilterOpen(false);
+                }}
+                onClick={(e) => {
+                    if (e.target === filterDialogRef.current) {
+                        setMobileFilterOpen(false);
+                    }
+                }}
+                className="mobile-nav-dialog lg:hidden"
+            >
+                <div className="mobile-nav-sheet bg-white text-[#1E242B] shadow-2xl p-5 flex flex-col justify-between">
+                    <search>
+                        <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#E5E7EB]">
+                            <div className="flex items-center gap-2">
+                                <Sliders className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
+                                <h2 id="mobile-filter-heading" className="font-bold text-base font-display text-[#1E242B]">
+                                    Filter Parameter Wilayah
+                                </h2>
                             </div>
-                        </motion.div>
+                            <button
+                                type="button"
+                                onClick={() => setMobileFilterOpen(false)}
+                                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#525866] hover:text-[#1E242B] hover:bg-[#F3F4F6] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
+                                aria-label="Tutup panel filter"
+                            >
+                                <X className="w-5 h-5" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <form
+                            action="/peta-hotspot"
+                            method="GET"
+                            onSubmit={handleApplyFilter}
+                            aria-labelledby="mobile-filter-heading"
+                        >
+                            <HotspotFilterFields
+                                idPrefix="mobile"
+                                provinces={provinces}
+                                selectedProvince={selectedProvince}
+                                setSelectedProvince={setSelectedProvince}
+                                datePreset={datePreset}
+                                handlePresetClick={handlePresetClick}
+                                fromDate={fromDate}
+                                setFromDate={setFromDate}
+                                toDate={toDate}
+                                setToDate={setToDate}
+                                setDatePreset={setDatePreset}
+                                selectedConfidence={selectedConfidence}
+                                setSelectedConfidence={setSelectedConfidence}
+                                dateRangeInvalid={dateRangeInvalid}
+                                loading={loading}
+                                onReset={handleResetFilter}
+                                showResetButton
+                            />
+                        </form>
+                    </search>
+                </div>
+            </dialog>
+
+            {/* 5. Native <dialog> Detail Titik Panas Mobile */}
+            <dialog
+                ref={detailDialogRef}
+                id="mobile-hotspot-detail-dialog"
+                aria-labelledby="mobile-detail-heading"
+                onCancel={(e) => {
+                    e.preventDefault();
+                    setMobileDetailOpen(false);
+                }}
+                onClick={(e) => {
+                    if (e.target === detailDialogRef.current) {
+                        setMobileDetailOpen(false);
+                    }
+                }}
+                className="mobile-nav-dialog lg:hidden"
+            >
+                {selectedHotspot && (
+                    <div className="w-full self-end max-h-[85svh] bg-white text-[#1E242B] rounded-t-2xl shadow-2xl p-5 overflow-y-auto">
+                        <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#E5E7EB]">
+                            <div className="flex items-center gap-2">
+                                <MapPin className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
+                                <h2 id="mobile-detail-heading" className="font-bold text-base font-display text-[#1E242B]">
+                                    Telemetri Titik Panas
+                                </h2>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setMobileDetailOpen(false)}
+                                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#525866] hover:text-[#1E242B] hover:bg-[#F3F4F6] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E242B]"
+                                aria-label="Tutup detail titik panas"
+                            >
+                                <X className="w-5 h-5" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <HotspotDetailContent
+                            hotspot={selectedHotspot}
+                            copied={copied}
+                            onCopyCoord={handleCopyCoord}
+                            wind={hotspotWind}
+                            windLoading={hotspotWindLoading}
+                            windError={hotspotWindError}
+                            onRetryWind={() => setHotspotWindRetry((c) => c + 1)}
+                        />
                     </div>
                 )}
-            </AnimatePresence>
-
-            {/* 5. MOBILE DETAIL BOTTOM SHEET */}
-            <AnimatePresence>
-                {mobileDetailOpen && selectedHotspot && (
-                    <div className="fixed inset-0 z-50 lg:hidden">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setMobileDetailOpen(false)}
-                            className="fixed inset-0 bg-[#1E242B]/60 backdrop-blur-xs"
-                            aria-hidden="true"
-                        />
-                        <motion.div
-                            initial={{ y: '100%' }}
-                            animate={{ y: 0 }}
-                            exit={{ y: '100%' }}
-                            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-                            className="fixed inset-x-0 bottom-0 max-h-[85vh] bg-white rounded-t-2xl shadow-2xl p-5 overflow-y-auto"
-                        >
-                            <div className="w-10 h-1 bg-black/15 rounded-full mx-auto mb-3" />
-                            <div className="flex items-center justify-between pb-3 mb-3 border-b border-black/10">
-                                <div className="flex items-center gap-2">
-                                    <MapPin className="w-4 h-4 text-[#E05A2B]" />
-                                    <h3 className="font-bold text-base font-display text-[#1E242B]">
-                                        Telemetri Titik Panas
-                                    </h3>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setMobileDetailOpen(false)}
-                                    className="p-1 rounded-lg text-[#1E242B]/60 hover:text-[#1E242B]"
-                                    aria-label="Tutup detail"
-                                >
-                                    <X className="w-5 h-5" />
-                                </button>
-                            </div>
-
-                            <div className="space-y-3 text-xs">
-                                <div className="p-3 rounded-lg bg-[#F6F5F2] border border-black/5">
-                                    <div className="flex items-center justify-between mb-1">
-                                        <span className="text-[10px] uppercase font-bold text-[#1E242B]/50">
-                                            ID #{selectedHotspot.id}
-                                        </span>
-                                        <span
-                                            className="px-2 py-0.5 rounded text-[10px] font-bold text-white uppercase"
-                                            style={{ backgroundColor: getConfidenceCategory(selectedHotspot.confidence).color }}
-                                        >
-                                            {getConfidenceCategory(selectedHotspot.confidence).label}
-                                        </span>
-                                    </div>
-                                    <h4 className="text-sm font-bold text-[#1E242B]">
-                                        {selectedHotspot.province || 'Wilayah Terdeteksi'}
-                                    </h4>
-                                    {selectedHotspot.regency && (
-                                        <div className="text-[11px] text-[#1E242B]/70">{selectedHotspot.regency}</div>
-                                    )}
-                                </div>
-
-                                <div className="space-y-2 divide-y divide-black/5">
-                                    <div className="pt-2 flex items-center justify-between">
-                                        <span className="text-[#1E242B]/60">Koordinat</span>
-                                        <div className="flex items-center gap-1 font-mono font-semibold">
-                                            <span>
-                                                {formatCoord(Number(selectedHotspot.lat))}, {formatCoord(Number(selectedHotspot.lng))}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleCopyCoord(Number(selectedHotspot.lat), Number(selectedHotspot.lng))}
-                                                className="p-1 rounded bg-[#F6F5F2]"
-                                            >
-                                                {copied ? <Check className="w-3 h-3 text-[#2A9D8F]" /> : <Copy className="w-3 h-3 text-[#E05A2B]" />}
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <div className="pt-2 flex items-center justify-between">
-                                        <span className="text-[#1E242B]/60">Waktu Deteksi</span>
-                                        <span className="font-semibold">
-                                            {formatDateOnly(selectedHotspot.detected_at)}, {formatTimeOnly(selectedHotspot.detected_at)}
-                                        </span>
-                                    </div>
-
-                                    <div className="pt-2 flex items-center justify-between">
-                                        <span className="text-[#1E242B]/60">Sensor Satelit</span>
-                                        <span className="font-semibold">{selectedHotspot.sensor || 'VIIRS / MODIS'}</span>
-                                    </div>
-
-                                    <div className="pt-2 flex items-center justify-between">
-                                        <span className="text-[#1E242B]/60">Radiasi Termal (FRP)</span>
-                                        <span className="font-bold text-[#E05A2B]">
-                                            {selectedHotspot.frp != null ? `${Number(selectedHotspot.frp).toLocaleString('id-ID')} MW` : '-'}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
+            </dialog>
         </PublicLayout>
     );
 }

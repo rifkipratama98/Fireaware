@@ -124,7 +124,7 @@ class NotificationSettingController extends Controller
                 'message' => $log->message,
                 'category' => $log->category,
                 'level' => $log->level,
-                'province' => $log->province?->name ?? 'Seluruh Kalimantan',
+                'province' => $log->province?->name ?? 'Seluruh Indonesia',
                 'sent_at' => $log->sent_at?->diffForHumans() ?? 'Baru saja',
             ]),
         ]);

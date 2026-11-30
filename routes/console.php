@@ -23,12 +23,12 @@ Artisan::command('inspire', function () {
 |
 */
 
-// 1. NASA FIRMS (Titik Panas Satelit VIIRS/MODIS) — Diperbarui tiap 3 jam
+// 1. NASA FIRMS (Titik Panas Satelit VIIRS/MODIS) - Diperbarui tiap 3 jam
 Schedule::command('fireaware:sync firms')
     ->everyThreeHours()
     ->withoutOverlapping(60)
     ->runInBackground()
-    ->description('Sinkronisasi data titik panas satelit NASA FIRMS untuk Pulau Kalimantan');
+    ->description('Sinkronisasi data titik panas satelit NASA FIRMS untuk seluruh Indonesia');
 
 // 2. BMKG Karhutla (Peringatan Cuaca Ekstrem, Indeks FWI & HTH) — Diperbarui tiap 4 jam
 Schedule::command('fireaware:sync bmkg')

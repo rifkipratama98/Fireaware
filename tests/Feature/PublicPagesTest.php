@@ -10,6 +10,8 @@ use App\Models\Guide;
 use App\Models\Hotspot;
 use App\Models\Province;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PublicPagesTest extends TestCase
@@ -50,12 +52,13 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('home'));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/Home')
-            ->has('provinces')
-            ->has('announcements', 1)
-            ->where('announcements.0.title', 'Pengumuman Cuaca Panas')
-            ->where('provinces.0.name', 'Kalimantan Barat')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Home')
+                ->has('provinces')
+                ->has('announcements', 1)
+                ->where('announcements.0.title', 'Pengumuman Cuaca Panas')
+                ->where('provinces.0.name', 'Kalimantan Barat')
         );
     }
 
@@ -100,10 +103,11 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('hotspot.map'));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/HotspotMap')
-            ->has('provinces', 1)
-            ->where('provinces.0.name', 'Kalimantan Timur')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/HotspotMap')
+                ->has('provinces', 1)
+                ->where('provinces.0.name', 'Kalimantan Timur')
         );
     }
 
@@ -136,6 +140,31 @@ class PublicPagesTest extends TestCase
         $data = $response->json();
         $this->assertEquals(1, $data['meta']['total']);
         $this->assertEquals('Kalsel', $data['data'][0]['province']);
+        $this->assertEquals('demo', $data['meta']['source']);
+        $this->assertTrue($data['meta']['is_demo']);
+    }
+
+    public function test_hotspot_map_data_api_reports_real_firms_source_accurately(): void
+    {
+        $riau = Province::create(['name' => 'Riau', 'slug' => 'riau']);
+
+        Hotspot::create([
+            'source' => 'nasa_firms',
+            'sensor' => 'VIIRS (N)',
+            'province_id' => $riau->id,
+            'latitude' => 0.45,
+            'longitude' => 101.85,
+            'confidence' => 90,
+            'frp' => 32.5,
+            'detected_at' => now()->subHours(2),
+        ]);
+
+        $response = $this->get(route('hotspot.map.data'));
+
+        $response->assertStatus(200);
+        $data = $response->json();
+        $this->assertEquals('nasa_firms', $data['meta']['source']);
+        $this->assertFalse($data['meta']['is_demo']);
     }
 
     public function test_air_quality_page_loads_and_displays_measurements(): void
@@ -165,14 +194,15 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('air.quality', ['stasiun' => 'stasiun-pontianak-kota']));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/AirQuality')
-            ->has('provinces')
-            ->has('stations', 1)
-            ->where('activeStation.name', 'Stasiun Pontianak Kota')
-            ->where('latest.value', fn ($val) => (float) $val === 42.0)
-            ->where('latest.aqi_category', 'Sedang')
-            ->where('category.label', 'Sedang')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/AirQuality')
+                ->has('provinces')
+                ->has('stations', 1)
+                ->where('activeStation.name', 'Stasiun Pontianak Kota')
+                ->where('latest.value', fn($val) => (float) $val === 42.0)
+                ->where('latest.aqi_category', 'Sedang')
+                ->where('category.label', 'Sedang')
         );
     }
 
@@ -190,11 +220,55 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('air.quality', ['stasiun' => 'stasiun-palangka-raya-mandiri']));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/AirQuality')
-            ->where('activeStation.name', 'Stasiun Palangka Raya Mandiri')
-            ->where('latest', null)
-            ->has('allCategories')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/AirQuality')
+                ->where('activeStation.name', 'Stasiun Palangka Raya Mandiri')
+                ->where('latest', null)
+                ->where('mapStations.0.ispu', null)
+                ->where('mapStations.0.pm25', null)
+                ->where('mapStations.0.has_reading', false)
+                ->has('allCategories')
+        );
+    }
+
+    public function test_air_quality_page_flags_missing_station_slug_and_builds_regional_summary(): void
+    {
+        $prov = Province::create(['name' => 'DKI Jakarta', 'slug' => 'dki-jakarta']);
+        $station = AirQualityStation::create([
+            'province_id' => $prov->id,
+            'name' => 'DKI 1 Bundaran HI',
+            'slug' => 'dki-1-bundaran-hi',
+            'source' => 'ispu',
+            'latitude' => -6.19,
+            'longitude' => 106.82,
+            'is_active' => true,
+        ]);
+
+        AirQualityReading::create([
+            'air_quality_station_id' => $station->id,
+            'pollutant' => 'pm25',
+            'value' => 58.0,
+            'unit' => 'µg/m³',
+            'aqi_value' => 104,
+            'aqi_category' => 'Tidak Sehat',
+            'critical_pollutant' => 'PM2.5',
+            'measured_at' => now()->subHour(),
+            'fetched_at' => now(),
+            'source' => 'ispu',
+        ]);
+
+        $response = $this->get(route('air.quality', ['stasiun' => 'slug-tidak-ada']));
+
+        $response->assertStatus(200);
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/AirQuality')
+                ->where('stationNotFound', true)
+                ->where('activeStation', null)
+                ->where('regionalSummary.0.province_name', 'DKI Jakarta')
+                ->where('regionalSummary.0.ispu', 104)
+                ->where('regionalSummary.0.category', 'Tidak Sehat')
         );
     }
 
@@ -205,11 +279,12 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('air.quality', ['provinsi' => 'kaltara']));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/AirQuality')
-            ->where('activeStation', null)
-            ->has('stations', 0)
-            ->has('allCategories')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/AirQuality')
+                ->where('activeStation', null)
+                ->has('stations', 0)
+                ->has('allCategories')
         );
     }
 
@@ -259,14 +334,15 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('air.quality', ['stasiun' => 'stasiun-banjarbaru']));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/AirQuality')
-            ->where('activeStation.name', 'Stasiun Banjarbaru')
-            ->where('history.available', true)
-            ->has('history.points', 3)
-            ->where('historyStats.min', fn ($v) => (float) $v === 20.0)
-            ->where('historyStats.max', fn ($v) => (float) $v === 50.0)
-            ->where('historyStats.avg', fn ($v) => (float) $v === 35.0)
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/AirQuality')
+                ->where('activeStation.name', 'Stasiun Banjarbaru')
+                ->where('history.available', true)
+                ->has('history.points', 3)
+                ->where('historyStats.min', fn($v) => (float) $v === 20.0)
+                ->where('historyStats.max', fn($v) => (float) $v === 50.0)
+                ->where('historyStats.avg', fn($v) => (float) $v === 35.0)
         );
     }
 
@@ -278,11 +354,12 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('about'));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/About')
-            ->has('provinces', 2)
-            ->where('provinces.0.name', 'Kalimantan Barat')
-            ->where('provinces.1.name', 'Kalimantan Tengah')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/About')
+                ->has('provinces', 2)
+                ->where('provinces.0.name', 'Kalimantan Barat')
+                ->where('provinces.1.name', 'Kalimantan Tengah')
         );
     }
 
@@ -306,15 +383,16 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('announcements.index'));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/Announcements/Index')
-            ->has('announcements.data', 1)
-            ->has('provinces', 1)
-            ->has('regionalStatus')
-            ->has('categories', 4)
-            ->has('stats')
-            ->where('announcements.data.0.title', 'Peringatan Asap Tebal Kutai Kartanegara')
-            ->where('announcements.data.0.level_label', 'Waspada')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Announcements/Index')
+                ->has('announcements.data', 1)
+                ->has('provinces', 1)
+                ->has('regionalStatus')
+                ->has('categories', 4)
+                ->has('stats')
+                ->where('announcements.data.0.title', 'Peringatan Asap Tebal Kutai Kartanegara')
+                ->where('announcements.data.0.level_label', 'Waspada')
         );
     }
 
@@ -339,13 +417,14 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('announcements.show', $ann->slug));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/Announcements/Show')
-            ->where('announcement.title', 'Imbauan Kesiapsiagaan Karhutla Nunukan')
-            ->where('announcement.source_name', 'Pemkab Nunukan')
-            ->where('announcement.source_url', 'https://nunukankab.go.id')
-            ->has('recentAnnouncements')
-            ->has('back_label')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Announcements/Show')
+                ->where('announcement.title', 'Imbauan Kesiapsiagaan Karhutla Nunukan')
+                ->where('announcement.source_name', 'Pemkab Nunukan')
+                ->where('announcement.source_url', 'https://nunukankab.go.id')
+                ->has('recentAnnouncements')
+                ->has('back_label')
         );
     }
 
@@ -365,13 +444,14 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('edukasi.index'));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/Education/Index')
-            ->has('articles.data', 1)
-            ->has('categories')
-            ->has('totalCount')
-            ->where('articles.data.0.title', 'Anatomi Gambut Tropis')
-            ->where('articles.data.0.category_label', 'Ekosistem Lahan Gambut')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Education/Index')
+                ->has('articles.data', 1)
+                ->has('categories')
+                ->has('totalCount')
+                ->where('articles.data.0.title', 'Anatomi Gambut Tropis')
+                ->where('articles.data.0.category_label', 'Ekosistem Lahan Gambut')
         );
     }
 
@@ -392,13 +472,14 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('edukasi.show', $article->slug));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/Education/Show')
-            ->where('article.title', 'Teknik Sekat Kanal Gambut')
-            ->where('article.author', 'Spesialis Gambut')
-            ->has('relatedArticles')
-            ->has('article.headings', 2)
-            ->has('back_label')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Education/Show')
+                ->where('article.title', 'Teknik Sekat Kanal Gambut')
+                ->where('article.author', 'Spesialis Gambut')
+                ->has('relatedArticles')
+                ->has('article.headings', 2)
+                ->has('back_label')
         );
     }
 
@@ -418,14 +499,15 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('guides.index'));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/Education/Index')
-            ->where('activeType', 'panduan')
-            ->has('guides.data', 1)
-            ->has('categories')
-            ->has('totalPublishedCount')
-            ->where('guides.data.0.title', 'Panduan Menghadapi Asap Pejabat')
-            ->where('guides.data.0.category_label', 'Menghadapi Asap')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Education/Index')
+                ->where('activeType', 'panduan')
+                ->has('guides.data', 1)
+                ->has('categories')
+                ->has('totalPublishedCount')
+                ->where('guides.data.0.title', 'Panduan Menghadapi Asap Pejabat')
+                ->where('guides.data.0.category_label', 'Menghadapi Asap')
         );
     }
 
@@ -445,13 +527,90 @@ class PublicPagesTest extends TestCase
         $response = $this->get(route('guides.show', $guide->slug));
 
         $response->assertStatus(200);
-        $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/Guides/Show')
-            ->where('guide.title', 'Prosedur Masker Partikulat Darurat')
-            ->where('guide.source_name', 'WHO & Kemenkes')
-            ->has('relatedGuides')
-            ->has('guide.headings', 2)
-            ->has('back_label')
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Guides/Show')
+                ->where('guide.title', 'Prosedur Masker Partikulat Darurat')
+                ->where('guide.source_name', 'WHO & Kemenkes')
+                ->has('relatedGuides')
+                ->has('guide.headings', 2)
+                ->has('back_label')
         );
+    }
+
+    public function test_wind_point_api_computes_smoke_drift_direction_and_caches_result(): void
+    {
+        Cache::flush();
+
+        Http::fake([
+            'api.open-meteo.com/*' => Http::response([
+                'current' => [
+                    'time' => '2026-11-30T05:00',
+                    'wind_speed_10m' => 18.4,
+                    'wind_direction_10m' => 135,
+                    'wind_gusts_10m' => 27.6,
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->getJson(route('wind.point', [
+            'lat' => -2.21,
+            'lng' => 113.92,
+            'label' => 'Palangka Raya',
+        ]));
+
+        $response->assertStatus(200)
+            ->assertJsonPath('meta.available', true)
+            ->assertJsonPath('data.speed_kmh', 18.4)
+            ->assertJsonPath('data.gust_kmh', 27.6)
+            ->assertJsonPath('data.from_deg', 135)
+            ->assertJsonPath('data.to_deg', 315)
+            ->assertJsonPath('data.from_compass', 'Tenggara')
+            ->assertJsonPath('data.to_compass', 'Barat Laut')
+            ->assertJsonPath('data.smoke_drift_label', 'Dari Tenggara ke Barat Laut')
+            ->assertJsonPath('data.level', 'moderate');
+
+        Http::assertSentCount(1);
+
+        // Permintaan kedua pada koordinat sama harus diambil dari cache tanpa HTTP baru.
+        $cachedResponse = $this->getJson(route('wind.point', [
+            'lat' => -2.211,
+            'lng' => 113.922,
+        ]));
+        $cachedResponse->assertStatus(200);
+        Http::assertSentCount(1);
+    }
+
+    public function test_wind_indonesia_grid_api_returns_all_provinces_and_handles_upstream_failure(): void
+    {
+        Cache::flush();
+
+        $fakeBatch = array_fill(0, 390, [
+            'current' => [
+                'time' => '2026-11-30T05:00',
+                'wind_speed_10m' => 10.0,
+                'wind_direction_10m' => 180,
+            ],
+        ]);
+
+        Http::fakeSequence()
+            ->push($fakeBatch, 200)
+            ->push('Gateway Error', 502);
+
+        $okResponse = $this->getJson(route('wind.indonesia'));
+        $okResponse->assertStatus(200)
+            ->assertJsonPath('meta.available', true)
+            ->assertJsonPath('meta.total', 390)
+            ->assertJsonPath('meta.nx', 30)
+            ->assertJsonPath('meta.ny', 13)
+            ->assertJsonPath('meta.unit', 'm/s')
+            ->assertJsonPath('grid.u.0', 0)
+            ->assertJsonPath('grid.v.0', 10);
+
+        Cache::flush();
+
+        $failResponse = $this->getJson(route('wind.indonesia'));
+        $failResponse->assertStatus(503)
+            ->assertJsonPath('meta.available', false);
     }
 }
