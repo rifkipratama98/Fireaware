@@ -63,18 +63,13 @@ export function Footer() {
                                 </Link>
                             </li>
                             <li>
-                                <Link href="/pengumuman" className="hover:text-white transition-colors">
-                                    Pengumuman
+                                <Link href="/peringatan-dini" className="hover:text-white transition-colors">
+                                    Peringatan Dini
                                 </Link>
                             </li>
                             <li>
                                 <Link href="/edukasi" className="hover:text-white transition-colors">
-                                    Edukasi Gambut
-                                </Link>
-                            </li>
-                            <li>
-                                <Link href="/panduan" className="hover:text-white transition-colors">
-                                    Panduan Mitigasi
+                                    Edukasi &amp; Panduan
                                 </Link>
                             </li>
                             <li>
@@ -92,12 +87,12 @@ export function Footer() {
                         </h4>
                         <ul className="space-y-2.5 text-sm text-[#F8F9FA]/70">
                             <li>
-                                <Link href="/panduan" className="hover:text-white transition-colors">
+                                <Link href="/edukasi?tipe=panduan" className="hover:text-white transition-colors">
                                     Protokol Napas &amp; Masker
                                 </Link>
                             </li>
                             <li>
-                                <Link href="/edukasi" className="hover:text-white transition-colors">
+                                <Link href="/edukasi?tipe=edukasi" className="hover:text-white transition-colors">
                                     Karakteristik Lahan Gambut
                                 </Link>
                             </li>

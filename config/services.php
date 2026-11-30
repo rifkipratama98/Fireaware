@@ -40,6 +40,11 @@ return [
         'url' => env('OPENAQ_API_URL', 'https://api.openaq.org/v3'),
     ],
 
+    'ispu' => [
+        'url' => env('KLHK_ISPU_API_URL', 'https://ispu.kemenlh.go.id/apiweb'),
+        'token' => env('KLHK_ISPU_TOKEN', 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJ0eXBlIjoiaXNwdS5rZW1lbmxoLmdvLmlkIiwia2V5IjoiRlB4ZnFSQzlKTzY1ZmpxRiIsInNlY3JldCI6Ijk1M2Q0NzZhLTllMDktNDQzNy05OGQ1LTg4ODQwYmIxOThmMCJ9.bkluNcKYjhgBor57qU04_LTvnKSSULUIJ8B2IOV20Yvx996vfWJReM7S-NKYIyycJ3WiORm8kqorzl0aTLrWCQ'),
+    ],
+
     'firms' => [
         'map_key' => env('FIRMS_MAP_KEY'),
         'url' => env('FIRMS_BASE_URL', 'https://firms.modaps.eosdis.nasa.gov/api/area/csv'),

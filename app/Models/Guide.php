@@ -135,7 +135,9 @@ class Guide extends Model
 
         return $query->where(function (Builder $q) use ($clean) {
             $q->where('title', 'like', "%{$clean}%")
-              ->orWhere('summary', 'like', "%{$clean}%");
+              ->orWhere('summary', 'like', "%{$clean}%")
+              ->orWhere('content', 'like', "%{$clean}%")
+              ->orWhere('source_name', 'like', "%{$clean}%");
         });
     }
 

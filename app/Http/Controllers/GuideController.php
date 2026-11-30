@@ -19,81 +19,7 @@ class GuideController extends Controller
      */
     public function index(Request $request): Response
     {
-        $categorySlug = trim((string) $request->query('kategori', ''));
-        $search = trim((string) $request->query('q', ''));
-        $sort = trim((string) $request->query('sort', 'terbaru'));
-
-        // Validasi parameter kategori
-        $activeCategory = array_key_exists($categorySlug, Guide::CATEGORIES) ? $categorySlug : null;
-
-        $query = Guide::query()
-            ->published()
-            ->category($activeCategory)
-            ->search($search);
-
-        if ($sort === 'terlama') {
-            $query->orderBy('published_at', 'asc')->orderBy('id', 'asc');
-        } elseif ($sort === 'populer') {
-            $query->orderByDesc('reading_time_minutes')->orderByDesc('published_at');
-        } else {
-            $query->orderByDesc('published_at')->orderByDesc('id');
-        }
-
-        $guides = $query->paginate(8)->withQueryString();
-
-        $transformedGuides = $guides->through(function (Guide $guide) {
-            return $this->formatGuide($guide);
-        });
-
-        // Hitung panduan aktif per kategori untuk label filter
-        $categoryCounts = Guide::query()
-            ->published()
-            ->selectRaw('category, count(*) as total')
-            ->groupBy('category')
-            ->pluck('total', 'category')
-            ->toArray();
-
-        $totalPublishedCount = Guide::query()->published()->count();
-
-        // Susun daftar kategori dengan metadata & jumlah
-        $categoriesList = [
-            [
-                'key' => 'semua',
-                'name' => 'Semua Topik',
-                'description' => 'Seluruh protokol keselamatan, mitigasi kabut asap, dan pelaporan darurat karhutla.',
-                'icon' => 'ShieldCheck',
-                'count' => $totalPublishedCount,
-            ],
-        ];
-
-        foreach (Guide::CATEGORIES as $key => $meta) {
-            $categoriesList[] = [
-                'key' => $key,
-                'name' => $meta['name'],
-                'description' => $meta['description'],
-                'icon' => $meta['icon'],
-                'count' => $categoryCounts[$key] ?? 0,
-            ];
-        }
-
-        // Panduan unggulan (Featured/Lead) hanya saat tanpa filter & di halaman pertama
-        $featuredGuide = null;
-        if ($activeCategory === null && $search === '' && $guides->currentPage() === 1 && $guides->isNotEmpty()) {
-            $featuredGuide = $transformedGuides->first();
-        }
-
-        return Inertia::render('Public/Guides/Index', [
-            'guides' => $transformedGuides,
-            'featuredGuide' => $featuredGuide,
-            'categories' => $categoriesList,
-            'rawCategories' => Guide::CATEGORIES,
-            'activeCategory' => $activeCategory,
-            'search' => $search,
-            'sort' => $sort,
-            'categoryCounts' => $categoryCounts,
-            'totalPublishedCount' => $totalPublishedCount,
-            'empty_message' => 'Tidak Ada Panduan yang Ditemukan',
-        ]);
+        return app(EducationController::class)->index($request, 'panduan');
     }
 
     /**
@@ -137,7 +63,7 @@ class GuideController extends Controller
             'guide' => $this->formatGuideDetail($guide),
             'relatedGuides' => $transformedRelated,
             'categoryMeta' => Guide::CATEGORIES[$guide->category] ?? null,
-            'back_label' => 'Kembali ke Panduan',
+            'back_label' => 'Kembali ke Panduan & Edukasi',
         ]);
     }
 

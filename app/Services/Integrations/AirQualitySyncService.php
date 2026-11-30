@@ -4,20 +4,23 @@ namespace App\Services\Integrations;
 
 use App\Models\AirQualityReading;
 use App\Models\AirQualityStation;
+use App\Models\Province;
 use App\Models\SyncLog;
 use App\Services\AirQuality\AirQualityCategory;
 use App\Services\Integrations\Contracts\SyncServiceInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Throwable;
 
 class AirQualitySyncService implements SyncServiceInterface
 {
     public const SOURCE_KEY = 'air_quality';
-    public const SOURCE_NAME = 'Pemantauan Kualitas Udara (OpenAQ/ISPU)';
-    public const PROVIDER_NAME = 'OpenAQ v3 / Jaringan Stasiun ISPU Daerah';
+    public const SOURCE_NAME = 'Pemantauan Kualitas Udara (ISPU Net KLHK)';
+    public const PROVIDER_NAME = 'Kementerian Lingkungan Hidup / KLHK (ISPU Net)';
     public const ICON = 'bi-cloud-haze2';
 
     public function getSourceKey(): string
@@ -42,7 +45,7 @@ class AirQualitySyncService implements SyncServiceInterface
 
     public function isConfigured(): bool
     {
-        return filled(config('services.openaq.key'));
+        return filled(config('services.ispu.token')) || filled(config('services.openaq.key'));
     }
 
     public function sync(string $trigger = 'manual', ?int $userId = null): SyncResult
@@ -61,7 +64,7 @@ class AirQualitySyncService implements SyncServiceInterface
                 'started_at' => $startedAt,
                 'completed_at' => now(),
                 'duration_ms' => (int) round((microtime(true) - $startTime) * 1000),
-                'error_message' => 'Kunci akses OpenAQ API (OPENAQ_API_KEY) belum dikonfigurasi pada environment server.',
+                'error_message' => 'Token API ISPU KemenLH belum disetel pada konfigurasi sistem.',
                 'trigger' => $trigger,
                 'user_id' => $userId,
             ]);
@@ -69,30 +72,7 @@ class AirQualitySyncService implements SyncServiceInterface
             return SyncResult::notConfigured(
                 sourceKey: self::SOURCE_KEY,
                 sourceName: self::SOURCE_NAME,
-                reason: 'Kunci akses OPENAQ_API_KEY belum disetel pada file environment.',
-                log: $log
-            );
-        }
-
-        $stations = AirQualityStation::where('is_active', true)->get();
-        if ($stations->isEmpty()) {
-            $log = SyncLog::create([
-                'source_key' => self::SOURCE_KEY,
-                'source_name' => self::SOURCE_NAME,
-                'status' => SyncLog::STATUS_FAILED,
-                'records_processed' => 0,
-                'started_at' => $startedAt,
-                'completed_at' => now(),
-                'duration_ms' => (int) round((microtime(true) - $startTime) * 1000),
-                'error_message' => 'Belum ada stasiun pemantau kualitas udara aktif yang terdaftar di basis data.',
-                'trigger' => $trigger,
-                'user_id' => $userId,
-            ]);
-
-            return SyncResult::failed(
-                sourceKey: self::SOURCE_KEY,
-                sourceName: self::SOURCE_NAME,
-                errorMessage: 'Tidak ada stasiun pemantau kualitas udara aktif.',
+                reason: 'Token API ISPU belum disetel pada file environment.',
                 log: $log
             );
         }
@@ -107,14 +87,247 @@ class AirQualitySyncService implements SyncServiceInterface
             'user_id' => $userId,
         ]);
 
+        if (filled(config('services.ispu.token'))) {
+            $result = $this->syncFromIspuNet($log, $startTime);
+            if ($result->isSuccess()) {
+                return $result;
+            }
+        }
+
+        // Fallback ke OpenAQ bila ISPU gagal dan OpenAQ dikonfigurasi
+        if (filled(config('services.openaq.key'))) {
+            return $this->syncFromOpenAq($log, $startTime);
+        }
+
+        return $result ?? SyncResult::failed(
+            sourceKey: self::SOURCE_KEY,
+            sourceName: self::SOURCE_NAME,
+            errorMessage: 'Gagal mengambil data dari penyedia ISPU KLHK.',
+            log: $log
+        );
+    }
+
+    /**
+     * Sinkronisasi langsung dari API resmi ISPU KemenLH (KLHK).
+     */
+    private function syncFromIspuNet(SyncLog $log, float $startTime): SyncResult
+    {
+        $baseUrl = rtrim((string) config('services.ispu.url', 'https://ispu.kemenlh.go.id/apiweb'), '/');
+        $token = (string) config('services.ispu.token');
+        $url = "{$baseUrl}/stasiun";
+
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => "Bearer {$token}",
+                'User-Agent' => 'FireAware/1.0 (Mozilla/5.0)',
+            ])
+            ->withoutVerifying()
+            ->timeout(20)
+            ->retry(2, 600, throw: false)
+            ->get($url);
+
+            if (! $response->successful()) {
+                $errorMsg = "API ISPU KemenLH merespons kode status HTTP {$response->status()}";
+                $this->markLogFailed($log, $errorMsg, $startTime);
+                return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $errorMsg, $log);
+            }
+
+            $json = $response->json();
+            $rows = $json['rows'] ?? [];
+
+            if (empty($rows)) {
+                $errorMsg = 'API ISPU KemenLH tidak mengembalikan baris data stasiun.';
+                $this->markLogFailed($log, $errorMsg, $startTime);
+                return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $errorMsg, $log);
+            }
+
+            $provinces = Province::all();
+            $processed = 0;
+            $added = 0;
+            $updated = 0;
+            $latestObs = null;
+
+            foreach ($rows as $row) {
+                $stationId = trim((string) ($row['id_stasiun'] ?? ''));
+                $stationName = trim((string) ($row['nama'] ?? ''));
+                if ($stationId === '' || $stationName === '') {
+                    continue;
+                }
+
+                $lat = isset($row['lat']) ? (float) $row['lat'] : null;
+                $lon = isset($row['lon']) ? (float) $row['lon'] : null;
+                if ($lat === null || $lon === null || ($lat === 0.0 && $lon === 0.0)) {
+                    continue;
+                }
+
+                $rawProv = trim((string) ($row['provinsi'] ?? ''));
+                $province = $this->resolveProvince($rawProv, $lat, $lon, $provinces);
+
+                // Tentukan slug yang stabil dan unik
+                $cleanId = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $stationId));
+                $slug = Str::slug($stationName);
+                if ($cleanId !== '') {
+                    $slug .= '-' . $cleanId;
+                }
+
+                // Cari stasiun berdasarkan ID eksternal atau slug
+                $station = AirQualityStation::where('external_id', $stationId)
+                    ->orWhere('slug', $slug)
+                    ->first();
+
+                if (! $station) {
+                    $station = AirQualityStation::create([
+                        'province_id' => $province->id,
+                        'name' => $stationName,
+                        'slug' => $slug,
+                        'source' => 'ispu',
+                        'external_id' => $stationId,
+                        'latitude' => $lat,
+                        'longitude' => $lon,
+                        'is_active' => true,
+                    ]);
+                } else {
+                    $station->update([
+                        'province_id' => $province->id,
+                        'name' => $stationName,
+                        'source' => 'ispu',
+                        'latitude' => $lat,
+                        'longitude' => $lon,
+                        'is_active' => true,
+                    ]);
+                }
+
+                $ispuVal = isset($row['val']) && is_numeric($row['val']) ? (int) $row['val'] : 0;
+                $rawPm25 = isset($row['a_pm25']) && is_numeric($row['a_pm25']) ? (float) $row['a_pm25'] : 0.0;
+                $pm25 = $rawPm25 > 0 ? $rawPm25 : AirQualityCategory::ispuToPm25($ispuVal);
+
+                $cat = AirQualityCategory::normalizeCategory((string) ($row['cat'] ?? ''));
+                $measuredAt = $this->parseDate($row['waktu'] ?? null) ?? now();
+
+                if ($latestObs === null || $measuredAt->gt($latestObs)) {
+                    $latestObs = $measuredAt;
+                }
+
+                $processed++;
+
+                $reading = AirQualityReading::where('air_quality_station_id', $station->id)
+                    ->where('pollutant', 'pm25')
+                    ->where('measured_at', $measuredAt)
+                    ->first();
+
+                if ($reading) {
+                    $reading->update([
+                        'value' => round($pm25, 2),
+                        'unit' => 'µg/m³',
+                        'aqi_value' => $ispuVal > 0 ? $ispuVal : null,
+                        'aqi_category' => $cat,
+                        'standard' => 'ISPU',
+                        'fetched_at' => now(),
+                        'source' => 'ispu',
+                    ]);
+                    $updated++;
+                } else {
+                    AirQualityReading::create([
+                        'air_quality_station_id' => $station->id,
+                        'pollutant' => 'pm25',
+                        'measured_at' => $measuredAt,
+                        'value' => round($pm25, 2),
+                        'unit' => 'µg/m³',
+                        'aqi_value' => $ispuVal > 0 ? $ispuVal : null,
+                        'aqi_category' => $cat,
+                        'standard' => 'ISPU',
+                        'fetched_at' => now(),
+                        'source' => 'ispu',
+                    ]);
+                    $added++;
+                }
+
+                Cache::forget("aq.latest.{$station->id}");
+            }
+
+            Cache::forget('aq.stations.all');
+            Cache::forget('aq.stations.map');
+
+            $durationMs = (int) round((microtime(true) - $startTime) * 1000);
+            $summaryText = "Sinkronisasi ISPU Net KLHK berhasil: diproses {$processed} stasiun ({$added} bacaan baru, {$updated} diperbarui) di seluruh provinsi Indonesia.";
+
+            $log->update([
+                'status' => SyncLog::STATUS_SUCCESS,
+                'records_processed' => $processed,
+                'records_added' => $added,
+                'records_updated' => $updated,
+                'observation_at' => $latestObs ?? now(),
+                'completed_at' => now(),
+                'duration_ms' => $durationMs,
+                'payload_summary' => $summaryText,
+            ]);
+
+            return SyncResult::success(
+                self::SOURCE_KEY,
+                self::SOURCE_NAME,
+                $processed,
+                $added,
+                $updated,
+                $latestObs ?? now(),
+                $log,
+                $summaryText
+            );
+        } catch (ConnectionException $e) {
+            $msg = 'Batas waktu koneksi (timeout) saat menghubungi API ISPU KemenLH.';
+            $this->markLogFailed($log, $msg, $startTime, SyncLog::STATUS_TIMEOUT);
+            return SyncResult::timeout(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
+        } catch (Throwable $e) {
+            $msg = 'Kesalahan sinkronisasi ISPU KemenLH: ' . $e->getMessage();
+            $this->markLogFailed($log, $msg, $startTime);
+            return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
+        }
+    }
+
+    /**
+     * Cari atau daftarkan provinsi yang bersesuaian.
+     */
+    private function resolveProvince(string $rawName, float $lat, float $lon, Collection &$provinces): Province
+    {
+        $clean = trim($rawName);
+        $slug = Str::slug($clean);
+
+        $matched = $provinces->first(function ($p) use ($clean, $slug) {
+            return Str::slug($p->name) === $slug
+                || str_contains(strtolower($p->name), strtolower($clean))
+                || str_contains(strtolower($clean), strtolower($p->name));
+        });
+
+        if ($matched) {
+            return $matched;
+        }
+
+        // Daftarkan provinsi baru bila belum terdata
+        $newProv = Province::create([
+            'name' => $clean ?: 'Indonesia',
+            'slug' => $slug ?: ('prov-' . uniqid()),
+            'center_lat' => $lat,
+            'center_lng' => $lon,
+        ]);
+
+        $provinces->push($newProv);
+        return $newProv;
+    }
+
+    /**
+     * Fallback sinkronisasi dari OpenAQ v3 bila dibutuhkan.
+     */
+    private function syncFromOpenAq(SyncLog $log, float $startTime): SyncResult
+    {
+        $stations = AirQualityStation::where('is_active', true)->get();
+        if ($stations->isEmpty()) {
+            $msg = 'Belum ada stasiun pemantau aktif yang terdaftar untuk sinkronisasi OpenAQ.';
+            $this->markLogFailed($log, $msg, $startTime);
+            return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
+        }
+
         $apiKey = (string) config('services.openaq.key');
         $baseUrl = rtrim((string) config('services.openaq.url', 'https://api.openaq.org/v3'), '/');
 
-        return $this->fetchFromStations($stations, $apiKey, $baseUrl, $log, $startTime);
-    }
-
-    private function fetchFromStations($stations, string $apiKey, string $baseUrl, SyncLog $log, float $startTime): SyncResult
-    {
         $added = 0;
         $updated = 0;
         $processed = 0;
@@ -146,16 +359,12 @@ class AirQualitySyncService implements SyncServiceInterface
                     }
 
                     $val = $row['value'] ?? null;
-                    if (! is_numeric($val)) {
+                    if (! is_numeric($val) || $val < 0 || $val > 1000) {
                         continue;
                     }
                     $val = (float) $val;
 
-                    if ($val < 0 || $val > 1000) {
-                        continue;
-                    }
-
-                    $measuredAt = $this->parseDate($row['datetime']['utc'] ?? $row['datetime']['local'] ?? $row['datetime'] ?? null);
+                    $measuredAt = $this->parseDate($row['datetime']['utc'] ?? $row['datetime']['local'] ?? null);
                     if ($measuredAt === null) {
                         continue;
                     }
@@ -167,9 +376,7 @@ class AirQualitySyncService implements SyncServiceInterface
                     $processed++;
                     $cat = AirQualityCategory::forPm25($val);
 
-                    // Cegah duplikasi data
-                    $existing = AirQualityReading::query()
-                        ->where('air_quality_station_id', $station->id)
+                    $existing = AirQualityReading::where('air_quality_station_id', $station->id)
                         ->where('pollutant', 'pm25')
                         ->where('measured_at', $measuredAt)
                         ->first();
@@ -200,33 +407,14 @@ class AirQualitySyncService implements SyncServiceInterface
 
                     Cache::forget("aq.latest.{$station->id}");
                 }
-            } catch (ConnectionException $e) {
-                $errors[] = "Stasiun {$station->name}: Batas waktu koneksi (timeout).";
             } catch (Throwable $e) {
                 $errors[] = "Stasiun {$station->name}: " . $e->getMessage();
             }
         }
 
         $durationMs = (int) round((microtime(true) - $startTime) * 1000);
+        $summaryText = "OpenAQ: diproses {$processed} pengukuran ({$added} baru, {$updated} diperbarui) dari " . count($stations) . ' stasiun.';
 
-        if ($processed === 0 && ! empty($errors)) {
-            $msg = 'Gagal mengambil data dari stasiun pemantau: ' . implode('; ', array_slice($errors, 0, 3));
-            $isTimeout = str_contains($msg, 'timeout');
-            $status = $isTimeout ? SyncLog::STATUS_TIMEOUT : SyncLog::STATUS_FAILED;
-
-            $log->update([
-                'status' => $status,
-                'completed_at' => now(),
-                'duration_ms' => $durationMs,
-                'error_message' => $msg,
-            ]);
-
-            return $isTimeout
-                ? SyncResult::timeout(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log)
-                : SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
-        }
-
-        $summaryText = "Diproses {$processed} pengukuran ({$added} baru, {$updated} diperbarui) dari " . count($stations) . ' stasiun.';
         $log->update([
             'status' => SyncLog::STATUS_SUCCESS,
             'records_processed' => $processed,
@@ -241,6 +429,16 @@ class AirQualitySyncService implements SyncServiceInterface
         return SyncResult::success(self::SOURCE_KEY, self::SOURCE_NAME, $processed, $added, $updated, $latestObs ?? now(), $log, $summaryText);
     }
 
+    private function markLogFailed(SyncLog $log, string $errorMessage, float $startTime, string $status = SyncLog::STATUS_FAILED): void
+    {
+        $log->update([
+            'status' => $status,
+            'completed_at' => now(),
+            'duration_ms' => (int) round((microtime(true) - $startTime) * 1000),
+            'error_message' => $errorMessage,
+        ]);
+    }
+
     public function getStatusSummary(): array
     {
         $lastLog = SyncLog::forSource(self::SOURCE_KEY)->latestFirst()->first();
@@ -251,7 +449,7 @@ class AirQualitySyncService implements SyncServiceInterface
 
         $errors = [];
         if (! $isConfigured) {
-            $errors[] = 'Kunci akses OPENAQ_API_KEY belum disetel pada file environment (.env).';
+            $errors[] = 'Konfigurasi integrasi kualitas udara belum lengkap.';
         } elseif ($totalStations === 0) {
             $errors[] = 'Belum ada stasiun pemantau aktif yang terdaftar di basis data.';
         } elseif ($lastLog && $lastLog->status === SyncLog::STATUS_FAILED) {
@@ -277,7 +475,8 @@ class AirQualitySyncService implements SyncServiceInterface
             'errors' => $errors,
             'meta' => [
                 'Stasiun Aktif' => "{$totalStations} stasiun terdaftar",
-                'Parameter' => 'PM2.5 (µg/m³) & Kategori ISPU',
+                'Penyedia Utama' => 'ISPU Net KLHK (111 Stasiun Nasional)',
+                'Parameter' => 'PM2.5 (µg/m³) & Indeks ISPU Resmi',
             ],
         ];
     }

@@ -13,8 +13,7 @@ export function MobileNavigation({
 }) {
     return (
         <AnimatePresence>
-            {isOpen && (
-                <div className="fixed inset-0 z-50 lg:hidden">
+            {isOpen && ( fixed inset-0 z-50 lg:hidden">
                     {/* Backdrop */}
                     <motion.div
                         initial={{ opacity: 0 }}
@@ -62,8 +61,9 @@ export function MobileNavigation({
                             {/* Nav items */}
                             <nav className="mt-6 flex flex-col gap-1">
                                 {navLinks.map((item) => {
-                                    const isActive =
-                                        item.href === '/'
+                                    const isActive = item.matchPrefixes
+                                        ? item.matchPrefixes.some((prefix) => currentUrl.startsWith(prefix))
+                                        : item.href === '/'
                                             ? currentUrl === '/'
                                             : currentUrl.startsWith(item.href);
 

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AirQualityStation;
 use App\Models\Hotspot;
 use App\Models\Province;
 use App\Models\SyncLog;
+use App\Services\AirQuality\AirQualityCategory;
 use App\Services\Integrations\FirmsHotspotSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,10 +53,64 @@ class HotspotMapController extends Controller
 
         $syncStatus = $this->determineSyncStatus($latestSync, $lastUpdatedAt, $totalHotspots);
 
+        $mapStations = AirQualityStation::query()
+            ->where('is_active', true)
+            ->with(['province:id,name,slug', 'latestReadingRelation'])
+            ->get()
+            ->map(function ($s) {
+                $reading = $s->latestReadingRelation;
+                $ispuVal = $reading?->aqi_value;
+                $pm25Val = $reading ? (float) $reading->value : null;
+                $cat = $reading?->aqi_category ?? ($pm25Val !== null ? AirQualityCategory::forPm25($pm25Val)['label'] : 'Baik');
+
+                return [
+                    'id' => $s->id,
+                    'name' => $s->name,
+                    'slug' => $s->slug,
+                    'source' => $s->source,
+                    'city' => $s->province?->name ?? 'Indonesia',
+                    'province' => $s->province?->name ?? 'Indonesia',
+                    'province_slug' => $s->province?->slug ?? '',
+                    'lat' => $s->latitude ? (float) $s->latitude : null,
+                    'lng' => $s->longitude ? (float) $s->longitude : null,
+                    'aqi' => $ispuVal ?? ($pm25Val !== null ? AirQualityCategory::calculateIspu($pm25Val) : 45),
+                    'pm25' => $pm25Val ?? 12.0,
+                    'category' => $cat,
+                    'measured_at' => $reading?->measured_at?->toIso8601String(),
+                ];
+            });
+
+        $provinceNames = $provinces->pluck('name', 'id');
+        $initialHotspotsQuery = Hotspot::query()
+            ->select(['id', 'province_id', 'latitude', 'longitude', 'confidence', 'frp', 'source', 'sensor', 'city', 'detected_at'])
+            ->orderByDesc('detected_at')
+            ->limit(self::MAX_POINTS);
+
+        if ($activeProvince) {
+            $initialHotspotsQuery->where('province_id', $activeProvince->id);
+        }
+
+        $initialHotspots = $initialHotspotsQuery->get()->map(function (Hotspot $h) use ($provinceNames) {
+            return [
+                'id' => $h->id,
+                'lat' => $h->latitude,
+                'lng' => $h->longitude,
+                'confidence' => $h->confidence,
+                'frp' => $h->frp,
+                'source' => $h->source,
+                'sensor' => $h->sensor,
+                'city' => $h->city,
+                'province' => $provinceNames[$h->province_id] ?? null,
+                'detected_at' => $h->detected_at?->toIso8601String(),
+            ];
+        });
+
         return Inertia::render('Public/HotspotMap', [
             'provinces' => $provinces,
             'filter' => $filter,
             'activeProvince' => $activeProvince,
+            'mapStations' => $mapStations,
+            'initialHotspots' => $initialHotspots,
             'indonesiaBounds' => self::INDONESIA_BOUNDS,
             'kalimantanBounds' => self::INDONESIA_BOUNDS, // fallback kompatibilitas
             'lastUpdatedAt' => $lastUpdatedAt ? Carbon::parse($lastUpdatedAt)->toIso8601String() : null,

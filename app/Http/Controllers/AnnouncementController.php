@@ -142,7 +142,7 @@ class AnnouncementController extends Controller
         $categories = [
             [
                 'key' => 'semua',
-                'label' => 'Semua Informasi',
+                'label' => 'Semua Peringatan',
                 'count' => $stats['total'],
             ],
             [
@@ -207,7 +207,7 @@ class AnnouncementController extends Controller
         return Inertia::render('Public/Announcements/Show', [
             'announcement' => $this->formatAnnouncement($announcement, includeBody: true),
             'recentAnnouncements' => $recentAnnouncements,
-            'back_label' => 'Kembali ke Daftar Pengumuman',
+            'back_label' => 'Kembali ke Daftar Peringatan Dini',
         ]);
     }
 

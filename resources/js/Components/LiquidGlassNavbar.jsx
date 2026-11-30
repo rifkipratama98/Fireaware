@@ -29,9 +29,8 @@ export function LiquidGlassNavbar({ onOpenAlertModal }) {
         { href: '/', label: 'Beranda' },
         { href: '/peta-hotspot', label: 'Peta Hotspot' },
         { href: '/kualitas-udara', label: 'Kualitas Udara' },
-        { href: '/pengumuman', label: 'Pengumuman' },
-        { href: '/edukasi', label: 'Edukasi' },
-        { href: '/panduan', label: 'Panduan' },
+        { href: '/peringatan-dini', label: 'Peringatan Dini', matchPrefixes: ['/peringatan-dini', '/pengumuman'] },
+        { href: '/edukasi', label: 'Edukasi & Panduan', matchPrefixes: ['/edukasi', '/panduan'] },
         { href: '/tentang', label: 'Tentang' },
     ];
 
@@ -69,8 +68,9 @@ export function LiquidGlassNavbar({ onOpenAlertModal }) {
                     {/* Desktop Menu */}
                     <div className="hidden lg:flex items-center gap-0.5">
                         {navLinks.map((item) => {
-                            const isActive =
-                                item.href === '/'
+                            const isActive = item.matchPrefixes
+                                ? item.matchPrefixes.some((prefix) => url.startsWith(prefix))
+                                : item.href === '/'
                                     ? url === '/'
                                     : url.startsWith(item.href);
 

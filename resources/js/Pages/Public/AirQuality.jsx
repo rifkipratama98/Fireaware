@@ -192,6 +192,8 @@ export default function AirQuality({
     provinces = [],
     activeProvince = null,
     stations = [],
+    mapStations = [],
+    mapHotspots = null,
     activeStation = null,
     latest = null,
     history = { available: false, points: [], message: null },
@@ -200,8 +202,8 @@ export default function AirQuality({
     allCategories = [],
     regionalSummary = [],
     isConfigured = false,
-    dataSourceName = 'OpenAQ',
-    dataSourceUrl = 'https://openaq.org/',
+    dataSourceName = 'ISPU Net KLHK',
+    dataSourceUrl = 'https://ispu.kemenlh.go.id/app/#/peta',
     lastSyncedAt = null,
 }) {
     const [selectedProvSlug, setSelectedProvSlug] = useState(activeProvince?.slug || '');
@@ -253,11 +255,12 @@ export default function AirQuality({
 
     const handleSelectFromMap = (mapStation) => {
         if (!mapStation) return;
+        const targetSlug = mapStation.slug;
         const matched = stations.find(
             (s) =>
-                s.slug === mapStation.slug ||
-                s.name.toLowerCase().includes(mapStation.city?.toLowerCase() || '') ||
-                mapStation.name.toLowerCase().includes(s.name.toLowerCase())
+                s.slug === targetSlug ||
+                s.name.toLowerCase() === mapStation.name?.toLowerCase() ||
+                (mapStation.city && s.name.toLowerCase().includes(mapStation.city.toLowerCase()))
         );
         if (matched) {
             setSelectedStationSlug(matched.slug);
@@ -267,6 +270,12 @@ export default function AirQuality({
             router.get(
                 '/kualitas-udara',
                 { stasiun: matched.slug },
+                { preserveState: true, preserveScroll: true }
+            );
+        } else if (targetSlug) {
+            router.get(
+                '/kualitas-udara',
+                { stasiun: targetSlug },
                 { preserveState: true, preserveScroll: true }
             );
         }
@@ -436,7 +445,39 @@ export default function AirQuality({
                     </div>
                 </header>
 
-                {/* 2. PILIH WILAYAH & STASIUN */}
+                {/* 2. PETA INTERAKTIF & LAPISAN DATA KUALITAS UDARA INDONESIA (IQAIR-STYLE) */}
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Peta Interaktif Kualitas Udara Indonesia">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
+                        <div>
+                            <span className="text-xs font-bold text-[#E05A2B] uppercase tracking-wider block mb-1">
+                                Peta Pemantauan Langsung (Live Map)
+                            </span>
+                            <h2 className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
+                                Peta Kualitas Udara &amp; Arah Angin Indonesia
+                            </h2>
+                            <p className="text-xs sm:text-sm text-[#4B5563] mt-1 max-w-3xl leading-relaxed">
+                                Pantau sebaran kabut asap, arah aliran angin secara langsung, dan stasiun sensor kualitas udara gabungan resmi pemerintah (BMKG, KLHK), Kedutaan Besar AS, serta komunitas AirVisual di seluruh wilayah Indonesia.
+                            </p>
+                        </div>
+                    </div>
+
+                    <UnifiedIndonesiaMap
+                        initialHotspots={mapHotspots}
+                        initialStations={mapStations && mapStations.length > 0 ? mapStations : stations}
+                        activeProvince={activeProvince}
+                        onSelectStation={handleSelectFromMap}
+                        defaultActiveLayers={{
+                            aqi: true,
+                            fires: true,
+                            wind: true,
+                            heatmap: true,
+                            shelters: false,
+                            indoor: false,
+                        }}
+                        heightClass="h-[580px] sm:h-[660px] lg:h-[720px]"
+                    />
+                </section>
+                 {/* 2. PILIH WILAYAH & STASIUN */}
                 <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8" aria-label="Pilih Wilayah">
                     <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-[#E5E7EB] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
                         <div className="flex items-center gap-2 text-xs font-semibold text-[#1E242B]">
@@ -497,36 +538,7 @@ export default function AirQuality({
                     </div>
                 </section>
 
-                {/* 2. PETA INTERAKTIF & LAPISAN DATA KUALITAS UDARA INDONESIA (IQAIR-STYLE) */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Peta Interaktif Kualitas Udara Indonesia">
-                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
-                        <div>
-                            <span className="text-xs font-bold text-[#E05A2B] uppercase tracking-wider block mb-1">
-                                Peta Pemantauan Langsung (Live Map)
-                            </span>
-                            <h2 className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
-                                Peta Kualitas Udara &amp; Arah Angin Indonesia
-                            </h2>
-                            <p className="text-xs sm:text-sm text-[#4B5563] mt-1 max-w-3xl leading-relaxed">
-                                Pantau sebaran kabut asap, arah aliran angin secara langsung, dan stasiun sensor kualitas udara gabungan resmi pemerintah (BMKG, KLHK), Kedutaan Besar AS, serta komunitas AirVisual di seluruh wilayah Indonesia.
-                            </p>
-                        </div>
-                    </div>
-
-                    <UnifiedIndonesiaMap
-                        onSelectStation={handleSelectFromMap}
-                        defaultActiveLayers={{
-                            aqi: true,
-                            fires: true,
-                            wind: true,
-                            heatmap: true,
-                            shelters: false,
-                            indoor: false,
-                        }}
-                        heightClass="h-[580px] sm:h-[660px] lg:h-[720px]"
-                    />
-                </section>
-
+               
                 {/* 3. HASIL PENGUKURAN UTAMA & GRAFIK MINGGUAN */}
                 <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Hasil Pemantauan Udara">
                     <div className="bg-white rounded-lg border border-[#E5E7EB] overflow-hidden">
@@ -712,75 +724,7 @@ export default function AirQuality({
                     </div>
                 </section>
 
-                {/* 4. PERBANDINGAN KONDISI UDARA 5 PROVINSI */}
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Kualitas Udara 5 Provinsi">
-                    <div className="mb-4">
-                        <span className="text-xs font-bold text-[#E05A2B] uppercase tracking-wider block mb-1">
-                            Perbandingan Wilayah
-                        </span>
-                        <h2 className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
-                            Kondisi Udara di 5 Provinsi Kalimantan
-                        </h2>
-                    </div>
-
-                    <div className="bg-white rounded-lg border border-[#E5E7EB] overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#E5E7EB]">
-                        {regionalSummary.map((item) => {
-                            const isSelected = selectedProvSlug === item.province_slug;
-                            const palette = item.category ? ISPU_PALETTE[item.category] : null;
-
-                            return (
-                                <button
-                                    key={item.province_id}
-                                    type="button"
-                                    onClick={() => handleSelectProvinceCard(item.province_slug)}
-                                    className={cn(
-                                        'p-4 text-left transition-colors cursor-pointer flex flex-col justify-between group',
-                                        isSelected ? 'bg-[#F9FAFB] border-b-2 border-b-[#E05A2B]' : 'hover:bg-[#F9FAFB]'
-                                    )}
-                                >
-                                    <div>
-                                        <div className="flex items-center justify-between text-xs text-[#6B7280] mb-1">
-                                            <span className="font-semibold">{item.province_code || 'BORNEO'}</span>
-                                            <span className="text-[10px]">{item.has_data ? 'Aktif' : 'Belum ada'}</span>
-                                        </div>
-                                        <h3 className="text-sm font-bold text-[#1E242B] group-hover:text-[#E05A2B] transition-colors mb-2">
-                                            {item.province_name}
-                                        </h3>
-
-                                        {item.has_data && item.pm25 !== null ? (
-                                            <div>
-                                                <div className="flex items-baseline gap-1">
-                                                    <span className="text-2xl font-extrabold font-display text-[#1E242B]">
-                                                        {item.pm25.toFixed(1)}
-                                                    </span>
-                                                    <span className="text-[10px] text-[#6B7280]">µg/m³</span>
-                                                </div>
-                                                <span className={cn(
-                                                    'inline-block px-2 py-0.5 rounded text-[10px] font-bold mt-1 border',
-                                                    palette?.badge || 'bg-[#F3F4F6] text-[#1E242B]'
-                                                )}>
-                                                    {item.category}
-                                                </span>
-                                            </div>
-                                        ) : (
-                                            <div className="py-2 text-[11px] text-[#9CA3AF]">
-                                                {item.has_station ? 'Stasiun offline' : 'Belum ada stasiun'}
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="mt-3 pt-2 border-t border-[#F3F4F6] flex items-center justify-between text-[11px] text-[#6B7280]">
-                                        <span className="truncate max-w-[120px]">
-                                            {item.station_name || 'Tidak ada sensor'}
-                                        </span>
-                                        <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] group-hover:text-[#E05A2B] transition-colors" />
-                                    </div>
-                                </button>
-                            );
-                        })}
-                    </div>
-                </section>
-
+             
                 {/* 5. ARTI WARNA KUALITAS UDARA (STANDAR ISPU) */}
                 <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12" aria-label="Arti Warna Kualitas Udara">
                     <div className="bg-white p-6 sm:p-8 rounded-lg border border-[#E5E7EB]">

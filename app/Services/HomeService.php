@@ -59,7 +59,9 @@ class HomeService
             ],
             'hotspots' => (clone $base)->with('province:id,name,slug')
                 ->orderByDesc('detected_at')->limit(8)->get(),
-            'mapHotspots' => (clone $base)->get(['id', 'province_id', 'latitude', 'longitude', 'confidence', 'detected_at']),
+            'mapHotspots' => (clone $base)->with('province:id,name,slug')
+                ->orderByDesc('detected_at')
+                ->get(['id', 'province_id', 'latitude', 'longitude', 'confidence', 'frp', 'source', 'sensor', 'city', 'detected_at']),
             'announcements' => Announcement::query()->published()->orderByDesc('published_at')->limit(3)->get(),
             'safetyGuides' => SafetyGuide::query()->where('is_active', true)->orderBy('sort_order')->limit(4)->get(),
             'publishedGuides' => Guide::query()->published()->orderByDesc('published_at')->limit(4)->get(),

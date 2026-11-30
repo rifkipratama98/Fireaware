@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PublicLayout } from '@/Layouts/PublicLayout';
 import { Button } from '@/Components/Button';
@@ -25,6 +25,8 @@ export default function HotspotMap({
     provinces = [],
     filter = {},
     activeProvince = null,
+    mapStations = [],
+    initialHotspots = [],
     lastUpdatedAt = null,
     syncStatus = {
         code: 'latest',
@@ -43,10 +45,10 @@ export default function HotspotMap({
     const [datePreset, setDatePreset] = useState(null);
 
     // Data & UI State
-    const [hotspots, setHotspots] = useState([]);
-    const [rawPointsCache, setRawPointsCache] = useState([]);
-    const [meta, setMeta] = useState({ total: 0, updated_at: lastUpdatedAt, source: 'NASA FIRMS' });
-    const [loading, setLoading] = useState(true);
+    const [hotspots, setHotspots] = useState(initialHotspots);
+    const [rawPointsCache, setRawPointsCache] = useState(initialHotspots);
+    const [meta, setMeta] = useState({ total: initialHotspots.length, updated_at: lastUpdatedAt, source: 'NASA FIRMS' });
+    const [loading, setLoading] = useState(initialHotspots.length === 0);
     const [error, setError] = useState(null);
     const [selectedHotspot, setSelectedHotspot] = useState(null);
     const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
@@ -54,6 +56,11 @@ export default function HotspotMap({
     const [copied, setCopied] = useState(false);
 
     const abortControllerRef = useRef(null);
+
+    const selectedProvinceObj = useMemo(
+        () => provinces.find((p) => p.slug === selectedProvince) || (selectedProvince ? activeProvince : null),
+        [provinces, selectedProvince, activeProvince]
+    );
 
     // Date & Number Format Helpers
     const formatDateTime = useCallback((isoString) => {
@@ -245,8 +252,12 @@ export default function HotspotMap({
         [apiEndpoint, filterPointsByConfidence]
     );
 
-    // Initial Fetch on Mount
+    // Initial Fetch on Mount (skip if initialHotspots already preloaded from server without date filters)
     useEffect(() => {
+        if (initialHotspots && initialHotspots.length > 0 && !fromDate && !toDate) {
+            return;
+        }
+
         fetchData({
             provinsi: selectedProvince,
             dari: fromDate,
@@ -468,10 +479,17 @@ export default function HotspotMap({
                         <div className="lg:col-span-8 xl:col-span-9 order-1">
                             <UnifiedIndonesiaMap
                                 initialHotspots={hotspots}
+                                initialStations={mapStations}
+                                activeProvince={selectedProvinceObj}
                                 onSelectHotspot={(spot) => {
                                     setSelectedHotspot(spot);
                                     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
                                         setMobileDetailOpen(true);
+                                    }
+                                }}
+                                onSelectStation={(station) => {
+                                    if (station?.slug) {
+                                        router.visit(`/kualitas-udara?stasiun=${station.slug}`);
                                     }
                                 }}
                                 defaultActiveLayers={{
@@ -489,7 +507,7 @@ export default function HotspotMap({
                             <div className="flex flex-wrap items-center justify-between gap-3 mt-2.5 px-1 text-xs text-[#1E242B]/60">
                                 <div className="flex items-center gap-1.5">
                                     <Shield className="w-3.5 h-3.5 text-[#2A9D8F]" />
-                                    <span>Telemetri NASA FIRMS NRT &amp; BMKG diproyeksikan dengan datum WGS 84 (EPSG:4326).</span>
+                                    <span>Telemetri NASA FIRMS NRT, ISPU Net KLHK &amp; BMKG diproyeksikan dengan datum WGS 84 (EPSG:4326).</span>
                                 </div>
                                 <span className="font-mono text-[11px] text-[#1E242B]/50">Peta Nasional Indonesia</span>
                             </div>

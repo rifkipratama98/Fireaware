@@ -41,13 +41,15 @@ Route::get('/panduan/{slug}', [GuideController::class, 'show'])->name('guides.sh
 Route::get('/edukasi', [EducationController::class, 'index'])->name('edukasi.index');
 Route::get('/edukasi/{slug}', [EducationController::class, 'show'])->name('edukasi.show');
 
-// Halaman Pengumuman & Peringatan Dini
+// Halaman Peringatan Dini (dengan kompatibilitas route lama /pengumuman)
+Route::get('/peringatan-dini', [AnnouncementController::class, 'index'])->name('early-warnings.index');
+Route::get('/peringatan-dini/{slug}', [AnnouncementController::class, 'show'])->name('early-warnings.show');
 Route::get('/pengumuman', [AnnouncementController::class, 'index'])->name('announcements.index');
 Route::get('/pengumuman/{slug}', [AnnouncementController::class, 'show'])->name('announcements.show');
 
 // Halaman Tentang FireAware Kalimantan
 Route::get('/tentang', [AboutController::class, 'index'])->name('about');
-Route::get('/about', fn () => redirect()->route('about'));
+Route::get('/about', fn() => redirect()->route('about'));
 
 // Endpoint JSON notifikasi browser aktif untuk masyarakat di portal publik
 Route::get('/api/notifications/active', [NotificationSettingController::class, 'activePublicAlerts'])->name('notifications.active');

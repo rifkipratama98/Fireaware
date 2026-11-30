@@ -82,8 +82,9 @@ const QUICK_REGIONS = [
 ];
 
 export default function UnifiedIndonesiaMap({
-    initialHotspots = [],
+    initialHotspots = null,
     initialStations = null,
+    activeProvince = null,
     onSelectHotspot = null,
     onSelectStation = null,
     defaultActiveLayers = {},
@@ -155,7 +156,7 @@ export default function UnifiedIndonesiaMap({
     }, [initialStations]);
 
     const allHotspots = useMemo(() => {
-        const source = initialHotspots && initialHotspots.length > 0 ? initialHotspots : INDONESIA_HOTSPOTS_DEMO;
+        const source = Array.isArray(initialHotspots) ? initialHotspots : INDONESIA_HOTSPOTS_DEMO;
         return source
             .map((spot, idx) => {
                 const lat = Number(spot.lat ?? spot.latitude);
@@ -288,6 +289,18 @@ export default function UnifiedIndonesiaMap({
             applyBasemap(basemapType);
         }
     }, [basemapType, isMapReady, applyBasemap]);
+
+    // Sinkronisasi fokus wilayah jika activeProvince berubah
+    useEffect(() => {
+        if (!mapInstanceRef.current || !isMapReady) return;
+        if (activeProvince && activeProvince.center_lat && activeProvince.center_lng) {
+            const lat = Number(activeProvince.center_lat);
+            const lng = Number(activeProvince.center_lng);
+            if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+                mapInstanceRef.current.flyTo([lat, lng], 7, { duration: 1.1 });
+            }
+        }
+    }, [activeProvince, isMapReady]);
 
     // 2. Render Pin Stasiun Kualitas Udara (Outdoor AQI)
     useEffect(() => {
@@ -955,7 +968,7 @@ export default function UnifiedIndonesiaMap({
                             <div>
                                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#F4A261] block">
                                     {selectedItem.type === 'aqi'
-                                        ? 'Stasiun Pemantau Udara'
+                                        ? (selectedItem.data.source === 'ispu' ? 'Stasiun Resmi ISPU Net (KLHK)' : 'Stasiun Pemantau Udara')
                                         : selectedItem.type === 'fire'
                                         ? 'Titik Panas Satelit (Hotspot)'
                                         : selectedItem.type === 'shelter'
@@ -1021,6 +1034,16 @@ export default function UnifiedIndonesiaMap({
                                     <strong className="text-white block mb-0.5">Saran Aktivitas:</strong>
                                     {getAqiCategory(selectedItem.data.aqi).advice}
                                 </div>
+
+                                {onSelectStation && (
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelectStation(selectedItem.data)}
+                                        className="w-full mt-2.5 py-2 px-3 rounded-lg text-xs font-semibold bg-[#E05A2B] hover:bg-[#c94d22] text-white transition-colors cursor-pointer text-center flex items-center justify-center gap-1.5 shadow-sm"
+                                    >
+                                        <span>Pilih &amp; Analisis Stasiun Ini</span>
+                                    </button>
+                                )}
                             </div>
                         )}
 

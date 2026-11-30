@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AirQualityStation;
+use App\Services\AirQuality\AirQualityCategory;
 use App\Services\HomeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +25,33 @@ class HomeController extends Controller
         $provinceId = $this->homeService->resolveProvinceId(is_string($slug) ? $slug : null);
         $data = $this->homeService->getHomeData($provinceId);
 
+        $mapStations = AirQualityStation::query()
+            ->where('is_active', true)
+            ->with(['province:id,name,slug', 'latestReadingRelation'])
+            ->get()
+            ->map(function ($s) {
+                $reading = $s->latestReadingRelation;
+                $ispuVal = $reading?->aqi_value;
+                $pm25Val = $reading ? (float) $reading->value : null;
+                $cat = $reading?->aqi_category ?? ($pm25Val !== null ? AirQualityCategory::forPm25($pm25Val)['label'] : 'Baik');
+
+                return [
+                    'id' => $s->id,
+                    'name' => $s->name,
+                    'slug' => $s->slug,
+                    'source' => $s->source,
+                    'city' => $s->province?->name ?? 'Indonesia',
+                    'province' => $s->province?->name ?? 'Indonesia',
+                    'province_slug' => $s->province?->slug ?? '',
+                    'lat' => $s->latitude ? (float) $s->latitude : null,
+                    'lng' => $s->longitude ? (float) $s->longitude : null,
+                    'aqi' => $ispuVal ?? ($pm25Val !== null ? AirQualityCategory::calculateIspu($pm25Val) : 45),
+                    'pm25' => $pm25Val ?? 12.0,
+                    'category' => $cat,
+                    'measured_at' => $reading?->measured_at?->toIso8601String(),
+                ];
+            });
+
         return Inertia::render('Public/Home', [
             'provinces' => $data['provinces'],
             'activeProvince' => $data['activeProvince'],
@@ -38,9 +67,14 @@ class HomeController extends Controller
                 'lat' => (float) $h->latitude,
                 'lng' => (float) $h->longitude,
                 'confidence' => $h->confidence,
+                'frp' => $h->frp,
+                'source' => $h->source,
+                'sensor' => $h->sensor,
+                'city' => $h->city,
                 'province' => $h->province?->name,
                 'detected_at' => $h->detected_at?->toIso8601String(),
             ]),
+            'mapStations' => $mapStations,
             'announcements' => $data['announcements']->map(fn ($a) => [
                 'id' => $a->id,
                 'title' => $a->title,

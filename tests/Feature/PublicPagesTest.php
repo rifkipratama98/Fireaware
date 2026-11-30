@@ -419,7 +419,8 @@ class PublicPagesTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-            ->component('Public/Guides/Index')
+            ->component('Public/Education/Index')
+            ->where('activeType', 'panduan')
             ->has('guides.data', 1)
             ->has('categories')
             ->has('totalPublishedCount')

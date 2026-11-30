@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from '@inertiajs/react';
 import { Modal } from './Modal';
 import { Button } from './Button';
-import { Bell, BellOff, Info, CheckCircle2 } from 'lucide-react';
+import { Bell, BellOff, Info, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export function BrowserNotificationModal({ isOpen, onClose }) {
     const [permission, setPermission] = useState('default');
@@ -67,6 +68,14 @@ export function BrowserNotificationModal({ isOpen, onClose }) {
                     <Button variant="outline" size="sm" onClick={onClose}>
                         Tutup
                     </Button>
+                    <Link
+                        href="/peringatan-dini"
+                        onClick={onClose}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#E05A2B] bg-[#E05A2B]/10 hover:bg-[#E05A2B]/15 transition-colors"
+                    >
+                        <span>Lihat Peringatan Dini</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
                     {permission !== 'granted' && (
                         <Button variant="primary" size="sm" onClick={requestPermission}>
                             <Bell className="w-4 h-4 mr-1.5" />

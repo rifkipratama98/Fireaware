@@ -124,6 +124,64 @@ class AirQualityCategory
         return (int) min(500, round($ispu));
     }
 
+    /**
+     * Konversi nilai ISPU kembali ke konsentrasi estimasi PM2.5 (µg/m³).
+     */
+    public static function ispuToPm25(int $ispu): float
+    {
+        if ($ispu <= 0) {
+            return 0.0;
+        }
+
+        if ($ispu <= 50) {
+            return round(($ispu / 50.0) * 15.5, 2);
+        }
+
+        if ($ispu <= 100) {
+            return round(15.6 + (($ispu - 51) / (100 - 51)) * (55.4 - 15.6), 2);
+        }
+
+        if ($ispu <= 200) {
+            return round(55.5 + (($ispu - 101) / (200 - 101)) * (150.4 - 55.5), 2);
+        }
+
+        if ($ispu <= 300) {
+            return round(150.5 + (($ispu - 201) / (300 - 201)) * (250.4 - 150.5), 2);
+        }
+
+        return round(250.5 + (($ispu - 301) / (500 - 301)) * (500.0 - 250.5), 2);
+    }
+
+    /**
+     * Normalisasi teks kategori kualitas udara dari berbagai sumber (misal KLHK 'TIDAK SEHAT' -> 'Tidak Sehat').
+     */
+    public static function normalizeCategory(?string $raw): string
+    {
+        if (! $raw) {
+            return 'Baik';
+        }
+
+        $upper = strtoupper(trim($raw));
+
+        if (str_contains($upper, 'SANGAT')) {
+            return 'Sangat Tidak Sehat';
+        }
+        if (str_contains($upper, 'TIDAK')) {
+            return 'Tidak Sehat';
+        }
+        if (str_contains($upper, 'SEDANG')) {
+            return 'Sedang';
+        }
+        if (str_contains($upper, 'BAIK')) {
+            return 'Baik';
+        }
+        if (str_contains($upper, 'BAHAYA')) {
+            return 'Berbahaya';
+        }
+
+        return ucwords(strtolower($raw));
+    }
+
     /** Nama CSS class sesuai token desain untuk kategori. */
     public static function chipClass(string $label): string
     {

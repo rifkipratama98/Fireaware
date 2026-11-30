@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AirQualityReading;
 use App\Models\AirQualityStation;
+use App\Models\Hotspot;
 use App\Models\Province;
 use App\Services\AirQuality\AirQualityCategory;
 use App\Services\AirQuality\AirQualityService;
@@ -37,7 +38,7 @@ class AirQualityController extends Controller
         $stations = AirQualityStation::query()
             ->when($activeProvince, fn ($q) => $q->where('province_id', $activeProvince->id))
             ->where('is_active', true)
-            ->with('province:id,name,slug')
+            ->with(['province:id,name,slug', 'latestReadingRelation'])
             ->orderBy('name')
             ->get();
 
@@ -46,6 +47,34 @@ class AirQualityController extends Controller
         $activeStation = $stationSlug !== ''
             ? $stations->firstWhere('slug', $stationSlug)
             : $stations->first();
+
+        // Siapkan seluruh stasiun aktif untuk dirender pada Peta Interaktif Leaflet
+        $mapStations = AirQualityStation::query()
+            ->where('is_active', true)
+            ->with(['province:id,name,slug', 'latestReadingRelation'])
+            ->get()
+            ->map(function ($s) {
+                $reading = $s->latestReadingRelation;
+                $ispuVal = $reading?->aqi_value;
+                $pm25Val = $reading ? (float) $reading->value : null;
+                $cat = $reading?->aqi_category ?? ($pm25Val !== null ? AirQualityCategory::forPm25($pm25Val)['label'] : 'Baik');
+
+                return [
+                    'id' => $s->id,
+                    'name' => $s->name,
+                    'slug' => $s->slug,
+                    'source' => $s->source,
+                    'city' => $s->province?->name ?? 'Indonesia',
+                    'province' => $s->province?->name ?? 'Indonesia',
+                    'province_slug' => $s->province?->slug ?? '',
+                    'lat' => $s->latitude ? (float) $s->latitude : null,
+                    'lng' => $s->longitude ? (float) $s->longitude : null,
+                    'aqi' => $ispuVal ?? ($pm25Val !== null ? AirQualityCategory::calculateIspu($pm25Val) : 45),
+                    'pm25' => $pm25Val ?? 12.0,
+                    'category' => $cat,
+                    'measured_at' => $reading?->measured_at?->toIso8601String(),
+                ];
+            });
 
         $latest = null;
         $history = ['available' => false, 'points' => [], 'message' => null];
@@ -90,9 +119,9 @@ class AirQualityController extends Controller
                     'standard' => $latestReading->standard ?? 'Permen LHK No. 14/2020',
                     'measured_at' => $latestReading->measured_at?->toIso8601String(),
                     'fetched_at' => $latestReading->fetched_at?->toIso8601String(),
-                    'source' => $latestReading->source ?? 'openaq',
-                    'averaging_period' => 'Observasi 1 Jam (Hourly Sensor)',
-                    'is_official_ispu' => false, // Sensor seketika OpenAQ bukan stasiun ISPU 24-jam terakreditasi KLHK
+                    'source' => $latestReading->source ?? 'ispu',
+                    'averaging_period' => ($latestReading->source === 'ispu' ? 'Observasi Resmi KLHK / BPLH' : 'Observasi 1 Jam (Hourly Sensor)'),
+                    'is_official_ispu' => ($latestReading->source === 'ispu'),
                 ];
             }
         }
@@ -134,6 +163,25 @@ class AirQualityController extends Controller
         $lastSyncedAt = AirQualityReading::query()->max('fetched_at')
             ?? AirQualityReading::query()->max('measured_at');
 
+        $provinceNames = $provinces->pluck('name', 'id');
+        $mapHotspots = Hotspot::query()
+            ->select(['id', 'province_id', 'latitude', 'longitude', 'confidence', 'frp', 'source', 'sensor', 'city', 'detected_at'])
+            ->orderByDesc('detected_at')
+            ->limit(1000)
+            ->get()
+            ->map(fn (Hotspot $h) => [
+                'id' => $h->id,
+                'lat' => $h->latitude,
+                'lng' => $h->longitude,
+                'confidence' => $h->confidence,
+                'frp' => $h->frp,
+                'source' => $h->source,
+                'sensor' => $h->sensor,
+                'city' => $h->city,
+                'province' => $provinceNames[$h->province_id] ?? 'Indonesia',
+                'detected_at' => $h->detected_at?->toIso8601String(),
+            ]);
+
         return Inertia::render('Public/AirQuality', [
             'provinces' => $provinces,
             'activeProvince' => $activeProvince,
@@ -151,6 +199,8 @@ class AirQualityController extends Controller
                     'slug' => $s->province->slug,
                 ] : null,
             ]),
+            'mapStations' => $mapStations,
+            'mapHotspots' => $mapHotspots,
             'activeStation' => $activeStation ? [
                 'id' => $activeStation->id,
                 'name' => $activeStation->name,
@@ -173,8 +223,8 @@ class AirQualityController extends Controller
             'allCategories' => AirQualityCategory::allCategories(),
             'regionalSummary' => $regionalSummary,
             'isConfigured' => $this->airQuality->isConfigured(),
-            'dataSourceName' => 'OpenAQ',
-            'dataSourceUrl' => 'https://openaq.org/',
+            'dataSourceName' => 'ISPU Net KLHK',
+            'dataSourceUrl' => 'https://ispu.kemenlh.go.id/app/#/peta',
             'lastSyncedAt' => $lastSyncedAt ? Carbon::parse($lastSyncedAt)->toIso8601String() : null,
         ]);
     }

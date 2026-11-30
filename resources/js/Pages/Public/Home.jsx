@@ -33,6 +33,7 @@ export default function Home({
     summary = {},
     hotspots = [],
     mapHotspots = [],
+    mapStations = [],
     announcements = [],
     safetyGuides = [],
     publishedGuides = [],
@@ -342,6 +343,7 @@ export default function Home({
                         <div className="lg:col-span-7">
                             <HotspotMapPreview
                                 hotspots={mapHotspots}
+                                stations={mapStations}
                                 activeProvince={activeProvince}
                             />
                         </div>
@@ -349,116 +351,6 @@ export default function Home({
                 </div>
             </section>
 
-            {/* 4. WILAYAH PEMANTAUAN (5 PROVINSI KALIMANTAN - EDITORIAL LAYOUT) */}
-            <section className="py-20 lg:py-28 bg-white border-t border-b border-black/5">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <SectionHeading
-                        align="center"
-                        badge="Cakupan Ekologis Borneo"
-                        title="Pemantauan 5 Provinsi Kalimantan"
-                        description="Setiap provinsi memiliki karakteristik hidrologis dan risiko kebakaran yang berbeda, mulai dari kubah gambut pesisir hingga perbukitan kanopi hutan primer."
-                        className="mb-14"
-                    />
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {provinces.map((province, idx) => {
-                            const meta = provinceMetadata[province.slug] || {
-                                code: 'BORNEO',
-                                desc: 'Wilayah pemantauan terpadu telemetri satelit.',
-                                image: '/images/hero-kalimantan-rainforest.jpg',
-                                icon: Trees,
-                            };
-                            const IconComponent = meta.icon;
-
-                            return (
-                                <div
-                                    key={province.id}
-                                    className="group relative rounded-2xl overflow-hidden border border-black/5 bg-[#F6F5F2] flex flex-col justify-between transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
-                                >
-                                    {/* Image Top */}
-                                    <div className="relative h-44 sm:h-48 overflow-hidden">
-                                        <ImageWithFallback
-                                            src={meta.image}
-                                            alt={province.name}
-                                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                        />
-                                        <div className="absolute inset-0 bg-gradient-to-t from-[#1E242B] via-transparent to-transparent opacity-80" />
-
-                                        {/* Badges on image */}
-                                        <div className="absolute top-3 left-3">
-                                            <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-[#1E242B]/90 text-white backdrop-blur-md uppercase tracking-wider">
-                                                {meta.code}
-                                            </span>
-                                        </div>
-
-                                        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
-                                            <h3 className="font-display font-bold text-lg leading-tight drop-shadow-sm">
-                                                {province.name}
-                                            </h3>
-                                            <IconComponent className="w-5 h-5 text-[#F4A261]" />
-                                        </div>
-                                    </div>
-
-                                    {/* Body Description */}
-                                    <div className="p-5 flex-1 flex flex-col justify-between">
-                                        <p className="text-xs text-[#1E242B]/75 leading-relaxed mb-4">
-                                            {meta.desc}
-                                        </p>
-
-                                        <div className="pt-4 border-t border-black/5 flex items-center justify-between text-xs">
-                                            <div className="flex items-center gap-1.5 text-[#1E242B]/60">
-                                                <Flame className="w-3.5 h-3.5 text-[#E05A2B]" />
-                                                <span>
-                                                    <strong>{province.hotspots_7d_count || 0}</strong> Titik 7 Hari
-                                                </span>
-                                            </div>
-
-                                            <Link
-                                                href={`/peta-hotspot?provinsi=${province.slug}`}
-                                                className="inline-flex items-center gap-1 font-bold text-[#E05A2B] group-hover:text-[#c94d23] transition-colors"
-                                            >
-                                                <span>Peta</span>
-                                                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                                            </Link>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
-
-                        {/* Borneo Overview Card */}
-                        <div className="rounded-2xl p-6 bg-gradient-to-br from-[#1B4332] to-[#1E242B] text-white flex flex-col justify-between shadow-lg">
-                            <div>
-                                <div className="flex items-center justify-between mb-4">
-                                    <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-white text-[#1B4332] uppercase tracking-wider">
-                                        TOTAL BORNEO
-                                    </span>
-                                    <Globe2 className="w-5 h-5 text-[#52B788]" />
-                                </div>
-                                <h3 className="text-xl font-bold font-display mb-2">
-                                    Seluruh Pulau Kalimantan
-                                </h3>
-                                <p className="text-xs text-white/80 leading-relaxed">
-                                    Area daratan seluas 544.000 km² dengan tutupan hutan hujan tropis terbesar ketiga di dunia serta ribuan kilometer jaringan kanal gambut.
-                                </p>
-                            </div>
-
-                            <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs">
-                                <span className="text-white/60">5 Provinsi Terpadu</span>
-                                <Link
-                                    href="/peta-hotspot"
-                                    className="font-bold text-[#F4A261] hover:text-white inline-flex items-center gap-1 transition-colors"
-                                >
-                                    <span>Jelajahi Semua</span>
-                                    <ArrowRight className="w-3.5 h-3.5" />
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-        
             {/* 6. PANDUAN KESELAMATAN & EDUKASI (Visual Storytelling) */}
             <section className="py-20 lg:py-28 bg-white border-t border-black/5">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

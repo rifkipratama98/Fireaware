@@ -100,9 +100,9 @@ export default function About({ provinces = [] }) {
             color: 'from-[#2A9D8F] to-[#1B4332]',
         },
         {
-            title: 'Informasi Kewaspadaan & Peringatan',
-            desc: 'Portal pengumuman siaga karhutla, rilis kondisi cuaca ekstrem BMKG, dan buletin kesiapsiagaan darurat bencana asap daerah.',
-            href: '/pengumuman',
+            title: 'Pusat Peringatan Dini Karhutla',
+            desc: 'Portal peringatan dini siaga karhutla, rilis kondisi cuaca ekstrem BMKG, dan status kewaspadaan darurat bencana asap daerah.',
+            href: '/peringatan-dini',
             badge: 'Early Warning Center',
             icon: Radio,
             color: 'from-[#F4A261] to-[#E05A2B]',

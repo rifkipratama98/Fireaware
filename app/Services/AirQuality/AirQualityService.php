@@ -27,7 +27,7 @@ class AirQualityService
 
     public function isConfigured(): bool
     {
-        return filled(config('services.openaq.key'));
+        return filled(config('services.ispu.token')) || filled(config('services.openaq.key'));
     }
 
     /**

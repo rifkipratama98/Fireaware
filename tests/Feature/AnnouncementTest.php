@@ -118,7 +118,11 @@ class AnnouncementTest extends TestCase
             ->where('announcement.source_name', 'Pos Komando Darurat Karhutla')
             ->where('announcement.source_url', 'https://bpbd.go.id/darurat')
         );
-        $response->assertSee('Kembali ke Daftar Pengumuman');
+        $response->assertSee('Kembali ke Daftar Peringatan Dini');
+
+        // Verifikasi route utama /peringatan-dini dan /peringatan-dini/{slug}
+        $this->get(route('early-warnings.index'))->assertStatus(200);
+        $this->get(route('early-warnings.show', $ann->slug))->assertStatus(200);
     }
 
     public function test_draft_announcement_returns_404_on_public_show(): void

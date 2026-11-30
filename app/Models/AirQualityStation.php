@@ -32,6 +32,11 @@ class AirQualityStation extends Model
         return $this->hasMany(AirQualityReading::class);
     }
 
+    public function latestReadingRelation(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(AirQualityReading::class)->latestOfMany('measured_at');
+    }
+
     /** Pembacaan terbaru untuk polutan tertentu. */
     public function latestReading(string $pollutant = 'pm25'): ?AirQualityReading
     {
