@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Pause, Play, Wind, RotateCcw } from 'lucide-react';
 import {
+    WIND_GRADIENT_CSS,
     WIND_UNITS,
     convertWindSpeedFromMs,
     formatDmsCoord,
+    getCityBadgeColors,
     interpolateWindAtLatLng,
 } from '@/Lib/wind';
 import { cn } from '@/Lib/utils';
@@ -98,7 +100,11 @@ export function WindVelocityLegend({
     const activeMs = hoverInfo
         ? (windMode === 'gust' ? hoverInfo.gustMs : hoverInfo.speedMs)
         : null;
+    const activeKmh = hoverInfo
+        ? (windMode === 'gust' ? hoverInfo.gustKmh : hoverInfo.speedKmh)
+        : null;
     const convertedHover = activeMs !== null ? convertWindSpeedFromMs(activeMs, windUnit) : null;
+    const hoverBadge = activeKmh !== null ? getCityBadgeColors(activeKmh) : null;
 
     return (
         <div
@@ -173,25 +179,23 @@ export function WindVelocityLegend({
                 </div>
             </div>
 
-            {/* Pita Gradien Warna Zoom Earth dengan Label Angka Kontras Tinggi WCAG AA */}
+            {/* Pita Gradien 7 Warna Kecepatan Angin Selaras dengan Warna Garis Streamline */}
             <div
                 className="flex items-center justify-between rounded-full px-2 h-6 border border-white/25"
-                style={{
-                    background:
-                        'linear-gradient(90deg, #5B46A8 0%, #4E7ED0 16%, #5CC4CC 32%, #6CD4BC 48%, #D2E062 64%, #F5C046 78%, #EB5546 90%, #B92A44 100%)',
-                }}
+                style={{ background: WIND_GRADIENT_CSS }}
             >
-                <span className="px-1.5 py-0.5 rounded bg-[#111820]/85 text-white text-[10px] font-extrabold">
+                <span className="px-1.5 py-0.5 rounded bg-[#111820]/90 text-white text-[10px] font-extrabold">
                     {unitMeta.short}
                 </span>
-                {unitMeta.ticksKmh.map((kmh) => {
+                {unitMeta.ticksKmh.map((kmh, idx) => {
                     const tickVal = convertWindSpeedFromMs(kmh / 3.6, windUnit).intFormatted;
+                    const suffix = idx === unitMeta.ticksKmh.length - 1 ? '+' : '';
                     return (
                         <span
                             key={kmh}
-                            className="px-1.5 py-0.5 rounded-full bg-[#111820]/85 text-white text-[10px] font-extrabold leading-none font-mono"
+                            className="px-1.5 py-0.5 rounded-full bg-[#111820]/90 text-white text-[10px] font-extrabold leading-none font-mono"
                         >
-                            {tickVal}
+                            {tickVal}{suffix}
                         </span>
                     );
                 })}
@@ -199,21 +203,26 @@ export function WindVelocityLegend({
 
             {/* Baris Pembacaan Koordinat DMS & Kecepatan Kursor Langsung */}
             <div className="mt-1.5 text-[11px] text-center font-medium text-[#F8FAFC] truncate">
-                {hoverInfo && convertedHover ? (
-                    <span>
+                {hoverInfo && convertedHover && hoverBadge ? (
+                    <span className="inline-flex items-center gap-1.5">
                         <span className="font-mono text-[#E2E8F0]">{formatDmsCoord(hoverInfo.lat, hoverInfo.lng)}</span>
-                        {'  |  '}
+                        <span className="text-white/40">|</span>
                         <strong className="font-bold">
                             {windMode === 'gust' ? 'Hembusan:' : 'Kecepatan:'}
-                        </strong>{' '}
-                        <span className="font-mono font-bold text-[#7CE6D8]">
+                        </strong>
+                        <span
+                            className="px-1.5 py-0.5 rounded font-mono font-extrabold text-[10.5px]"
+                            style={{ backgroundColor: hoverBadge.bg, color: hoverBadge.text }}
+                        >
                             {convertedHover.formatted} {convertedHover.unitLabel}
-                        </span>{' '}
-                        ({hoverInfo.fromShort} ke {hoverInfo.toShort}, {hoverInfo.fromDeg.toFixed(0)}°)
+                        </span>
+                        <span className="text-[#E2E8F0]">
+                            ({hoverInfo.fromShort} ke {hoverInfo.toShort}, {hoverInfo.fromDeg.toFixed(0)}°)
+                        </span>
                     </span>
                 ) : (
                     <span className="text-[#E2E8F0]">
-                        Arahkan kursor atau klik titik mana saja di peta untuk detail kecepatan &amp; hembusan angin
+                        Warna garis mengikuti kecepatan angin: biru pelan, hijau sedang, kuning-merah kencang
                     </span>
                 )}
             </div>

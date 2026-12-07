@@ -1,5 +1,10 @@
 import React, { useEffect, useRef } from 'react';
-import { interpolateWindAtLatLng, sampleZoomEarthRgb } from '@/Lib/wind';
+import {
+    WIND_SPEED_BUCKETS,
+    getWindSpeedBucketIndex,
+    interpolateWindAtLatLng,
+    sampleZoomEarthRgb,
+} from '@/Lib/wind';
 
 const HEATMAP_W = 140;
 const HEATMAP_H = 90;
@@ -7,13 +12,13 @@ const VIEWPORT_COLS = 44;
 const VIEWPORT_ROWS = 28;
 const MAX_PARTICLE_AGE = 85;
 const FRAME_INTERVAL_MS = 50;
-const FADE_FILL_STYLE = 'rgba(0, 0, 0, 0.95)';
+const FADE_FILL_STYLE = 'rgba(0, 0, 0, 0.94)';
 
 /**
- * Kanvas Berlapis Ganda Bergaya Zoom Earth:
- * 1. Lapisan Bawah (Heatmap Kecepatan / Hembusan Angin): gradasi warna ungu -> biru -> toska -> kuning -> merah
- *    yang diinterpolasi secara halus dari grid Open-Meteo sehingga kecepatan angin langsung terlihat di seluruh peta.
- * 2. Lapisan Atas (White Streamline Animation): ribuan jejak partikel putih mengalir mengikuti arah vektor angin.
+ * Kanvas Berlapis Ganda Kecepatan & Arah Angin:
+ * 1. Lapisan Bawah (Heatmap Kecepatan / Hembusan Angin halus): memberi tint warna bidang angin sesuai skala legenda.
+ * 2. Lapisan Atas (Multi-Color Speed Streamline Animation): ribuan partikel angin yang setiap garisnya diwarnai
+ *    langsung berdasarkan kecepatan lokalnya (biru -> sian -> hijau -> limau -> kuning -> oranye -> merah).
  */
 export function WindStreamlineCanvas({
     mapInstance = null,
@@ -21,13 +26,15 @@ export function WindStreamlineCanvas({
     windGrid = null,
     active = false,
     paused = false,
+    isDarkBasemap = true,
     windMode = 'gust',
 }) {
     const heatmapCanvasRef = useRef(null);
     const streamlineCanvasRef = useRef(null);
     const pausedRef = useRef(paused);
     const windModeRef = useRef(windMode);
-    const controlsRef = useRef({ start: () => {}, stop: () => {}, redrawHeatmap: () => {} });
+    const isDarkBasemapRef = useRef(isDarkBasemap);
+    const controlsRef = useRef({ start: () => {}, stop: () => {}, refreshMode: () => {} });
 
     useEffect(() => {
         pausedRef.current = paused;
@@ -40,8 +47,13 @@ export function WindStreamlineCanvas({
 
     useEffect(() => {
         windModeRef.current = windMode;
-        controlsRef.current.redrawHeatmap();
+        controlsRef.current.refreshMode();
     }, [windMode]);
+
+    useEffect(() => {
+        isDarkBasemapRef.current = isDarkBasemap;
+        controlsRef.current.refreshMode();
+    }, [isDarkBasemap]);
 
     useEffect(() => {
         const heatCanvas = heatmapCanvasRef.current;
@@ -83,9 +95,12 @@ export function WindStreamlineCanvas({
         let lastDrawTs = 0;
 
         const stride = VIEWPORT_COLS + 1;
-        const fieldDx = new Float32Array((VIEWPORT_COLS + 1) * (VIEWPORT_ROWS + 1));
-        const fieldDy = new Float32Array((VIEWPORT_COLS + 1) * (VIEWPORT_ROWS + 1));
-        const fieldValid = new Uint8Array((VIEWPORT_COLS + 1) * (VIEWPORT_ROWS + 1));
+        const gridLen = (VIEWPORT_COLS + 1) * (VIEWPORT_ROWS + 1);
+        const fieldDx = new Float32Array(gridLen);
+        const fieldDy = new Float32Array(gridLen);
+        const fieldSpeedKmh = new Float32Array(gridLen);
+        const fieldValid = new Uint8Array(gridLen);
+        const colorBuckets = WIND_SPEED_BUCKETS.map(() => []);
         let particles = [];
 
         const renderHeatmapOverlay = () => {
@@ -128,6 +143,7 @@ export function WindStreamlineCanvas({
 
             const zoom = mapInstance.getZoom() || 5;
             const pxScale = 0.62 * Math.pow(1.05, Math.max(-1, Math.min(6, zoom - 5)));
+            const useGust = windModeRef.current === 'gust';
 
             for (let gy = 0; gy <= VIEWPORT_ROWS; gy++) {
                 const py = (gy / VIEWPORT_ROWS) * height;
@@ -140,10 +156,12 @@ export function WindStreamlineCanvas({
                     if (!sample) {
                         fieldDx[idx] = 0;
                         fieldDy[idx] = 0;
+                        fieldSpeedKmh[idx] = 0;
                         fieldValid[idx] = 0;
                     } else {
                         fieldDx[idx] = sample.u * pxScale;
                         fieldDy[idx] = -sample.v * pxScale;
+                        fieldSpeedKmh[idx] = useGust ? sample.gustKmh : sample.speedKmh;
                         fieldValid[idx] = 1;
                     }
                 }
@@ -178,7 +196,11 @@ export function WindStreamlineCanvas({
             const dy1 = fieldDy[i01] + (fieldDy[i11] - fieldDy[i01]) * fx;
             const vy = dy0 + (dy1 - dy0) * fy;
 
-            return { vx, vy };
+            const sp0 = fieldSpeedKmh[i00] + (fieldSpeedKmh[i10] - fieldSpeedKmh[i00]) * fx;
+            const sp1 = fieldSpeedKmh[i01] + (fieldSpeedKmh[i11] - fieldSpeedKmh[i01]) * fx;
+            const speedKmh = sp0 + (sp1 - sp0) * fy;
+
+            return { vx, vy, speedKmh };
         };
 
         const randomizeParticle = (p, randomAge = false) => {
@@ -217,6 +239,10 @@ export function WindStreamlineCanvas({
         const evolveAndDrawStep = () => {
             if (width <= 0 || height <= 0) return;
 
+            for (let b = 0; b < colorBuckets.length; b++) {
+                colorBuckets[b].length = 0;
+            }
+
             for (let i = 0; i < particles.length; i++) {
                 const p = particles[i];
                 if (p.age >= MAX_PARTICLE_AGE) {
@@ -250,6 +276,7 @@ export function WindStreamlineCanvas({
                     p.yt = yt;
                     p.valid = true;
                     p.age += 1;
+                    colorBuckets[getWindSpeedBucketIndex(s.speedKmh)].push(p);
                 }
             }
 
@@ -259,22 +286,28 @@ export function WindStreamlineCanvas({
             streamCtx.fillStyle = FADE_FILL_STYLE;
             streamCtx.fillRect(0, 0, width, height);
 
-            // Garis streamline putih bersih dengan bayangan halus seperti Zoom Earth
+            // Gambar partikel per kelompok warna kecepatan angin (7 kali stroke per frame agar tetap 60 FPS).
             streamCtx.globalCompositeOperation = 'source-over';
-            streamCtx.beginPath();
-            for (let i = 0; i < particles.length; i++) {
-                const p = particles[i];
-                if (!p.valid) continue;
-                streamCtx.moveTo(p.x, p.y);
-                streamCtx.lineTo(p.xt, p.yt);
-                p.x = p.xt;
-                p.y = p.yt;
-            }
-
-            streamCtx.strokeStyle = 'rgba(255, 255, 255, 0.86)';
-            streamCtx.lineWidth = 1.25;
             streamCtx.lineCap = 'round';
-            streamCtx.stroke();
+            const darkMode = isDarkBasemapRef.current;
+
+            for (let b = 0; b < colorBuckets.length; b++) {
+                const list = colorBuckets[b];
+                if (list.length === 0) continue;
+
+                const bucket = WIND_SPEED_BUCKETS[b];
+                streamCtx.beginPath();
+                for (let j = 0; j < list.length; j++) {
+                    const p = list[j];
+                    streamCtx.moveTo(p.x, p.y);
+                    streamCtx.lineTo(p.xt, p.yt);
+                    p.x = p.xt;
+                    p.y = p.yt;
+                }
+                streamCtx.strokeStyle = darkMode ? bucket.darkStroke : bucket.lightStroke;
+                streamCtx.lineWidth = bucket.lineWidth;
+                streamCtx.stroke();
+            }
         };
 
         const syncViewportAndRestart = () => {
@@ -344,10 +377,22 @@ export function WindStreamlineCanvas({
             }
         };
 
+        const refreshMode = () => {
+            if (width <= 0 || height <= 0) return;
+            renderHeatmapOverlay();
+            buildViewportField();
+            streamCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            streamCtx.clearRect(0, 0, width, height);
+            const warmUpSteps = pausedRef.current ? 32 : 10;
+            for (let s = 0; s < warmUpSteps; s++) {
+                evolveAndDrawStep();
+            }
+        };
+
         controlsRef.current = {
             start: startLoop,
             stop: stopLoop,
-            redrawHeatmap: renderHeatmapOverlay,
+            refreshMode,
         };
 
         const onInteractionStart = () => {
@@ -385,7 +430,7 @@ export function WindStreamlineCanvas({
 
         return () => {
             stopLoop();
-            controlsRef.current = { start: () => {}, stop: () => {}, redrawHeatmap: () => {} };
+            controlsRef.current = { start: () => {}, stop: () => {}, refreshMode: () => {} };
             mapInstance.off('movestart', onInteractionStart);
             mapInstance.off('zoomstart', onInteractionStart);
             mapInstance.off('moveend', onInteractionEnd);
@@ -402,12 +447,16 @@ export function WindStreamlineCanvas({
             <canvas
                 ref={heatmapCanvasRef}
                 className="absolute inset-0 w-full h-full pointer-events-none"
-                style={{ opacity: 0.48 }}
+                style={{ opacity: 0.24 }}
             />
             <canvas
                 ref={streamlineCanvasRef}
                 className="absolute inset-0 w-full h-full pointer-events-none"
-                style={{ filter: 'drop-shadow(0 1px 2px rgba(15, 23, 42, 0.55))' }}
+                style={{
+                    filter: isDarkBasemap
+                        ? 'drop-shadow(0 0 2px rgba(15, 23, 42, 0.72))'
+                        : 'drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.85))',
+                }}
             />
         </div>
     );

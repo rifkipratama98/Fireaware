@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\AirQualityReading;
 use App\Models\AirQualityStation;
-use App\Models\Hotspot;
 use App\Models\Province;
 use App\Services\AirQuality\AirQualityCategory;
 use App\Services\AirQuality\AirQualityService;
@@ -182,30 +181,6 @@ class AirQualityController extends Controller
             ?? AirQualityReading::query()->max('measured_at');
         $syncHealth = $this->airQuality->getSyncHealth($lastSyncedAt);
 
-        // Hanya tampilkan titik panas 7 hari terakhir agar hotspot historis lama tidak tampak seperti api aktif.
-        $hotspotWindowDays = 7;
-        $provinceNames = $provinces->pluck('name', 'id');
-        $latestHotspotAt = Hotspot::query()->max('detected_at');
-
-        $mapHotspots = Hotspot::query()
-            ->select(['id', 'province_id', 'latitude', 'longitude', 'confidence', 'frp', 'source', 'sensor', 'city', 'detected_at'])
-            ->where('detected_at', '>=', now()->subDays($hotspotWindowDays))
-            ->orderByDesc('detected_at')
-            ->limit(1000)
-            ->get()
-            ->map(fn (Hotspot $h) => [
-                'id' => $h->id,
-                'lat' => (float) $h->latitude,
-                'lng' => (float) $h->longitude,
-                'confidence' => $h->confidence,
-                'frp' => $h->frp,
-                'source' => $h->source,
-                'sensor' => $h->sensor,
-                'city' => $h->city,
-                'province' => $provinceNames[$h->province_id] ?? 'Indonesia',
-                'detected_at' => $h->detected_at?->toIso8601String(),
-            ]);
-
         $initialWind = ($activeStation && $activeStation->latitude !== null && $activeStation->longitude !== null)
             ? $this->windService->getCachedPointWind((float) $activeStation->latitude, (float) $activeStation->longitude)
             : null;
@@ -229,12 +204,6 @@ class AirQualityController extends Controller
                 ] : null,
             ])->values(),
             'mapStations' => $mapStations,
-            'mapHotspots' => $mapHotspots,
-            'hotspotMeta' => [
-                'window_days' => $hotspotWindowDays,
-                'recent_count' => $mapHotspots->count(),
-                'latest_detected_at' => $latestHotspotAt ? Carbon::parse($latestHotspotAt)->toIso8601String() : null,
-            ],
             'activeStation' => $activeStation ? [
                 'id' => $activeStation->id,
                 'name' => $activeStation->name,

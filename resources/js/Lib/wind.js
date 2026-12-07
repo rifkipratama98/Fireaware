@@ -2,19 +2,112 @@ const pointWindCache = new Map();
 let indonesiaGridCache = null;
 
 /**
- * Titik warna heatmap & skala legenda angin mengikuti referensi Zoom Earth (dalam km/jam).
+ * 7 Tingkatan Warna Kecepatan / Hembusan Angin (km/jam) yang dikalibrasi untuk angin tropis Indonesia:
+ * Sumber tunggal untuk warna garis animasi streamline, heatmap latar, lencana kota, dan legenda.
+ */
+export const WIND_SPEED_BUCKETS = [
+    {
+        maxKmh: 8,
+        label: 'Tenang',
+        darkStroke: '#60A5FA',
+        lightStroke: '#2563EB',
+        lineWidth: 1.5,
+        badgeBg: '#93C5FD',
+        badgeText: '#111820',
+        rgb: [78, 126, 208],
+    },
+    {
+        maxKmh: 15,
+        label: 'Pelan',
+        darkStroke: '#22D3EE',
+        lightStroke: '#0891B2',
+        lineWidth: 1.65,
+        badgeBg: '#67E8F9',
+        badgeText: '#111820',
+        rgb: [34, 211, 238],
+    },
+    {
+        maxKmh: 24,
+        label: 'Sedang',
+        darkStroke: '#34D399',
+        lightStroke: '#059669',
+        lineWidth: 1.8,
+        badgeBg: '#6EE7B7',
+        badgeText: '#111820',
+        rgb: [52, 211, 153],
+    },
+    {
+        maxKmh: 35,
+        label: 'Cukup Kencang',
+        darkStroke: '#BEF264',
+        lightStroke: '#65A30D',
+        lineWidth: 1.95,
+        badgeBg: '#D9F99D',
+        badgeText: '#111820',
+        rgb: [190, 242, 100],
+    },
+    {
+        maxKmh: 48,
+        label: 'Kencang',
+        darkStroke: '#FACC15',
+        lightStroke: '#CA8A04',
+        lineWidth: 2.1,
+        badgeBg: '#FDE047',
+        badgeText: '#111820',
+        rgb: [250, 204, 21],
+    },
+    {
+        maxKmh: 60,
+        label: 'Sangat Kencang',
+        darkStroke: '#FB923C',
+        lightStroke: '#EA580C',
+        lineWidth: 2.25,
+        badgeBg: '#FDBA74',
+        badgeText: '#111820',
+        rgb: [251, 146, 60],
+    },
+    {
+        maxKmh: Infinity,
+        label: 'Ekstrem',
+        darkStroke: '#F87171',
+        lightStroke: '#DC2626',
+        lineWidth: 2.45,
+        badgeBg: '#FCA5A5',
+        badgeText: '#111820',
+        rgb: [239, 68, 68],
+    },
+];
+
+export const WIND_GRADIENT_CSS =
+    'linear-gradient(90deg, #4E7ED0 0%, #22D3EE 17%, #34D399 34%, #BEF264 52%, #FACC15 69%, #FB923C 85%, #EF4444 100%)';
+
+/**
+ * Titik warna heatmap & skala legenda angin (km/jam) selaras dengan WIND_SPEED_BUCKETS.
  */
 export const ZOOM_EARTH_COLOR_STOPS = [
-    { kmh: 0, r: 91, g: 70, b: 168, badgeBg: '#A5B4FC', badgeText: '#111820' },    // Deep Indigo / Violet
-    { kmh: 12, r: 78, g: 126, b: 208, badgeBg: '#73A4E8', badgeText: '#111820' },  // Slate / Royal Blue
-    { kmh: 25, r: 92, g: 196, b: 204, badgeBg: '#7CE6D8', badgeText: '#111820' },  // Cyan
-    { kmh: 35, r: 108, g: 212, b: 188, badgeBg: '#86EFAC', badgeText: '#111820' }, // Turquoise-Green
-    { kmh: 50, r: 210, g: 224, b: 98, badgeBg: '#D9F99D', badgeText: '#111820' },  // Lime-Yellow
-    { kmh: 65, r: 245, g: 192, b: 70, badgeBg: '#FDE047', badgeText: '#111820' },  // Amber-Yellow
-    { kmh: 90, r: 235, g: 85, b: 70, badgeBg: '#FCA5A5', badgeText: '#111820' },   // Coral Red
-    { kmh: 120, r: 185, g: 42, b: 68, badgeBg: '#FECDD3', badgeText: '#111820' },  // Crimson
-    { kmh: 150, r: 115, g: 28, b: 112, badgeBg: '#F5D0FE', badgeText: '#111820' }, // Dark Magenta
+    { kmh: 0, r: 78, g: 126, b: 208 },   // Biru Tenang
+    { kmh: 8, r: 34, g: 211, b: 238 },   // Sian Pelan
+    { kmh: 15, r: 52, g: 211, b: 153 },  // Hijau Zamrud Sedang
+    { kmh: 24, r: 190, g: 242, b: 100 }, // Limau Cukup Kencang
+    { kmh: 35, r: 250, g: 204, b: 21 },  // Kuning Emas Kencang
+    { kmh: 48, r: 251, g: 146, b: 60 },  // Oranye Sangat Kencang
+    { kmh: 60, r: 239, g: 68, b: 68 },   // Merah Ekstrem
+    { kmh: 85, r: 192, g: 38, b: 211 },  // Magenta Badai
 ];
+
+export function getWindSpeedBucketIndex(speedKmh) {
+    const val = Math.max(0, Number(speedKmh) || 0);
+    for (let i = 0; i < WIND_SPEED_BUCKETS.length; i++) {
+        if (val < WIND_SPEED_BUCKETS[i].maxKmh) {
+            return i;
+        }
+    }
+    return WIND_SPEED_BUCKETS.length - 1;
+}
+
+export function getWindSpeedBucket(speedKmh) {
+    return WIND_SPEED_BUCKETS[getWindSpeedBucketIndex(speedKmh)];
+}
 
 /**
  * 18 Kota Utama Nusantara yang tersebar merata untuk menampilkan badge angka kecepatan & arah angin
@@ -42,10 +135,10 @@ export const INDONESIA_WIND_CITIES = [
 ];
 
 export const WIND_UNITS = [
-    { key: 'kmh', label: 'km/jam', short: 'km/j', ticksKmh: [0, 15, 30, 45, 60, 90, 120] },
-    { key: 'ms', label: 'm/s', short: 'm/s', ticksKmh: [0, 18, 36, 54, 72, 108, 144] },
-    { key: 'kt', label: 'knots', short: 'kt', ticksKmh: [0, 18.52, 37.04, 55.56, 74.08, 111.12, 148.16] },
-    { key: 'bft', label: 'Bft', short: 'Bft', ticksKmh: [0, 11, 28, 49, 74, 102, 118] },
+    { key: 'kmh', label: 'km/jam', short: 'km/j', ticksKmh: [0, 8, 15, 24, 35, 48, 60] },
+    { key: 'ms', label: 'm/s', short: 'm/s', ticksKmh: [0, 8, 15, 24, 35, 48, 60] },
+    { key: 'kt', label: 'knots', short: 'kt', ticksKmh: [0, 8, 15, 24, 35, 48, 60] },
+    { key: 'bft', label: 'Bft', short: 'Bft', ticksKmh: [0, 8, 15, 24, 35, 48, 60] },
 ];
 
 export function convertWindSpeedFromMs(speedMs, unitKey = 'kmh') {
@@ -100,16 +193,11 @@ export function sampleZoomEarthRgb(speedKmh) {
 }
 
 /**
- * Warna kapsul angka kota ("Values" badge) berkontras tinggi WCAG AA (#111820 di atas warna pastel terang).
+ * Warna kapsul angka kota ("Values" badge) berkontras tinggi WCAG AA (#111820 di atas warna kecepatan angin).
  */
 export function getCityBadgeColors(speedKmh) {
-    const val = Math.max(0, Number(speedKmh) || 0);
-    if (val < 12) return { bg: '#73A4E8', text: '#111820' }; // 7.72:1
-    if (val < 24) return { bg: '#7CE6D8', text: '#111820' }; // 12.88:1
-    if (val < 36) return { bg: '#86EFAC', text: '#111820' }; // 13.78:1
-    if (val < 50) return { bg: '#D9F99D', text: '#111820' }; // 16.59:1
-    if (val < 70) return { bg: '#FDE047', text: '#111820' }; // 14.92:1
-    return { bg: '#FCA5A5', text: '#111820' };               // 9.75:1
+    const bucket = getWindSpeedBucket(speedKmh);
+    return { bg: bucket.badgeBg, text: bucket.badgeText };
 }
 
 const COMPASS_FULL = [

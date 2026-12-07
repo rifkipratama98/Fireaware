@@ -24,6 +24,7 @@ import {
 } from '@/Lib/ispu';
 import {
     INDONESIA_WIND_CITIES,
+    WIND_GRADIENT_CSS,
     WIND_UNITS,
     convertWindSpeedFromMs,
     fetchIndonesiaWindGrid,
@@ -40,6 +41,25 @@ import { ErrorState } from '@/Components/ErrorState';
 import { cn } from '@/Lib/utils';
 
 const MAX_MAP_ZOOM = 18;
+const INDONESIA_CENTER = [-2.2, 118.0];
+// Batas ketat Nusantara (Sabang-Merauke, Miangas-Pulau Rote) agar zoom out tidak melebar keluar Indonesia.
+const INDONESIA_FIT_BOUNDS = [
+    [-11.2, 94.8],
+    [6.2, 141.2],
+];
+const INDONESIA_MAX_BOUNDS = [
+    [-11.8, 94.2],
+    [6.8, 141.8],
+];
+
+function computeIndonesiaMinZoom(map, L) {
+    const size = map.getSize();
+    const fitBounds = L.latLngBounds(INDONESIA_FIT_BOUNDS[0], INDONESIA_FIT_BOUNDS[1]);
+    const fitZoom = map.getBoundsZoom(fitBounds, false, L.point(6, 6));
+    const floor = size.x < 640 ? 4.25 : 4.75;
+    const clamped = Math.max(fitZoom, floor);
+    return Math.min(6, Math.ceil(clamped * 4) / 4);
+}
 
 const BASEMAP_CONFIGS = {
     satellite: {
@@ -83,7 +103,7 @@ const BASEMAP_CONFIGS = {
 };
 
 const QUICK_REGIONS = [
-    { name: 'Seluruh Indonesia', center: [-1.5, 117.8], zoom: 5 },
+    { name: 'Seluruh Indonesia', center: INDONESIA_CENTER, zoom: null, fitIndonesia: true },
     { name: 'Sumatera', center: [-0.5, 102.5], zoom: 6 },
     { name: 'Kalimantan', center: [-1.2, 113.8], zoom: 6 },
     { name: 'Jawa & Bali', center: [-7.2, 110.8], zoom: 7 },
@@ -108,6 +128,7 @@ export default function UnifiedIndonesiaMap({
     const mapInstanceRef = useRef(null);
     const tileGroupRef = useRef(null);
     const LRef = useRef(null);
+    const minZoomLimitRef = useRef(4.75);
 
     const ispuClusterLayerRef = useRef(null);
     const fireMarkersLayerRef = useRef(null);
@@ -154,6 +175,7 @@ export default function UnifiedIndonesiaMap({
     const [isMapReady, setIsMapReady] = useState(false);
     const [mapError, setMapError] = useState(null);
     const [retryCounter, setRetryCounter] = useState(0);
+    const [zoomState, setZoomState] = useState({ current: 4.75, min: 4.75 });
 
     // Normalisasi stasiun riil tanpa angka fallback rekaan.
     const allStations = useMemo(() => {
@@ -253,6 +275,7 @@ export default function UnifiedIndonesiaMap({
                 attribution: config.attribution,
                 maxNativeZoom: config.maxNativeZoom,
                 maxZoom: config.maxZoom,
+                noWrap: true,
             }),
         ];
 
@@ -262,6 +285,7 @@ export default function UnifiedIndonesiaMap({
                     maxNativeZoom: config.labelsMaxNativeZoom ?? config.maxNativeZoom,
                     maxZoom: config.maxZoom,
                     opacity: 0.95,
+                    noWrap: true,
                 })
             );
         }
@@ -293,22 +317,43 @@ export default function UnifiedIndonesiaMap({
                 if (!isMounted || !mapContainerRef.current) return;
                 LRef.current = L;
 
-                const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-
-                const indonesiaBounds = L.latLngBounds(
-                    L.latLng(-11.5, 94.0),
-                    L.latLng(7.0, 142.0)
+                const indonesiaMaxBounds = L.latLngBounds(
+                    L.latLng(INDONESIA_MAX_BOUNDS[0][0], INDONESIA_MAX_BOUNDS[0][1]),
+                    L.latLng(INDONESIA_MAX_BOUNDS[1][0], INDONESIA_MAX_BOUNDS[1][1])
                 );
 
                 const map = L.map(mapContainerRef.current, {
-                    center: [-1.5, 117.8],
-                    zoom: isMobile ? 4 : 5,
-                    minZoom: 4,
+                    center: INDONESIA_CENTER,
+                    zoom: 5,
+                    minZoom: 4.25,
                     maxZoom: MAX_MAP_ZOOM,
-                    maxBounds: indonesiaBounds,
-                    maxBoundsViscosity: 0.85,
+                    zoomSnap: 0.25,
+                    zoomDelta: 0.5,
+                    wheelPxPerZoomLevel: 90,
+                    maxBounds: indonesiaMaxBounds,
+                    maxBoundsViscosity: 1.0,
+                    bounceAtZoomLimits: false,
                     zoomControl: false,
                     attributionControl: true,
+                });
+
+                const syncIndonesiaMinZoom = (resetToMin = false) => {
+                    const nextMin = computeIndonesiaMinZoom(map, L);
+                    minZoomLimitRef.current = nextMin;
+                    map.setMinZoom(nextMin);
+                    if (resetToMin || map.getZoom() < nextMin) {
+                        map.setView(INDONESIA_CENTER, nextMin, { animate: false });
+                    }
+                    setZoomState({ current: map.getZoom(), min: nextMin });
+                };
+
+                syncIndonesiaMinZoom(true);
+
+                map.on('zoomend', () => {
+                    setZoomState((prev) => ({ ...prev, current: map.getZoom() }));
+                });
+                map.on('resize', () => {
+                    syncIndonesiaMinZoom(false);
                 });
 
                 mapInstanceRef.current = map;
@@ -431,8 +476,7 @@ export default function UnifiedIndonesiaMap({
         }
 
         if (!activeProvince && !activeStation) {
-            const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-            map.flyTo([-1.5, 117.8], isMobile ? 4 : 5, { duration: 0.8 });
+            map.flyTo(INDONESIA_CENTER, minZoomLimitRef.current, { duration: 0.8 });
         }
     }, [activeProvince, activeStation, isMapReady]);
 
@@ -574,7 +618,7 @@ export default function UnifiedIndonesiaMap({
 
             const marker = L.marker([city.lat, city.lng], {
                 icon: cityIcon,
-                title: `${city.name}: ${conv.formatted} ${conv.unitLabel} (Hembusan ${Math.round(sample.gustKmh)} km/jam, arah dari ${sample.cardinalId})`,
+                title: `${city.name}: ${conv.formatted} ${conv.unitLabel} (Hembusan ${Math.round(sample.gustKmh)} km/jam, arah dari ${sample.fromCompass})`,
                 zIndexOffset: 380,
             });
 
@@ -803,7 +847,8 @@ export default function UnifiedIndonesiaMap({
         setQuickRegion(regionName);
         const reg = QUICK_REGIONS.find((r) => r.name === regionName);
         if (reg && mapInstanceRef.current) {
-            mapInstanceRef.current.flyTo(reg.center, reg.zoom, { duration: 1 });
+            const targetZoom = reg.fitIndonesia ? minZoomLimitRef.current : Math.max(reg.zoom, minZoomLimitRef.current);
+            mapInstanceRef.current.flyTo(reg.center, targetZoom, { duration: 1 });
         }
     };
 
@@ -823,8 +868,7 @@ export default function UnifiedIndonesiaMap({
         setQuickRegion('Seluruh Indonesia');
         setSelectedItem(null);
         if (!mapInstanceRef.current) return;
-        const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-        mapInstanceRef.current.flyTo([-1.5, 117.8], isMobile ? 4 : 5, { duration: 0.9 });
+        mapInstanceRef.current.flyTo(INDONESIA_CENTER, minZoomLimitRef.current, { duration: 0.9 });
     };
 
     const handleToggleFullscreen = () => {
@@ -1129,18 +1173,24 @@ export default function UnifiedIndonesiaMap({
                     <button
                         type="button"
                         onClick={handleZoomIn}
+                        disabled={zoomState.current >= MAX_MAP_ZOOM - 0.01}
                         aria-label="Perbesar peta"
                         title="Perbesar"
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center hover:bg-[#F3F4F6] transition-colors border-b border-[#E5E7EB] text-[#1E242B] cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E242B]"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center hover:bg-[#F3F4F6] transition-colors border-b border-[#E5E7EB] text-[#1E242B] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E242B]"
                     >
                         <Plus className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <button
                         type="button"
                         onClick={handleZoomOut}
+                        disabled={zoomState.current <= zoomState.min + 0.01}
                         aria-label="Perkecil peta"
-                        title="Perkecil"
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center hover:bg-[#F3F4F6] transition-colors text-[#1E242B] cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E242B]"
+                        title={
+                            zoomState.current <= zoomState.min + 0.01
+                                ? 'Batas maksimal zoom keluar wilayah Indonesia'
+                                : 'Perkecil'
+                        }
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center hover:bg-[#F3F4F6] transition-colors text-[#1E242B] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E242B]"
                     >
                         <Minus className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -1319,7 +1369,8 @@ export default function UnifiedIndonesiaMap({
                             const w = selectedItem.data;
                             const baseConv = convertWindSpeedFromMs(w.speedMs ?? 0, windUnit);
                             const gustConv = convertWindSpeedFromMs(w.gustMs ?? w.speedMs ?? 0, windUnit);
-                            const badge = getCityBadgeColors(w.gustKmh ?? w.speedKmh ?? 0);
+                            const baseBadge = getCityBadgeColors(w.speedKmh ?? 0);
+                            const gustBadge = getCityBadgeColors(w.gustKmh ?? w.speedKmh ?? 0);
                             return (
                                 <div>
                                     {/* Bar Rentang Kecepatan Rata-rata -> Hembusan (Gusts) Bergaya Zoom Earth */}
@@ -1331,20 +1382,17 @@ export default function UnifiedIndonesiaMap({
                                         <div className="flex items-center gap-2">
                                             <span
                                                 className="px-2 py-1 rounded-md font-mono font-extrabold text-xs shrink-0"
-                                                style={{ backgroundColor: badge.bg, color: badge.text }}
+                                                style={{ backgroundColor: baseBadge.bg, color: baseBadge.text }}
                                             >
                                                 {baseConv.formatted}
                                             </span>
                                             <div
                                                 className="flex-1 h-2.5 rounded-full border border-white/20"
-                                                style={{
-                                                    background:
-                                                        'linear-gradient(90deg, #4E7ED0 0%, #6CD4BC 45%, #F5C046 80%, #EB5546 100%)',
-                                                }}
+                                                style={{ background: WIND_GRADIENT_CSS }}
                                             />
                                             <span
                                                 className="px-2 py-1 rounded-md font-mono font-extrabold text-xs shrink-0"
-                                                style={{ backgroundColor: badge.bg, color: badge.text }}
+                                                style={{ backgroundColor: gustBadge.bg, color: gustBadge.text }}
                                             >
                                                 {gustConv.formatted} {gustConv.unitLabel}
                                             </span>
@@ -1354,7 +1402,7 @@ export default function UnifiedIndonesiaMap({
                                         </div>
                                         <div className="mt-2 flex items-center justify-between text-[11px] text-[#E2E8F0]">
                                             <span>
-                                                Arah dari <strong className="text-white">{w.cardinalLongId} ({w.cardinalId}, {w.fromDeg}°)</strong>
+                                                Arah dari <strong className="text-white">{w.fromCompass} ({w.fromShort}, {Math.round(w.fromDeg ?? 0)}°)</strong>
                                             </span>
                                             <span className="font-mono text-[#7CE6D8]">
                                                 {w.lat.toFixed(3)}, {w.lng.toFixed(3)}
