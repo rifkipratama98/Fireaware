@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Informasi Wilayah — Admin FireAware Kalimantan')
+@section('title', 'Informasi Wilayah - Admin FireAware Indonesia')
 @section('page_title', 'Informasi Wilayah')
 
 @section('content')
@@ -12,21 +12,34 @@
                 <span class="text-muted">&bull;</span>
                 <span class="badge badge-status-published d-inline-flex align-items-center gap-1">
                     <i class="bi bi-shield-check"></i>
-                    <span>5/5 Provinsi Aktif Dipantau</span>
+                    @if ($isRegionalAdmin ?? false)
+                        <span>Wilayah Tugas: {{ $provinces->first()?->name ?? 'Provinsi' }}</span>
+                    @else
+                        <span>{{ $provinces->count() }} Provinsi Aktif Dipantau</span>
+                    @endif
                 </span>
             </div>
-            <h1 class="h4 mb-1 fw-bold text-dark">Pengelolaan Wilayah &amp; Telemetri Kalimantan</h1>
+            <h1 class="h4 mb-1 fw-bold text-dark">
+                {{ ($isRegionalAdmin ?? false) ? 'Pengelolaan Wilayah & Telemetri Provinsi' : 'Pengelolaan Wilayah & Telemetri Indonesia' }}
+            </h1>
             <p class="text-secondary small mb-0">
-                Pusat data cakupan 5 provinsi Pulau Kalimantan untuk pengawasan titik panas karhutla, jaringan sensor ISPU, dan rilis kebencanaan terpadu.
+                @if ($isRegionalAdmin ?? false)
+                    Pusat data wilayah provinsi Anda untuk pemantauan titik panas karhutla, jaringan sensor ISPU, dan pembaruan koordinat pusat wilayah.
+                @else
+                    Pusat data cakupan {{ $provinces->count() }} provinsi Indonesia untuk pengawasan titik panas karhutla, jaringan sensor ISPU, dan rilis kebencanaan terpadu.
+                @endif
             </p>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 rounded-3" data-bs-toggle="modal" data-bs-target="#createRegionModal">
-                <i class="bi bi-plus-lg"></i>
-                <span>Tambah Wilayah Baru</span>
-            </button>
-            <a href="{{ route('hotspot.map') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 rounded-3" target="_blank" rel="noopener">
-                <i class="bi bi-map"></i>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if (! ($isRegionalAdmin ?? false))
+                <button type="button" class="btn btn-primary btn-touch px-3 d-inline-flex align-items-center gap-1 rounded-3" data-bs-toggle="modal" data-bs-target="#createRegionModal">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    <span>Tambah Wilayah Baru</span>
+                </button>
+            @endif
+            <a href="{{ route('hotspot.map', ($isRegionalAdmin ?? false) && $provinces->first()?->slug ? ['provinsi' => $provinces->first()->slug] : []) }}"
+               class="btn btn-outline-secondary btn-touch px-3 d-inline-flex align-items-center gap-1 rounded-3" target="_blank" rel="noopener">
+                <i class="bi bi-map" aria-hidden="true"></i>
                 <span>Peta Spasial Publik</span>
             </a>
         </div>
@@ -37,19 +50,21 @@
         <div class="col-sm-6 col-lg-3">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary fs-5"><i class="bi bi-geo-alt"></i></span>
+                    <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-geo-alt"></i></span>
                     <div>
                         <div class="stat-value">{{ $totals['provinces'] }}</div>
                         <div class="stat-label">Provinsi Terdaftar</div>
                     </div>
                 </div>
-                <div class="stat-sub mt-2 text-muted small">Cakupan regional Pulau Kalimantan</div>
+                <div class="stat-sub mt-2 text-muted small">
+                    {{ ($isRegionalAdmin ?? false) ? 'Wilayah tugas ' . ($provinces->first()?->name ?? 'Provinsi') : 'Cakupan nasional seluruh Indonesia' }}
+                </div>
             </div>
         </div>
         <div class="col-sm-6 col-lg-3">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-danger bg-opacity-10 text-danger fs-5"><i class="bi bi-fire"></i></span>
+                    <span class="stat-icon bg-danger bg-opacity-10 text-danger fs-5" aria-hidden="true"><i class="bi bi-fire"></i></span>
                     <div>
                         <div class="stat-value text-danger">{{ number_format($totals['hotspots_7d']) }}</div>
                         <div class="stat-label">Titik Panas (7 Hari)</div>
@@ -61,7 +76,7 @@
         <div class="col-sm-6 col-lg-3">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary fs-5"><i class="bi bi-database"></i></span>
+                    <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-database"></i></span>
                     <div>
                         <div class="stat-value">{{ number_format($totals['hotspots_total']) }}</div>
                         <div class="stat-label">Total Arsip Hotspot</div>
@@ -73,7 +88,7 @@
         <div class="col-sm-6 col-lg-3">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary fs-5"><i class="bi bi-wind"></i></span>
+                    <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-wind"></i></span>
                     <div>
                         <div class="stat-value">{{ $totals['stations'] }}</div>
                         <div class="stat-label">Stasiun Sensor ISPU</div>
@@ -84,93 +99,182 @@
         </div>
     </div>
 
-    {{-- 3. Tata Letak Terstruktur 5 Provinsi Cakupan --}}
-    <div class="d-flex align-items-center justify-content-between mb-3">
-        <div>
-            <h2 class="h5 fw-bold mb-0 text-dark">Lima Provinsi Cakupan Sistem FireAware</h2>
-            <p class="text-secondary small mb-0">Jangkar geospasial observasi dan pengawasan karhutla di seluruh penjuru Kalimantan.</p>
-        </div>
-    </div>
-
-    <div class="row g-3 mb-4">
+    {{-- 3. Tata Letak Terstruktur Provinsi Cakupan --}}
+    @if ($isRegionalAdmin ?? false)
         @foreach ($provinces as $prov)
-            <div class="col-md-6 col-xl">
-                <div class="region-card shadow-xs">
+            <div class="command-hero-regional mb-4">
+                <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
                     <div>
-                        <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="region-code-badge">{{ $prov->code ?? 'KOD' }}</span>
-                            <span class="badge badge-status-published d-inline-flex align-items-center gap-1" style="font-size: 0.68rem;">
-                                <i class="bi bi-check-circle-fill"></i> Aktif
+                            <span class="badge bg-mist text-primary border border-soft px-2 py-1 fw-semibold">Posko Provinsi</span>
+                            <span class="badge badge-status-published d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Aktif Terpantau
                             </span>
                         </div>
-                        <h3 class="h6 fw-bold text-dark mb-2">{{ $prov->name }}</h3>
-                        
-                        <div class="d-flex flex-column gap-1 small mb-3">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <span class="text-secondary">Hotspot 7 Hari:</span>
-                                <span class="fw-bold {{ $prov->hotspots_7d_count > 0 ? 'text-danger' : 'text-dark' }}">
-                                    {{ number_format($prov->hotspots_7d_count) }} titik
-                                </span>
-                            </div>
-                            <div class="d-flex justify-content-between align-items-center">
-                                <span class="text-secondary">Stasiun Udara:</span>
-                                <span class="fw-semibold text-dark">{{ $prov->stations_count }} unit</span>
-                            </div>
-                            <div class="d-flex justify-content-between align-items-center">
-                                <span class="text-secondary">Warta Aktif:</span>
-                                <span class="fw-semibold text-dark">{{ $prov->active_announcements_count }} rilis</span>
-                            </div>
-                        </div>
+                        <h2 class="h4 fw-bold text-dark mb-1">{{ $prov->name }}</h2>
+                        <p class="small text-secondary mb-0">
+                            Koordinat Pusat Geografis:
+                            <span class="region-coord-chip ms-1">
+                                {{ $prov->center_lat ?? '-' }}, {{ $prov->center_lng ?? '-' }}
+                            </span>
+                        </p>
                     </div>
-
-                    <div class="pt-2 border-top border-soft">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="region-coord-chip" title="Koordinat Titik Tengah Wilayah">
-                                {{ number_format((float)$prov->center_lat, 2) }}, {{ number_format((float)$prov->center_lng, 2) }}
-                            </span>
-                            <div class="btn-action-group">
-                                <button type="button" class="btn-action btn-action-view"
-                                        title="Detail Wilayah"
-                                        data-detail-trigger
-                                        data-id="{{ $prov->id }}"
-                                        data-name="{{ $prov->name }}"
-                                        data-code="{{ $prov->code }}"
-                                        data-slug="{{ $prov->slug }}"
-                                        data-lat="{{ $prov->center_lat }}"
-                                        data-lng="{{ $prov->center_lng }}"
-                                        data-hotspots-7d="{{ $prov->hotspots_7d_count }}"
-                                        data-hotspots-total="{{ $prov->hotspots_total_count }}"
-                                        data-stations="{{ $prov->stations_count }}"
-                                        data-announcements="{{ $prov->active_announcements_count }}">
-                                    <i class="bi bi-eye"></i>
-                                </button>
-                                <button type="button" class="btn-action btn-action-edit"
-                                        title="Edit Koordinat Wilayah"
-                                        data-edit-trigger
-                                        data-id="{{ $prov->id }}"
-                                        data-name="{{ $prov->name }}"
-                                        data-code="{{ $prov->code }}"
-                                        data-lat="{{ $prov->center_lat }}"
-                                        data-lng="{{ $prov->center_lng }}"
-                                        data-update-url="{{ route('admin.regions.update', $prov) }}">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                            </div>
-                        </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                        <button type="button" class="btn btn-primary btn-touch px-3 rounded-3"
+                                data-edit-trigger
+                                data-id="{{ $prov->id }}"
+                                data-name="{{ $prov->name }}"
+                                data-code="{{ $prov->code }}"
+                                data-lat="{{ $prov->center_lat }}"
+                                data-lng="{{ $prov->center_lng }}"
+                                data-update-url="{{ route('admin.regions.update', $prov) }}">
+                            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
+                            <span>Perbarui Koordinat Wilayah</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-primary btn-touch px-3 rounded-3"
+                                data-detail-trigger
+                                data-id="{{ $prov->id }}"
+                                data-name="{{ $prov->name }}"
+                                data-code="{{ $prov->code }}"
+                                data-slug="{{ $prov->slug }}"
+                                data-lat="{{ $prov->center_lat }}"
+                                data-lng="{{ $prov->center_lng }}"
+                                data-hotspots-7d="{{ $prov->hotspots_7d_count }}"
+                                data-hotspots-total="{{ $prov->hotspots_total_count }}"
+                                data-stations="{{ $prov->stations_count }}"
+                                data-announcements="{{ $prov->active_announcements_count }}">
+                            <i class="bi bi-eye me-1" aria-hidden="true"></i>
+                            <span>Detail Wilayah</span>
+                        </button>
                     </div>
                 </div>
             </div>
         @endforeach
-    </div>
+    @else
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-0 text-dark">Daftar Provinsi Cakupan Sistem FireAware</h2>
+                <p class="text-secondary small mb-0">Jangkar geospasial observasi dan pengawasan karhutla di seluruh penjuru Indonesia.</p>
+            </div>
+            <span id="regionMatchCount" class="badge bg-mist text-primary border border-soft px-3 py-2 small" aria-live="polite">
+                Menampilkan {{ $provinces->count() }} dari {{ $provinces->count() }} provinsi
+            </span>
+        </div>
+
+        <search class="panel d-block p-3 mb-3" aria-label="Cari provinsi cakupan">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-9">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0 text-secondary" style="min-height: 44px;">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                        </span>
+                        <input type="search"
+                               id="regionSearchInput"
+                               class="form-control border-start-0 ps-0"
+                               style="min-height: 44px;"
+                               aria-label="Cari provinsi berdasarkan nama atau kode"
+                               placeholder="Cari provinsi berdasarkan nama atau kode (mis. Riau, KALBAR)...">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <button type="button" id="clearRegionSearch" class="btn btn-outline-secondary btn-touch w-100 rounded-3">
+                        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Reset Pencarian
+                    </button>
+                </div>
+            </div>
+        </search>
+
+        <div id="regionFilterEmpty" class="panel p-4 text-center mb-4 d-none" aria-live="polite">
+            <i class="bi bi-search fs-4 text-secondary d-block mb-2" aria-hidden="true"></i>
+            <p class="small text-secondary mb-0">Tidak ada provinsi yang cocok dengan kata kunci pencarian Anda.</p>
+        </div>
+
+        <div class="row g-3 mb-4" id="regionCardGrid">
+            @foreach ($provinces as $prov)
+                <div class="col-sm-6 col-lg-4 col-xl-3"
+                     data-region-card
+                     data-search-name="{{ strtolower($prov->name) }}"
+                     data-search-code="{{ strtolower($prov->code ?? '') }}">
+                    <div class="region-card shadow-xs">
+                        <div>
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="region-code-badge">{{ $prov->code ?? 'KOD' }}</span>
+                                <span class="badge badge-status-published d-inline-flex align-items-center gap-1" style="font-size: 0.68rem;">
+                                    <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Aktif
+                                </span>
+                            </div>
+                            <h3 class="h6 fw-bold text-dark mb-2">{{ $prov->name }}</h3>
+
+                            <div class="d-flex flex-column gap-1 small mb-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="text-secondary">Hotspot 7 Hari:</span>
+                                    <span class="fw-bold {{ $prov->hotspots_7d_count > 0 ? 'text-danger' : 'text-dark' }}">
+                                        {{ number_format($prov->hotspots_7d_count) }} titik
+                                    </span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="text-secondary">Stasiun Udara:</span>
+                                    <span class="fw-semibold text-dark">{{ $prov->stations_count }} unit</span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="text-secondary">Warta Aktif:</span>
+                                    <span class="fw-semibold text-dark">{{ $prov->active_announcements_count }} rilis</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-top border-soft">
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="region-coord-chip" title="Koordinat Titik Tengah Wilayah">
+                                    {{ number_format((float)$prov->center_lat, 2) }}, {{ number_format((float)$prov->center_lng, 2) }}
+                                </span>
+                                <div class="btn-action-group">
+                                    <button type="button" class="btn-action btn-action-view"
+                                            title="Detail Wilayah {{ $prov->name }}"
+                                            aria-label="Detail Wilayah {{ $prov->name }}"
+                                            data-detail-trigger
+                                            data-id="{{ $prov->id }}"
+                                            data-name="{{ $prov->name }}"
+                                            data-code="{{ $prov->code }}"
+                                            data-slug="{{ $prov->slug }}"
+                                            data-lat="{{ $prov->center_lat }}"
+                                            data-lng="{{ $prov->center_lng }}"
+                                            data-hotspots-7d="{{ $prov->hotspots_7d_count }}"
+                                            data-hotspots-total="{{ $prov->hotspots_total_count }}"
+                                            data-stations="{{ $prov->stations_count }}"
+                                            data-announcements="{{ $prov->active_announcements_count }}">
+                                        <i class="bi bi-eye" aria-hidden="true"></i>
+                                    </button>
+                                    <button type="button" class="btn-action btn-action-edit"
+                                            title="Edit Koordinat Wilayah {{ $prov->name }}"
+                                            aria-label="Edit Koordinat Wilayah {{ $prov->name }}"
+                                            data-edit-trigger
+                                            data-id="{{ $prov->id }}"
+                                            data-name="{{ $prov->name }}"
+                                            data-code="{{ $prov->code }}"
+                                            data-lat="{{ $prov->center_lat }}"
+                                            data-lng="{{ $prov->center_lng }}"
+                                            data-update-url="{{ route('admin.regions.update', $prov) }}">
+                                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    @endif
 
 
-    {{-- 4. Visual Peta Spasial Regional Kalimantan --}}
+    {{-- 4. Visual Peta Spasial Nasional Indonesia --}}
     <div class="panel p-3 p-md-4 mb-4">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
             <div>
                 <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
                     <i class="bi bi-map text-primary"></i>
-                    <span>Peta Jangkar Geospasial Provinsi Kalimantan</span>
+                    <span>Peta Jangkar Geospasial Provinsi Indonesia</span>
                 </h2>
                 <p class="text-secondary small mb-0">
                     Titik koordinat pusat geografis yang menjadi referensi agregasi data spasial titik panas satelit NASA FIRMS dan stasiun sensor kualitas udara.
@@ -180,45 +284,47 @@
                 <i class="bi bi-broadcast me-1"></i>Observasi Aktif
             </span>
         </div>
-        <div id="kalimantanRegionMap" class="regional-map-container shadow-xs"></div>
+        <div id="indonesiaRegionMap" class="regional-map-container shadow-xs"></div>
     </div>
 
     {{-- 5. Tabel Wilayah & Metrik Terkait --}}
     <div class="panel p-0 overflow-hidden mb-4">
         <div class="p-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div>
-                <h2 class="h6 fw-bold mb-0 text-dark">Daftar Provinsi &amp; Metrik Terkait</h2>
+                <h2 id="regions-table-heading" class="h6 fw-bold mb-0 text-dark">Daftar Provinsi &amp; Metrik Terkait</h2>
                 <span class="small text-secondary">Data spasial, telemetri satelit, dan stasiun pengukuran ISPU</span>
             </div>
             <span class="badge bg-mist text-primary border border-soft px-2 py-1 small">
-                <i class="bi bi-check2-circle me-1"></i>Data Spasial Aktual
+                <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Data Spasial Aktual
             </span>
         </div>
-        <div class="table-responsive">
+        <div tabindex="0" role="region" aria-labelledby="regions-table-heading" class="table-responsive">
             <table class="table table-hover mb-0 align-middle">
                 <thead class="bg-soft">
                     <tr>
-                        <th class="ps-3 py-3" style="min-width: 220px;">Provinsi</th>
-                        <th class="py-3" style="width: 130px;">Status</th>
-                        <th class="py-3" style="width: 150px;">Hotspot (7 Hari)</th>
-                        <th class="py-3" style="width: 140px;">Total Arsip</th>
-                        <th class="py-3" style="width: 130px;">Stasiun ISPU</th>
-                        <th class="py-3" style="width: 130px;">Warta Aktif</th>
-                        <th class="py-3" style="min-width: 160px;">Koordinat Pusat</th>
-                        <th class="py-3 pe-3 text-end" style="width: 120px;">Aksi</th>
+                        <th scope="col" class="ps-3 py-3" style="min-width: 220px;">Provinsi</th>
+                        <th scope="col" class="py-3" style="width: 130px;">Status</th>
+                        <th scope="col" class="py-3" style="width: 150px;">Hotspot (7 Hari)</th>
+                        <th scope="col" class="py-3" style="width: 140px;">Total Arsip</th>
+                        <th scope="col" class="py-3" style="width: 130px;">Stasiun ISPU</th>
+                        <th scope="col" class="py-3" style="width: 130px;">Warta Aktif</th>
+                        <th scope="col" class="py-3" style="min-width: 160px;">Koordinat Pusat</th>
+                        <th scope="col" class="py-3 pe-3 text-end" style="min-width: 156px;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($provinces as $prov)
-                        <tr>
-                            <td class="ps-3">
+                        <tr data-region-row
+                            data-search-name="{{ strtolower($prov->name) }}"
+                            data-search-code="{{ strtolower($prov->code ?? '') }}">
+                            <th scope="row" class="ps-3 fw-normal">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="badge bg-mist text-primary border border-soft fw-bold" style="font-size: 0.72rem;">
                                         {{ $prov->code ?? '-' }}
                                     </span>
                                     <span class="fw-semibold text-dark">{{ $prov->name }}</span>
                                 </div>
-                            </td>
+                            </th>
                             <td>
                                 <span class="badge badge-status-published d-inline-flex align-items-center gap-1">
                                     <i class="bi bi-check-circle-fill"></i> Aktif Terpantau
@@ -258,7 +364,8 @@
                             <td class="pe-3 text-end">
                                 <div class="btn-action-group">
                                     <button type="button" class="btn-action btn-action-view"
-                                            title="Detail Wilayah"
+                                            title="Detail Wilayah {{ $prov->name }}"
+                                            aria-label="Detail Wilayah {{ $prov->name }}"
                                             data-detail-trigger
                                             data-id="{{ $prov->id }}"
                                             data-name="{{ $prov->name }}"
@@ -270,10 +377,11 @@
                                             data-hotspots-total="{{ $prov->hotspots_total_count }}"
                                             data-stations="{{ $prov->stations_count }}"
                                             data-announcements="{{ $prov->active_announcements_count }}">
-                                        <i class="bi bi-eye"></i>
+                                        <i class="bi bi-eye" aria-hidden="true"></i>
                                     </button>
                                     <button type="button" class="btn-action btn-action-edit"
-                                            title="Edit Koordinat Wilayah"
+                                            title="Edit Koordinat Wilayah {{ $prov->name }}"
+                                            aria-label="Edit Koordinat Wilayah {{ $prov->name }}"
                                             data-edit-trigger
                                             data-id="{{ $prov->id }}"
                                             data-name="{{ $prov->name }}"
@@ -281,13 +389,14 @@
                                             data-lat="{{ $prov->center_lat }}"
                                             data-lng="{{ $prov->center_lng }}"
                                             data-update-url="{{ route('admin.regions.update', $prov) }}">
-                                        <i class="bi bi-pencil"></i>
+                                        <i class="bi bi-pencil" aria-hidden="true"></i>
                                     </button>
                                     <a href="{{ route('hotspot.map', ['provinsi' => $prov->slug]) }}"
                                        class="btn-action"
-                                       title="Buka Peta Hotspot Provinsi Ini"
-                                       target="_blank">
-                                        <i class="bi bi-map"></i>
+                                       title="Buka Peta Hotspot {{ $prov->name }}"
+                                       aria-label="Buka Peta Hotspot {{ $prov->name }}"
+                                       target="_blank" rel="noopener">
+                                        <i class="bi bi-map" aria-hidden="true"></i>
                                     </a>
                                 </div>
                             </td>
@@ -323,30 +432,43 @@
                         </div>
 
                         <div class="mb-3">
-                            <label for="edit_name" class="form-label small fw-semibold">Nama Provinsi <span class="text-danger">*</span></label>
-                            <input type="text" name="name" id="edit_name" class="form-control" required>
+                            <label for="edit_name" class="form-label small fw-semibold">Nama Provinsi @if (! ($isRegionalAdmin ?? false))<span class="text-danger">*</span>@endif</label>
+                            <input type="text"
+                                   @if (! ($isRegionalAdmin ?? false)) name="name" required @else readonly disabled @endif
+                                   id="edit_name"
+                                   class="form-control @if ($isRegionalAdmin ?? false) bg-light @endif"
+                                   style="min-height: 44px;">
                         </div>
 
                         <div class="mb-3">
                             <label for="edit_code" class="form-label small fw-semibold">Kode Singkatan Wilayah <small class="text-muted fw-normal">(Maks. 10 karakter)</small></label>
-                            <input type="text" name="code" id="edit_code" class="form-control" placeholder="Contoh: KALBAR" maxlength="10">
+                            <input type="text"
+                                   @if (! ($isRegionalAdmin ?? false)) name="code" @else readonly disabled @endif
+                                   id="edit_code"
+                                   class="form-control @if ($isRegionalAdmin ?? false) bg-light @endif"
+                                   style="min-height: 44px;"
+                                   placeholder="Contoh: KALBAR"
+                                   maxlength="10">
+                            @if ($isRegionalAdmin ?? false)
+                                <div class="form-text small">Nama dan kode master provinsi dikunci untuk Admin Wilayah.</div>
+                            @endif
                         </div>
 
                         <div class="row g-2 mb-2">
                             <div class="col-sm-6">
                                 <label for="edit_lat" class="form-label small fw-semibold">Garis Lintang (Latitude)</label>
-                                <input type="number" step="any" name="center_lat" id="edit_lat" class="form-control font-monospace small" placeholder="-1.500000">
+                                <input type="number" step="any" name="center_lat" id="edit_lat" class="form-control font-monospace small" style="min-height: 44px;" placeholder="-1.500000">
                             </div>
                             <div class="col-sm-6">
                                 <label for="edit_lng" class="form-label small fw-semibold">Garis Bujur (Longitude)</label>
-                                <input type="number" step="any" name="center_lng" id="edit_lng" class="form-control font-monospace small" placeholder="113.000000">
+                                <input type="number" step="any" name="center_lng" id="edit_lng" class="form-control font-monospace small" style="min-height: 44px;" placeholder="113.000000">
                             </div>
                         </div>
                     </div>
                     <div class="modal-footer border-top border-soft pt-2">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-check-lg"></i>
+                        <button type="button" class="btn btn-outline-secondary btn-touch px-3 rounded-3" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-check-lg" aria-hidden="true"></i>
                             <span>Simpan Perubahan</span>
                         </button>
                     </div>
@@ -355,52 +477,54 @@
         </div>
     </div>
 
-    {{-- Modal Tambah Wilayah Baru --}}
-    <div class="modal fade" id="createRegionModal" tabindex="-1" aria-labelledby="createRegionModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-sm">
-                <form method="POST" action="{{ route('admin.regions.store') }}">
-                    @csrf
-                    <div class="modal-header border-bottom border-soft pb-3">
-                        <h5 class="modal-title h6 fw-bold text-dark d-flex align-items-center gap-2 mb-0" id="createRegionModalLabel">
-                            <i class="bi bi-plus-circle text-primary"></i>
-                            <span>Tambah Wilayah Pemantauan Baru</span>
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-                    </div>
-                    <div class="modal-body py-3">
-                        <div class="mb-3">
-                            <label for="create_name" class="form-label small fw-semibold">Nama Wilayah / Provinsi <span class="text-danger">*</span></label>
-                            <input type="text" name="name" id="create_name" class="form-control" placeholder="Contoh: Kalimantan Baru" required>
+    @if (! ($isRegionalAdmin ?? false))
+        {{-- Modal Tambah Wilayah Baru --}}
+        <div class="modal fade" id="createRegionModal" tabindex="-1" aria-labelledby="createRegionModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-sm">
+                    <form method="POST" action="{{ route('admin.regions.store') }}">
+                        @csrf
+                        <div class="modal-header border-bottom border-soft pb-3">
+                            <h5 class="modal-title h6 fw-bold text-dark d-flex align-items-center gap-2 mb-0" id="createRegionModalLabel">
+                                <i class="bi bi-plus-circle text-primary"></i>
+                                <span>Tambah Wilayah Pemantauan Baru</span>
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                         </div>
-
-                        <div class="mb-3">
-                            <label for="create_code" class="form-label small fw-semibold">Kode Singkatan</label>
-                            <input type="text" name="code" id="create_code" class="form-control" placeholder="Contoh: KALBAR" maxlength="10">
-                        </div>
-
-                        <div class="row g-2 mb-2">
-                            <div class="col-sm-6">
-                                <label for="create_lat" class="form-label small fw-semibold">Latitude</label>
-                                <input type="number" step="any" name="center_lat" id="create_lat" class="form-control font-monospace small" placeholder="0.000000">
+                        <div class="modal-body py-3">
+                            <div class="mb-3">
+                                <label for="create_name" class="form-label small fw-semibold">Nama Wilayah / Provinsi <span class="text-danger">*</span></label>
+                                <input type="text" name="name" id="create_name" class="form-control" style="min-height: 44px;" placeholder="Contoh: Riau" required>
                             </div>
-                            <div class="col-sm-6">
-                                <label for="create_lng" class="form-label small fw-semibold">Longitude</label>
-                                <input type="number" step="any" name="center_lng" id="create_lng" class="form-control font-monospace small" placeholder="114.000000">
+
+                            <div class="mb-3">
+                                <label for="create_code" class="form-label small fw-semibold">Kode Singkatan</label>
+                                <input type="text" name="code" id="create_code" class="form-control" style="min-height: 44px;" placeholder="Contoh: RIAU" maxlength="10">
+                            </div>
+
+                            <div class="row g-2 mb-2">
+                                <div class="col-sm-6">
+                                    <label for="create_lat" class="form-label small fw-semibold">Latitude</label>
+                                    <input type="number" step="any" name="center_lat" id="create_lat" class="form-control font-monospace small" style="min-height: 44px;" placeholder="0.000000">
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="create_lng" class="form-label small fw-semibold">Longitude</label>
+                                    <input type="number" step="any" name="center_lng" id="create_lng" class="form-control font-monospace small" style="min-height: 44px;" placeholder="114.000000">
+                                </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="modal-footer border-top border-soft pt-2">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-plus-lg"></i>
-                            <span>Simpan Wilayah</span>
-                        </button>
-                    </div>
-                </form>
+                        <div class="modal-footer border-top border-soft pt-2">
+                            <button type="button" class="btn btn-outline-secondary btn-touch px-3 rounded-3" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                <span>Simpan Wilayah</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
-    </div>
+    @endif
 
     {{-- Modal Detail Wilayah Spasial --}}
     <div class="modal fade" id="detailRegionModal" tabindex="-1" aria-labelledby="detailRegionModalLabel" aria-hidden="true">
@@ -457,12 +581,12 @@
                     </div>
 
                     <div class="d-grid gap-2">
-                        <a href="#" id="detailMapLink" target="_blank" class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-1">
-                            <i class="bi bi-map"></i>
+                        <a href="#" id="detailMapLink" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-touch px-3 rounded-3 d-flex align-items-center justify-content-center gap-1">
+                            <i class="bi bi-map" aria-hidden="true"></i>
                             <span>Buka Hotspot Wilayah Ini di Peta Spasial</span>
                         </a>
-                        <a href="#" id="detailAirQualityLink" target="_blank" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center gap-1">
-                            <i class="bi bi-wind"></i>
+                        <a href="#" id="detailAirQualityLink" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-touch px-3 rounded-3 d-flex align-items-center justify-content-center gap-1">
+                            <i class="bi bi-wind" aria-hidden="true"></i>
                             <span>Pantau Kualitas Udara Wilayah Ini</span>
                         </a>
                     </div>
@@ -479,24 +603,102 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // 1. Inisialisasi Peta Spasial Regional Kalimantan
-        const mapEl = document.getElementById('kalimantanRegionMap');
+        // 1. Inisialisasi Peta Spasial Provinsi Indonesia
+        const mapEl = document.getElementById('indonesiaRegionMap');
         if (mapEl && typeof L !== 'undefined') {
-            const map = L.map('kalimantanRegionMap', {
+            const map = L.map('indonesiaRegionMap', {
                 scrollWheelZoom: false,
-            }).setView([-0.2, 114.5], 5.4);
+            }).setView([-2.2, 118.0], 4.5);
 
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 18,
-                attribution: '&copy; OpenStreetMap contributors | FireAware Kalimantan'
+                attribution: '&copy; OpenStreetMap contributors | FireAware Indonesia'
             }).addTo(map);
 
             const provincesData = @json($provinces);
+            const bounds = [];
+
+            const buildRegionPopup = function (prov, lat, lng) {
+                const wrapper = document.createElement('div');
+                wrapper.style.fontFamily = 'Inter, sans-serif';
+                wrapper.style.minWidth = '180px';
+                wrapper.style.padding = '2px';
+
+                const header = document.createElement('div');
+                header.style.fontWeight = '700';
+                header.style.color = '#17392D';
+                header.style.fontSize = '13px';
+                header.style.marginBottom = '3px';
+                header.textContent = (prov.name || '-') + ' ';
+
+                const codeBadge = document.createElement('span');
+                codeBadge.style.background = '#E7EFE7';
+                codeBadge.style.color = '#214D3A';
+                codeBadge.style.fontSize = '10px';
+                codeBadge.style.padding = '1px 5px';
+                codeBadge.style.borderRadius = '3px';
+                codeBadge.textContent = prov.code || '-';
+                header.appendChild(codeBadge);
+                wrapper.appendChild(header);
+
+                const coord = document.createElement('div');
+                coord.style.fontSize = '11px';
+                coord.style.color = '#516257';
+                coord.style.marginBottom = '6px';
+                coord.textContent = `Koordinat: ${lat.toFixed(2)}, ${lng.toFixed(2)}`;
+                wrapper.appendChild(coord);
+
+                const stats = document.createElement('div');
+                stats.style.fontSize = '11px';
+                stats.style.marginBottom = '8px';
+
+                const hotspotSpan = document.createElement('span');
+                hotspotSpan.style.color = '#b94035';
+                hotspotSpan.style.fontWeight = '600';
+                hotspotSpan.textContent = `${Number(prov.hotspots_7d_count || 0)} Hotspot`;
+                stats.appendChild(hotspotSpan);
+                stats.appendChild(document.createTextNode(' (7 hari)'));
+                stats.appendChild(document.createElement('br'));
+
+                const stationSpan = document.createElement('span');
+                stationSpan.style.color = '#2f6542';
+                stationSpan.style.fontWeight = '600';
+                stationSpan.textContent = `${Number(prov.stations_count || 0)} Stasiun Udara`;
+                stats.appendChild(stationSpan);
+                stats.appendChild(document.createTextNode(' \u2022 '));
+
+                const announcementSpan = document.createElement('span');
+                announcementSpan.style.color = '#9a610c';
+                announcementSpan.style.fontWeight = '600';
+                announcementSpan.textContent = `${Number(prov.active_announcements_count || 0)} Warta`;
+                stats.appendChild(announcementSpan);
+                wrapper.appendChild(stats);
+
+                const link = document.createElement('a');
+                link.href = '/peta-hotspot?provinsi=' + encodeURIComponent(prov.slug || '');
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.style.display = 'inline-block';
+                link.style.fontSize = '11px';
+                link.style.fontWeight = '600';
+                link.style.background = '#214D3A';
+                link.style.color = '#fff';
+                link.style.padding = '5px 10px';
+                link.style.borderRadius = '4px';
+                link.style.textDecoration = 'none';
+                link.textContent = 'Buka di Peta Publik \u2192';
+                wrapper.appendChild(link);
+
+                return wrapper;
+            };
 
             provincesData.forEach(function (prov) {
-                if (prov.center_lat && prov.center_lng) {
-                    const marker = L.circleMarker([parseFloat(prov.center_lat), parseFloat(prov.center_lng)], {
-                        radius: 9,
+                const lat = parseFloat(prov.center_lat);
+                const lng = parseFloat(prov.center_lng);
+                if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+                    bounds.push([lat, lng]);
+                    const marker = L.circleMarker([lat, lng], {
+                        radius: 8,
                         fillColor: '#214D3A',
                         color: '#ffffff',
                         weight: 2,
@@ -504,28 +706,15 @@
                         fillOpacity: 0.92
                     }).addTo(map);
 
-                    const popupContent = `
-                        <div style="font-family: Inter, sans-serif; min-width: 170px; padding: 2px;">
-                            <div style="font-weight: 700; color: #17392D; font-size: 13px; margin-bottom: 3px;">
-                                ${prov.name} <span style="background: #E7EFE7; color: #214D3A; font-size: 10px; padding: 1px 5px; border-radius: 3px;">${prov.code || '-'}</span>
-                            </div>
-                            <div style="font-size: 11px; color: #516257; margin-bottom: 6px;">
-                                Koordinat: ${parseFloat(prov.center_lat).toFixed(2)}, ${parseFloat(prov.center_lng).toFixed(2)}
-                            </div>
-                            <div style="font-size: 11px; margin-bottom: 8px;">
-                                <span style="color: #b94035; font-weight: 600;">${prov.hotspots_7d_count} Hotspot</span> (7 hari)<br>
-                                <span style="color: #477b59; font-weight: 600;">${prov.stations_count} Stasiun Udara</span> &bull; 
-                                <span style="color: #d99227; font-weight: 600;">${prov.active_announcements_count} Warta</span>
-                            </div>
-                            <a href="/peta-hotspot?provinsi=${prov.slug}" target="_blank"
-                               style="display: inline-block; font-size: 11px; font-weight: 600; background: #214D3A; color: #fff; padding: 4px 10px; border-radius: 4px; text-decoration: none;">
-                               Buka di Peta Publik &rarr;
-                            </a>
-                        </div>
-                    `;
-                    marker.bindPopup(popupContent);
+                    marker.bindPopup(buildRegionPopup(prov, lat, lng));
                 }
             });
+
+            if (bounds.length > 1) {
+                map.fitBounds(bounds, { padding: [24, 24], maxZoom: 6 });
+            } else if (bounds.length === 1) {
+                map.setView(bounds[0], 6);
+            }
         }
         // 2. Modal Handler: Edit Wilayah
         const editModalEl = document.getElementById('editRegionModal');
@@ -588,8 +777,8 @@
                 if (detailAnnouncements) detailAnnouncements.textContent = ann + ' Rilis';
                 if (detailCoordinates) detailCoordinates.textContent = lat + ', ' + lng;
 
-                if (detailMapLink) detailMapLink.href = '/peta-hotspot?provinsi=' + slug;
-                if (detailAirQualityLink) detailAirQualityLink.href = '/kualitas-udara?provinsi=' + slug;
+                if (detailMapLink) detailMapLink.href = '/peta-hotspot?provinsi=' + encodeURIComponent(slug || '');
+                if (detailAirQualityLink) detailAirQualityLink.href = '/kualitas-udara?provinsi=' + encodeURIComponent(slug || '');
 
                 if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
                     const bsModal = bootstrap.Modal.getOrCreateInstance(detailModalEl);
@@ -597,6 +786,53 @@
                 }
             });
         });
+
+        // 4. Filter Pencarian Cepat Provinsi (Super Admin)
+        const regionSearchInput = document.getElementById('regionSearchInput');
+        const clearRegionSearch = document.getElementById('clearRegionSearch');
+        const regionMatchCount = document.getElementById('regionMatchCount');
+        const regionFilterEmpty = document.getElementById('regionFilterEmpty');
+        const regionCards = Array.from(document.querySelectorAll('[data-region-card]'));
+        const regionRows = Array.from(document.querySelectorAll('[data-region-row]'));
+
+        if (regionSearchInput) {
+            const totalRegions = regionCards.length || regionRows.length;
+            const applyRegionFilter = function () {
+                const term = regionSearchInput.value.trim().toLowerCase();
+                let visibleCount = 0;
+
+                regionCards.forEach(function (card) {
+                    const name = card.getAttribute('data-search-name') || '';
+                    const code = card.getAttribute('data-search-code') || '';
+                    const matched = term === '' || name.includes(term) || code.includes(term);
+                    card.classList.toggle('d-none', !matched);
+                    if (matched) visibleCount += 1;
+                });
+
+                regionRows.forEach(function (row) {
+                    const name = row.getAttribute('data-search-name') || '';
+                    const code = row.getAttribute('data-search-code') || '';
+                    const matched = term === '' || name.includes(term) || code.includes(term);
+                    row.classList.toggle('d-none', !matched);
+                });
+
+                if (regionMatchCount) {
+                    regionMatchCount.textContent = `Menampilkan ${visibleCount} dari ${totalRegions} provinsi`;
+                }
+                if (regionFilterEmpty) {
+                    regionFilterEmpty.classList.toggle('d-none', visibleCount > 0);
+                }
+            };
+
+            regionSearchInput.addEventListener('input', applyRegionFilter);
+            if (clearRegionSearch) {
+                clearRegionSearch.addEventListener('click', function () {
+                    regionSearchInput.value = '';
+                    applyRegionFilter();
+                    regionSearchInput.focus();
+                });
+            }
+        }
 
     });
 </script>

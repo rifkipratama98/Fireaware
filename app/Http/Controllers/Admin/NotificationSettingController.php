@@ -8,7 +8,6 @@ use App\Models\NotificationLog;
 use App\Models\NotificationSetting;
 use App\Models\Province;
 use App\Services\Notifications\NotificationDispatcherService;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -86,7 +85,7 @@ class NotificationSettingController extends Controller
         $validated['quiet_hours_enabled'] = $request->boolean('quiet_hours_enabled');
         $validated['updated_by'] = auth()->id();
 
-        // Jika wilayah pantauan tidak dicentang sama sekali, set null (berarti seluruh Kalimantan)
+        // Jika wilayah pantauan tidak dicentang sama sekali, set null (berarti seluruh Indonesia)
         if (empty($validated['monitored_provinces'])) {
             $validated['monitored_provinces'] = null;
         }
@@ -102,32 +101,35 @@ class NotificationSettingController extends Controller
      */
     public function testNotification(): RedirectResponse
     {
-        $this->dispatcher->sendTestNotification();
+        $results = $this->dispatcher->sendTestNotification();
+
+        $failedChannels = [];
+        $sentCount = 0;
+
+        foreach ($results as $channel => $item) {
+            if ($item instanceof NotificationLog) {
+                if ($item->status === NotificationLog::STATUS_FAILED) {
+                    $failedChannels[] = strtoupper($channel) . ($item->error_message ? " ({$item->error_message})" : '');
+                } elseif ($item->status === NotificationLog::STATUS_SENT) {
+                    $sentCount++;
+                }
+            } else {
+                $sentCount++;
+            }
+        }
+
+        if ($failedChannels !== [] && $sentCount === 0) {
+            return redirect()->route('admin.notifications.index')
+                ->with('error', 'Uji coba notifikasi gagal pada kanal: ' . e(implode('; ', $failedChannels)));
+        }
+
+        if ($failedChannels !== []) {
+            return redirect()->route('admin.notifications.index')
+                ->with('warning', 'Uji coba notifikasi berhasil sebagian, namun gagal pada kanal: ' . e(implode('; ', $failedChannels)));
+        }
 
         return redirect()->route('admin.notifications.index')
             ->with('success', 'Notifikasi uji coba berhasil dikirim dan dicatat pada riwayat pengiriman.');
-    }
-
-    /**
-     * Endpoint JSON publik untuk feed notifikasi peramban masyarakat (tanpa login).
-     */
-    public function activePublicAlerts(): JsonResponse
-    {
-        $alerts = $this->dispatcher->getActivePublicAlerts(5);
-
-        return response()->json([
-            'status' => 'ok',
-            'count' => $alerts->count(),
-            'data' => $alerts->map(fn (NotificationLog $log) => [
-                'id' => $log->id,
-                'title' => $log->title,
-                'message' => $log->message,
-                'category' => $log->category,
-                'level' => $log->level,
-                'province' => $log->province?->name ?? 'Seluruh Indonesia',
-                'sent_at' => $log->sent_at?->diffForHumans() ?? 'Baru saja',
-            ]),
-        ]);
     }
 }
 

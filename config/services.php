@@ -63,4 +63,17 @@ return [
         'cache_ttl' => (int) env('OPEN_METEO_CACHE_TTL', 1800),
     ],
 
+    'demo_login' => [
+        'enabled' => (bool) env('APP_DEMO_LOGIN', true),
+        'super_admin' => [
+            'email' => env('DEMO_SUPER_ADMIN_EMAIL', 'superadmin.demo@fireaware.id'),
+            'password' => env('DEMO_SUPER_ADMIN_PASSWORD', 'FireAwareDemo123!'),
+        ],
+        'regional_admin' => [
+            'email' => env('DEMO_REGIONAL_ADMIN_EMAIL', 'wilayah.demo@fireaware.id'),
+            'password' => env('DEMO_REGIONAL_ADMIN_PASSWORD', 'FireAwareDemo123!'),
+            'province_slug' => env('DEMO_REGIONAL_ADMIN_PROVINCE', 'kalimantan-tengah'),
+        ],
+    ],
+
 ];

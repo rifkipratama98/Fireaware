@@ -1,19 +1,31 @@
 @extends('layouts.admin')
 
-@section('title', 'Kelola Pengumuman & Peringatan — Admin FireAware')
+@section('title', 'Kelola Pengumuman & Peringatan - Admin FireAware')
 @section('page_title', 'Pengumuman')
 
 @section('content')
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
+            @if ($isRegionalAdmin ?? false)
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="badge bg-mist text-primary border border-soft px-2 py-1 fw-semibold">
+                        <i class="bi bi-geo-alt-fill text-danger me-1" aria-hidden="true"></i>
+                        Posko Wilayah: {{ $provinces->first()?->name ?? 'Provinsi Anda' }}
+                    </span>
+                </div>
+            @endif
             <h1 class="h4 mb-1 fw-semibold">Kelola Pengumuman &amp; Peringatan Dini</h1>
             <p class="text-secondary-soft mb-0">
-                Pemberitahuan resmi kebencanaan, status kedaruratan karhutla, dan peringatan cuaca.
+                @if ($isRegionalAdmin ?? false)
+                    Pemberitahuan resmi kebencanaan khusus wilayah {{ $provinces->first()?->name ?? 'Provinsi Anda' }}.
+                @else
+                    Pemberitahuan resmi kebencanaan, status kedaruratan karhutla, dan peringatan cuaca.
+                @endif
             </p>
         </div>
         <div>
-            <a href="{{ route('admin.announcements.create') }}" class="btn btn-primary d-inline-flex align-items-center gap-2">
-                <i class="bi bi-plus-lg"></i>
+            <a href="{{ route('admin.announcements.create') }}" class="btn btn-primary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
                 <span>Tambah Pengumuman Baru</span>
             </a>
         </div>
@@ -63,34 +75,38 @@
     </div>
 
     {{-- Filter Toolbar --}}
-    <div class="panel p-3 mb-4">
+    <search class="panel d-block p-3 mb-4" aria-label="Filter pengumuman">
         <form method="GET" action="{{ route('admin.announcements.index') }}" class="row g-2 align-items-center">
             <div class="col-md-3">
                 <div class="input-group">
-                    <span class="input-group-text bg-white border-end-0 text-secondary-soft">
-                        <i class="bi bi-search"></i>
+                    <span class="input-group-text bg-white border-end-0 text-secondary-soft" style="min-height: 44px;">
+                        <i class="bi bi-search" aria-hidden="true"></i>
                     </span>
                     <input type="search"
                            name="q"
                            value="{{ $search }}"
                            class="form-control border-start-0 ps-0"
+                           style="min-height: 44px;"
+                           aria-label="Cari pengumuman"
                            placeholder="Cari pengumuman...">
                 </div>
             </div>
 
-            <div class="col-md-3">
-                <select name="provinsi_id" class="form-select" onchange="this.form.submit()">
-                    <option value="">Semua Wilayah</option>
-                    @foreach ($provinces as $prov)
-                        <option value="{{ $prov->id }}" {{ (string)$filterProvince === (string)$prov->id ? 'selected' : '' }}>
-                            {{ $prov->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+            @if (! ($isRegionalAdmin ?? false))
+                <div class="col-md-3">
+                    <select name="provinsi_id" class="form-select" style="min-height: 44px;" aria-label="Filter wilayah provinsi" onchange="this.form.submit()">
+                        <option value="">Semua Wilayah</option>
+                        @foreach ($provinces as $prov)
+                            <option value="{{ $prov->id }}" {{ (string)$filterProvince === (string)$prov->id ? 'selected' : '' }}>
+                                {{ $prov->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
 
             <div class="col-md-2">
-                <select name="level" class="form-select" onchange="this.form.submit()">
+                <select name="level" class="form-select" style="min-height: 44px;" aria-label="Filter tingkat peringatan" onchange="this.form.submit()">
                     <option value="">Semua Level</option>
                     @foreach ($levels as $lvlKey => $meta)
                         <option value="{{ $lvlKey }}" {{ (string)$filterLevel === (string)$lvlKey ? 'selected' : '' }}>
@@ -101,7 +117,7 @@
             </div>
 
             <div class="col-md-2">
-                <select name="status" class="form-select" onchange="this.form.submit()">
+                <select name="status" class="form-select" style="min-height: 44px;" aria-label="Filter status publikasi" onchange="this.form.submit()">
                     <option value="">Semua Status</option>
                     <option value="published" {{ $filterStatus === 'published' ? 'selected' : '' }}>Published</option>
                     <option value="draft" {{ $filterStatus === 'draft' ? 'selected' : '' }}>Draft</option>
@@ -109,20 +125,24 @@
             </div>
 
             <div class="col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-secondary w-100">Filter</button>
+                <button type="submit" class="btn btn-secondary btn-touch w-100 rounded-3">Filter</button>
                 @if ($search !== '' || $filterProvince || $filterLevel || $filterStatus !== '')
-                    <a href="{{ route('admin.announcements.index') }}" class="btn btn-outline-secondary" title="Reset filter">
-                        <i class="bi bi-x-lg"></i>
+                    <a href="{{ route('admin.announcements.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3" title="Reset filter" aria-label="Reset filter">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
                     </a>
                 @endif
             </div>
         </form>
-    </div>
+    </search>
 
     {{-- Tabel Pengumuman --}}
     <div class="panel overflow-hidden">
+        <div class="px-3 py-3 border-bottom border-soft d-flex align-items-center justify-content-between gap-2">
+            <h2 id="announcements-table-heading" class="h6 fw-bold mb-0 text-dark">Daftar Warta &amp; Peringatan Dini</h2>
+            <span class="badge bg-mist text-primary border border-soft">{{ $announcements->total() }} Warta</span>
+        </div>
         @if ($announcements->isNotEmpty())
-            <div class="table-responsive">
+            <div tabindex="0" role="region" aria-labelledby="announcements-table-heading" class="table-responsive">
                 <table class="table align-middle mb-0">
                     <thead class="bg-soft">
                         <tr>
@@ -132,13 +152,13 @@
                             <th scope="col" style="min-width: 160px;">Penerbit Resmi</th>
                             <th scope="col" class="text-center" style="width: 120px;">Status</th>
                             <th scope="col" style="width: 130px;">Waktu Rilis</th>
-                            <th scope="col" class="text-end pe-3" style="width: 120px;">Aksi</th>
+                            <th scope="col" class="text-end pe-3" style="min-width: 156px;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($announcements as $ann)
                             <tr>
-                                <td class="ps-3">
+                                <th scope="row" class="ps-3 fw-normal">
                                     <a href="{{ route('admin.announcements.show', $ann) }}" class="fw-semibold text-dark text-decoration-none d-block mb-1">
                                         {{ $ann->title }}
                                         @if ($ann->is_demo)
@@ -148,7 +168,7 @@
                                     <div class="small text-secondary-soft text-truncate" style="max-width: 340px;">
                                         {{ $ann->excerpt(100) }}
                                     </div>
-                                </td>
+                                </th>
                                 <td>
                                     <span class="badge {{ $ann->levelBadgeClass() }} px-2 py-1 d-inline-flex align-items-center gap-1">
                                         <i class="bi {{ $ann->levelIcon() }}"></i>
@@ -162,11 +182,11 @@
                                             <span>{{ $ann->province->name }}</span>
                                         </span>
                                     @else
-                                        <span class="small text-secondary-soft">Seluruh Kalimantan</span>
+                                        <span class="small text-secondary-soft">Seluruh Indonesia</span>
                                     @endif
                                 </td>
                                 <td>
-                                    <div class="small fw-medium text-dark">{{ $ann->source_name ?? '—' }}</div>
+                                    <div class="small fw-medium text-dark">{{ $ann->source_name ?? '-' }}</div>
                                     @if ($ann->source_url)
                                         <a href="{{ $ann->source_url }}" target="_blank" rel="noopener noreferrer" class="small text-primary text-decoration-none d-inline-flex align-items-center gap-1">
                                             <i class="bi bi-box-arrow-up-right" style="font-size: 0.75rem;"></i>
@@ -239,14 +259,14 @@
                         Mulai terbitkan warta resmi atau status kewaspadaan karhutla.
                     @endif
                 </p>
-                <div class="d-flex justify-content-center gap-2">
+                <div class="d-flex justify-content-center flex-wrap gap-2">
                     @if ($search !== '' || $filterProvince || $filterLevel || $filterStatus !== '')
-                        <a href="{{ route('admin.announcements.index') }}" class="btn btn-outline-secondary btn-sm">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Filter
+                        <a href="{{ route('admin.announcements.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3">
+                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Reset Filter
                         </a>
                     @endif
-                    <a href="{{ route('admin.announcements.create') }}" class="btn btn-primary btn-sm">
-                        <i class="bi bi-plus-lg me-1"></i> Tambah Pengumuman Sekarang
+                    <a href="{{ route('admin.announcements.create') }}" class="btn btn-primary btn-touch px-3 rounded-3">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Tambah Pengumuman Sekarang
                     </a>
                 </div>
             </div>

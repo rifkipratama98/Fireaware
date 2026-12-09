@@ -85,16 +85,14 @@ function HotspotFilterFields({
     idPrefix,
     provinces,
     selectedProvince,
-    setSelectedProvince,
+    onProvinceChange,
     datePreset,
     handlePresetClick,
     fromDate,
-    setFromDate,
     toDate,
-    setToDate,
-    setDatePreset,
+    onDateChange,
     selectedConfidence,
-    setSelectedConfidence,
+    onConfidenceChange,
     dateRangeInvalid,
     loading,
     onReset,
@@ -115,7 +113,7 @@ function HotspotFilterFields({
                     id={`${idPrefix}-province`}
                     name="provinsi"
                     value={selectedProvince}
-                    onChange={(e) => setSelectedProvince(e.target.value)}
+                    onChange={(e) => onProvinceChange(e.target.value)}
                     className="w-full min-h-[44px] text-base lg:text-xs font-medium text-[#1E242B] bg-white border border-[#767676] rounded-lg px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B] cursor-pointer"
                 >
                     <option value="">Seluruh Indonesia (Semua Provinsi)</option>
@@ -171,10 +169,7 @@ function HotspotFilterFields({
                         value={fromDate}
                         aria-invalid={dateRangeInvalid ? 'true' : undefined}
                         aria-describedby={dateRangeInvalid ? errorId : undefined}
-                        onChange={(e) => {
-                            setFromDate(e.target.value);
-                            setDatePreset(null);
-                        }}
+                        onChange={(e) => onDateChange('dari', e.target.value)}
                         className="w-full min-h-[44px] text-base lg:text-xs text-[#1E242B] bg-white border border-[#767676] rounded-lg px-2.5 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]"
                     />
                 </div>
@@ -192,10 +187,7 @@ function HotspotFilterFields({
                         value={toDate}
                         aria-invalid={dateRangeInvalid ? 'true' : undefined}
                         aria-describedby={dateRangeInvalid ? errorId : undefined}
-                        onChange={(e) => {
-                            setToDate(e.target.value);
-                            setDatePreset(null);
-                        }}
+                        onChange={(e) => onDateChange('sampai', e.target.value)}
                         className="w-full min-h-[44px] text-base lg:text-xs text-[#1E242B] bg-white border border-[#767676] rounded-lg px-2.5 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B]"
                     />
                 </div>
@@ -218,7 +210,7 @@ function HotspotFilterFields({
                     id={`${idPrefix}-confidence`}
                     name="confidence"
                     value={selectedConfidence}
-                    onChange={(e) => setSelectedConfidence(e.target.value)}
+                    onChange={(e) => onConfidenceChange(e.target.value)}
                     className="w-full min-h-[44px] text-base lg:text-xs font-medium text-[#1E242B] bg-white border border-[#767676] rounded-lg px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B] cursor-pointer"
                 >
                     <option value="all">Semua Ambang Batas (0-100%)</option>
@@ -362,6 +354,7 @@ export default function HotspotMap({
     activeProvince = null,
     mapStations = [],
     initialHotspots = [],
+    confidenceCounts: initialConfidenceCounts = null,
     lastUpdatedAt = null,
     syncStatus = {
         code: 'unavailable',
@@ -374,14 +367,34 @@ export default function HotspotMap({
     hasDemoHotspots = false,
     apiEndpoint = '/api/hotspot-map/data',
 }) {
+    const computeFallbackCounts = useCallback((points) => {
+        const list = Array.isArray(points) ? points : [];
+        let high = 0;
+        let nominal = 0;
+        let low = 0;
+
+        for (let i = 0; i < list.length; i++) {
+            const c = Number(list[i].confidence) || 0;
+            if (c >= 80) high++;
+            else if (c >= 60) nominal++;
+            else low++;
+        }
+
+        return { total: list.length, high, nominal, low };
+    }, []);
+
     const [selectedProvince, setSelectedProvince] = useState(filter.provinsi || '');
+    const [appliedProvince, setAppliedProvince] = useState(filter.provinsi || '');
     const [fromDate, setFromDate] = useState(filter.dari || '');
     const [toDate, setToDate] = useState(filter.sampai || '');
-    const [selectedConfidence, setSelectedConfidence] = useState('all');
+    const [selectedConfidence, setSelectedConfidence] = useState(filter.confidence || 'all');
     const [datePreset, setDatePreset] = useState(null);
 
     const [hotspots, setHotspots] = useState(initialHotspots);
-    const [rawPointsCache, setRawPointsCache] = useState(initialHotspots);
+    const [stations, setStations] = useState(mapStations);
+    const [confidenceCounts, setConfidenceCounts] = useState(
+        () => initialConfidenceCounts || computeFallbackCounts(initialHotspots)
+    );
     const [meta, setMeta] = useState({
         total: initialHotspots.length,
         updated_at: lastUpdatedAt,
@@ -406,8 +419,8 @@ export default function HotspotMap({
     const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
     const selectedProvinceObj = useMemo(
-        () => provinces.find((p) => p.slug === selectedProvince) || (selectedProvince ? activeProvince : null),
-        [provinces, selectedProvince, activeProvince]
+        () => provinces.find((p) => p.slug === appliedProvince) || (appliedProvince ? activeProvince : null),
+        [provinces, appliedProvince, activeProvince]
     );
 
     // Kelola native <dialog> untuk filter & detail mobile.
@@ -465,43 +478,6 @@ export default function HotspotMap({
         return () => controller.abort();
     }, [selectedHotspot, hotspotWindRetry]);
 
-    const filterPointsByConfidence = useCallback((points, confLevel) => {
-        if (!Array.isArray(points)) return [];
-        if (confLevel === 'all') return points;
-
-        return points.filter((p) => {
-            const c = Number(p.confidence) || 0;
-            if (confLevel === 'high') return c >= 80;
-            if (confLevel === 'nominal') return c >= 60 && c < 80;
-            if (confLevel === 'low') return c < 60;
-            return true;
-        });
-    }, []);
-
-    const handlePresetClick = (days) => {
-        setDatePreset(days);
-        const today = new Date();
-        const start = new Date();
-
-        if (days === 0) {
-            const str = toLocalIsoDate(today);
-            setFromDate(str);
-            setToDate(str);
-        } else {
-            start.setDate(today.getDate() - days);
-            setFromDate(toLocalIsoDate(start));
-            setToDate(toLocalIsoDate(today));
-        }
-    };
-
-    const handleCopyCoord = (lat, lng) => {
-        const text = `${formatCoord(lat)}, ${formatCoord(lng)}`;
-        navigator.clipboard?.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-        });
-    };
-
     const fetchData = useCallback(
         async (params) => {
             if (abortControllerRef.current) {
@@ -510,16 +486,26 @@ export default function HotspotMap({
             abortControllerRef.current = new AbortController();
             setLoading(true);
             setError(null);
+            setAppliedProvince(params.provinsi || '');
 
             const q = new URLSearchParams();
             if (params.provinsi) q.set('provinsi', params.provinsi);
             if (params.dari) q.set('dari', params.dari);
             if (params.sampai) q.set('sampai', params.sampai);
+            if (params.confidence && params.confidence !== 'all') {
+                q.set('confidence', params.confidence);
+            }
 
             try {
-                const res = await fetch(`${apiEndpoint}?${q.toString()}`, {
+                const queryStr = q.toString();
+                const requestUrl = queryStr ? `${apiEndpoint}?${queryStr}` : apiEndpoint;
+                const res = await fetch(requestUrl, {
                     signal: abortControllerRef.current.signal,
-                    headers: { Accept: 'application/json' },
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    cache: 'no-store',
                 });
 
                 if (!res.ok) {
@@ -529,9 +515,25 @@ export default function HotspotMap({
 
                 const json = await res.json();
                 const rawPoints = Array.isArray(json.data) ? json.data : [];
-                setRawPointsCache(rawPoints);
-                setHotspots(filterPointsByConfidence(rawPoints, params.confidence));
+                setHotspots(rawPoints);
+                if (Array.isArray(json.stations)) {
+                    setStations(json.stations);
+                } else {
+                    setStations(
+                        params.provinsi
+                            ? mapStations.filter((st) => st.province_slug === params.provinsi)
+                            : mapStations
+                    );
+                }
                 setMeta(json.meta || {});
+                if (json.meta?.confidence_counts) {
+                    setConfidenceCounts(json.meta.confidence_counts);
+                } else if (!params.confidence || params.confidence === 'all') {
+                    setConfidenceCounts(computeFallbackCounts(rawPoints));
+                }
+                setSelectedHotspot((prev) =>
+                    prev && rawPoints.some((pt) => pt.id === prev.id) ? prev : null
+                );
                 setLoading(false);
 
                 const url = new URL(window.location.href);
@@ -541,6 +543,11 @@ export default function HotspotMap({
                 else url.searchParams.delete('dari');
                 if (params.sampai) url.searchParams.set('sampai', params.sampai);
                 else url.searchParams.delete('sampai');
+                if (params.confidence && params.confidence !== 'all') {
+                    url.searchParams.set('confidence', params.confidence);
+                } else {
+                    url.searchParams.delete('confidence');
+                }
                 window.history.replaceState({}, '', url.toString());
             } catch (err) {
                 if (err.name === 'AbortError') return;
@@ -548,8 +555,70 @@ export default function HotspotMap({
                 setLoading(false);
             }
         },
-        [apiEndpoint, filterPointsByConfidence]
+        [apiEndpoint, computeFallbackCounts, mapStations]
     );
+
+    const handlePresetClick = (days) => {
+        setDatePreset(days);
+        const today = new Date();
+        const start = new Date();
+        let nextFrom = '';
+        let nextTo = '';
+
+        if (days === 0) {
+            const str = toLocalIsoDate(today);
+            nextFrom = str;
+            nextTo = str;
+        } else {
+            start.setDate(today.getDate() - days);
+            nextFrom = toLocalIsoDate(start);
+            nextTo = toLocalIsoDate(today);
+        }
+
+        setFromDate(nextFrom);
+        setToDate(nextTo);
+        fetchData({
+            provinsi: selectedProvince,
+            dari: nextFrom,
+            sampai: nextTo,
+            confidence: selectedConfidence,
+        });
+    };
+
+    const handleProvinceChange = (newProvince) => {
+        setSelectedProvince(newProvince);
+        setSelectedHotspot(null);
+        if (!dateRangeInvalid) {
+            fetchData({
+                provinsi: newProvince,
+                dari: fromDate,
+                sampai: toDate,
+                confidence: selectedConfidence,
+            });
+        }
+    };
+
+    const handleDateChange = (field, value) => {
+        setDatePreset(null);
+        const nextFrom = field === 'dari' ? value : fromDate;
+        const nextTo = field === 'sampai' ? value : toDate;
+
+        if (field === 'dari') {
+            setFromDate(value);
+        } else {
+            setToDate(value);
+        }
+
+        const isInvalid = Boolean(nextFrom && nextTo && nextFrom > nextTo);
+        if (!isInvalid) {
+            fetchData({
+                provinsi: selectedProvince,
+                dari: nextFrom,
+                sampai: nextTo,
+                confidence: selectedConfidence,
+            });
+        }
+    };
 
     useEffect(() => {
         return () => {
@@ -595,24 +664,18 @@ export default function HotspotMap({
 
     const handleConfidenceChange = (newConf) => {
         setSelectedConfidence(newConf);
-        setHotspots(filterPointsByConfidence(rawPointsCache, newConf));
+        setSelectedHotspot(null);
+        if (!dateRangeInvalid) {
+            fetchData({
+                provinsi: selectedProvince,
+                dari: fromDate,
+                sampai: toDate,
+                confidence: newConf,
+            });
+        }
     };
 
-    const stats = useMemo(() => {
-        const total = rawPointsCache.length;
-        let high = 0;
-        let nominal = 0;
-        let low = 0;
-
-        for (let i = 0; i < total; i++) {
-            const c = Number(rawPointsCache[i].confidence) || 0;
-            if (c >= 80) high++;
-            else if (c >= 60) nominal++;
-            else low++;
-        }
-
-        return { total, high, nominal, low };
-    }, [rawPointsCache]);
+    const stats = confidenceCounts;
 
     const statusBadgeClass = useMemo(() => {
         if (syncStatus.code === 'latest') return 'text-[#166534]';
@@ -804,7 +867,7 @@ export default function HotspotMap({
                         </div>
 
                         <div className="hidden lg:flex items-center gap-2 text-xs text-[#525866] px-2 font-medium" aria-live="polite">
-                            <span>Menampilkan {hotspots.length.toLocaleString('id-ID')} titik panas &amp; {mapStations.length} stasiun ISPU</span>
+                            <span>Menampilkan {hotspots.length.toLocaleString('id-ID')} titik panas &amp; {stations.length} stasiun ISPU</span>
                         </div>
                     </div>
                 </section>
@@ -816,7 +879,7 @@ export default function HotspotMap({
                         <div className="lg:col-span-8 xl:col-span-9 order-1">
                             <UnifiedIndonesiaMap
                                 initialHotspots={hotspots}
-                                initialStations={mapStations}
+                                initialStations={stations}
                                 activeProvince={selectedProvinceObj}
                                 onSelectHotspot={(spot) => {
                                     setSelectedHotspot(spot);
@@ -882,16 +945,14 @@ export default function HotspotMap({
                                         idPrefix="desktop"
                                         provinces={provinces}
                                         selectedProvince={selectedProvince}
-                                        setSelectedProvince={setSelectedProvince}
+                                        onProvinceChange={handleProvinceChange}
                                         datePreset={datePreset}
                                         handlePresetClick={handlePresetClick}
                                         fromDate={fromDate}
-                                        setFromDate={setFromDate}
                                         toDate={toDate}
-                                        setToDate={setToDate}
-                                        setDatePreset={setDatePreset}
+                                        onDateChange={handleDateChange}
                                         selectedConfidence={selectedConfidence}
-                                        setSelectedConfidence={setSelectedConfidence}
+                                        onConfidenceChange={handleConfidenceChange}
                                         dateRangeInvalid={dateRangeInvalid}
                                         loading={loading}
                                         onReset={handleResetFilter}
@@ -1005,16 +1066,14 @@ export default function HotspotMap({
                                 idPrefix="mobile"
                                 provinces={provinces}
                                 selectedProvince={selectedProvince}
-                                setSelectedProvince={setSelectedProvince}
+                                onProvinceChange={handleProvinceChange}
                                 datePreset={datePreset}
                                 handlePresetClick={handlePresetClick}
                                 fromDate={fromDate}
-                                setFromDate={setFromDate}
                                 toDate={toDate}
-                                setToDate={setToDate}
-                                setDatePreset={setDatePreset}
+                                onDateChange={handleDateChange}
                                 selectedConfidence={selectedConfidence}
-                                setSelectedConfidence={setSelectedConfidence}
+                                onConfidenceChange={handleConfidenceChange}
                                 dateRangeInvalid={dateRangeInvalid}
                                 loading={loading}
                                 onReset={handleResetFilter}

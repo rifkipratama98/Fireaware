@@ -61,7 +61,8 @@
                 <input type="text"
                        name="email_recipients"
                        id="email_recipients"
-                       class="form-control form-control-sm @error('email_recipients') is-invalid @enderror"
+                       class="form-control @error('email_recipients') is-invalid @enderror"
+                       style="min-height: 44px;"
                        value="{{ old('email_recipients', $setting->email_recipients) }}"
                        placeholder="posko-siaga@fireaware.id, bpbd-kalsel@example.com">
                 @error('email_recipients')
@@ -94,9 +95,10 @@
                 <input type="url"
                        name="webhook_url"
                        id="webhook_url"
-                       class="form-control form-control-sm font-monospace @error('webhook_url') is-invalid @enderror"
+                       class="form-control font-monospace @error('webhook_url') is-invalid @enderror"
+                       style="min-height: 44px;"
                        value="{{ old('webhook_url', $setting->webhook_url) }}"
-                       placeholder="https://posko.kalimantan.go.id/api/v1/alerts">
+                       placeholder="https://posko.example.go.id/api/v1/alerts">
                 @error('webhook_url')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror

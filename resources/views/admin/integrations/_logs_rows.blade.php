@@ -10,10 +10,10 @@
         };
     @endphp
     <tr>
-        <td class="ps-3 py-3">
+        <th scope="row" class="ps-3 py-3 fw-normal">
             <div class="fw-semibold text-dark small font-monospace">{{ $log->created_at->translatedFormat('d M Y, H:i:s') }}</div>
             <div class="text-secondary small" style="font-size: .75rem;">{{ $log->created_at->diffForHumans() }}</div>
-        </td>
+        </th>
         <td class="py-3">
             <div class="d-flex align-items-center gap-1-5">
                 <span class="badge bg-mist text-primary border border-soft fw-bold" style="font-size: 0.7rem;">
@@ -45,7 +45,7 @@
                 <div class="small fw-medium text-dark">{{ $log->observation_at->translatedFormat('d M Y, H:i') }}</div>
                 <div class="text-muted" style="font-size: 0.72rem;">{{ $log->observation_at->diffForHumans() }}</div>
             @else
-                <span class="text-muted small">—</span>
+                <span class="text-muted small">-</span>
             @endif
         </td>
         <td class="py-3">

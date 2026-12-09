@@ -126,7 +126,7 @@
                 <select name="level" id="level" class="form-select @error('level') is-invalid @enderror" required>
                     @foreach ($levels as $lvlKey => $meta)
                         <option value="{{ $lvlKey }}" {{ (int)old('level', $announcement->level) === $lvlKey ? 'selected' : '' }}>
-                            {{ $meta['label'] }} — {{ $meta['description'] }}
+                            {{ $meta['label'] }} - {{ $meta['description'] }}
                         </option>
                     @endforeach
                 </select>
@@ -138,14 +138,27 @@
             {{-- Wilayah Terkait --}}
             <div class="mb-3">
                 <label for="province_id" class="form-label">Wilayah Terkait</label>
-                <select name="province_id" id="province_id" class="form-select @error('province_id') is-invalid @enderror">
-                    <option value="">Seluruh Wilayah Kalimantan (Umum)</option>
-                    @foreach ($provinces as $prov)
-                        <option value="{{ $prov->id }}" {{ (string)old('province_id', $announcement->province_id) === (string)$prov->id ? 'selected' : '' }}>
-                            {{ $prov->name }}
-                        </option>
-                    @endforeach
-                </select>
+                @if ($isRegionalAdmin ?? false)
+                    <input type="hidden" name="province_id" value="{{ $assignedProvince?->id }}">
+                    <input type="text"
+                           id="province_id"
+                           class="form-control bg-light"
+                           value="{{ $assignedProvince?->name ?? 'Provinsi Wilayah Tugas' }}"
+                           readonly
+                           disabled>
+                    <div class="form-text small">
+                        Pengumuman Admin Wilayah otomatis diterbitkan khusus untuk provinsi tugas Anda.
+                    </div>
+                @else
+                    <select name="province_id" id="province_id" class="form-select @error('province_id') is-invalid @enderror">
+                        <option value="">Seluruh Wilayah Indonesia (Umum)</option>
+                        @foreach ($provinces as $prov)
+                            <option value="{{ $prov->id }}" {{ (string)old('province_id', $announcement->province_id) === (string)$prov->id ? 'selected' : '' }}>
+                                {{ $prov->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
                 @error('province_id')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
@@ -175,11 +188,11 @@
 
             {{-- Tombol Aksi --}}
             <div class="d-grid gap-2">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-check-lg me-1"></i>
+                <button type="submit" class="btn btn-primary btn-touch rounded-3">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i>
                     {{ $isEdit ? 'Simpan Perubahan' : 'Terbitkan Pengumuman' }}
                 </button>
-                <a href="{{ route('admin.announcements.index') }}" class="btn btn-outline-secondary">
+                <a href="{{ route('admin.announcements.index') }}" class="btn btn-outline-secondary btn-touch rounded-3">
                     Batal
                 </a>
             </div>
@@ -188,8 +201,8 @@
         @if ($isEdit && $announcement->status === 'published')
             <div class="panel p-3 text-center">
                 <span class="small text-secondary-soft d-block mb-2">Tinjau pada halaman publik:</span>
-                <a href="{{ route('announcements.show', $announcement->slug) }}" target="_blank" class="btn btn-outline-primary btn-sm w-100">
-                    <i class="bi bi-box-arrow-up-right me-1"></i> Buka Rilis Publik
+                <a href="{{ route('announcements.show', $announcement->slug) }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-touch rounded-3 w-100">
+                    <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Buka Rilis Publik
                 </a>
             </div>
         @endif

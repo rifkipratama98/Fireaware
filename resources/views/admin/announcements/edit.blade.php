@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Edit Pengumuman: ' . $announcement->title . ' — Admin FireAware')
+@section('title', 'Edit Pengumuman: ' . $announcement->title . ' - Admin FireAware')
 @section('page_title', 'Edit Pengumuman')
 
 @section('content')

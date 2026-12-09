@@ -39,7 +39,7 @@
 </div>
 
 {{-- Tabel Aktivitas Terbaru Sinkronisasi --}}
-<div class="table-responsive rounded-3 border border-soft">
+<div tabindex="0" role="region" aria-labelledby="dashboard-sync-heading" class="table-responsive rounded-3 border border-soft">
     <table class="table table-hover align-middle mb-0" style="font-size: 0.875rem;">
         <thead class="table-light text-secondary text-uppercase" style="font-size: 0.725rem; letter-spacing: 0.04em;">
             <tr>
@@ -54,10 +54,10 @@
         <tbody>
             @forelse ($recentSyncLogs as $log)
                 <tr>
-                    <td class="ps-3 py-3">
+                    <th scope="row" class="ps-3 py-3 fw-normal">
                         <div class="fw-semibold text-dark">{{ $log->created_at->translatedFormat('d M Y, H:i') }}</div>
                         <div class="text-secondary small">{{ $log->created_at->diffForHumans() }}</div>
-                    </td>
+                    </th>
                     <td class="py-3">
                         <span class="badge bg-mist text-primary border border-soft me-1">{{ strtoupper($log->source_key) }}</span>
                         <span class="fw-medium text-dark">{{ $log->source_name }}</span>

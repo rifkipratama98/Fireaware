@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Kelola Panduan Keselamatan — Admin FireAware')
+@section('title', 'Kelola Panduan Keselamatan - Admin FireAware')
 @section('page_title', 'Panduan Keselamatan')
 
 @section('content')
@@ -8,12 +8,12 @@
         <div>
             <h1 class="h4 mb-1 fw-semibold">Kelola Panduan Keselamatan</h1>
             <p class="text-secondary-soft mb-0">
-                Kelola artikel edukasi mitigasi asap dan protokol keselamatan masyarakat Kalimantan.
+                Kelola artikel edukasi mitigasi asap dan protokol keselamatan masyarakat Indonesia.
             </p>
         </div>
         <div>
-            <a href="{{ route('admin.guides.create') }}" class="btn btn-primary d-inline-flex align-items-center gap-2">
-                <i class="bi bi-plus-lg"></i>
+            <a href="{{ route('admin.guides.create') }}" class="btn btn-primary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
                 <span>Tambah Panduan Baru</span>
             </a>
         </div>
@@ -63,23 +63,25 @@
     </div>
 
     {{-- Filter & Pencarian Admin --}}
-    <div class="panel p-3 mb-4">
+    <search class="panel d-block p-3 mb-4" aria-label="Filter panduan keselamatan">
         <form method="GET" action="{{ route('admin.guides.index') }}" class="row g-2 align-items-center">
             <div class="col-md-4">
                 <div class="input-group">
-                    <span class="input-group-text bg-white border-end-0 text-secondary-soft">
-                        <i class="bi bi-search"></i>
+                    <span class="input-group-text bg-white border-end-0 text-secondary-soft" style="min-height: 44px;">
+                        <i class="bi bi-search" aria-hidden="true"></i>
                     </span>
                     <input type="search"
                            name="q"
                            value="{{ $search }}"
                            class="form-control border-start-0 ps-0"
+                           style="min-height: 44px;"
+                           aria-label="Cari judul atau sumber panduan"
                            placeholder="Cari judul atau sumber...">
                 </div>
             </div>
 
             <div class="col-md-3">
-                <select name="kategori" class="form-select" onchange="this.form.submit()">
+                <select name="kategori" class="form-select" style="min-height: 44px;" aria-label="Filter kategori panduan" onchange="this.form.submit()">
                     <option value="">Semua Kategori</option>
                     @foreach ($categories as $slug => $meta)
                         <option value="{{ $slug }}" {{ $filterCategory === $slug ? 'selected' : '' }}>
@@ -90,7 +92,7 @@
             </div>
 
             <div class="col-md-3">
-                <select name="status" class="form-select" onchange="this.form.submit()">
+                <select name="status" class="form-select" style="min-height: 44px;" aria-label="Filter status panduan" onchange="this.form.submit()">
                     <option value="">Semua Status</option>
                     <option value="published" {{ $filterStatus === 'published' ? 'selected' : '' }}>Published</option>
                     <option value="draft" {{ $filterStatus === 'draft' ? 'selected' : '' }}>Draft</option>
@@ -98,20 +100,24 @@
             </div>
 
             <div class="col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-secondary w-100">Filter</button>
+                <button type="submit" class="btn btn-secondary btn-touch w-100 rounded-3">Filter</button>
                 @if ($search !== '' || $filterCategory !== '' || $filterStatus !== '')
-                    <a href="{{ route('admin.guides.index') }}" class="btn btn-outline-secondary" title="Reset filter">
-                        <i class="bi bi-x-lg"></i>
+                    <a href="{{ route('admin.guides.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3" title="Reset filter" aria-label="Reset filter">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
                     </a>
                 @endif
             </div>
         </form>
-    </div>
+    </search>
 
     {{-- Tabel Daftar Panduan --}}
     <div class="panel overflow-hidden">
+        <div class="px-3 py-3 border-bottom border-soft d-flex align-items-center justify-content-between gap-2">
+            <h2 id="guides-table-heading" class="h6 fw-bold mb-0 text-dark">Daftar Panduan Keselamatan</h2>
+            <span class="badge bg-mist text-primary border border-soft">{{ $guides->total() }} Panduan</span>
+        </div>
         @if ($guides->isNotEmpty())
-            <div class="table-responsive">
+            <div tabindex="0" role="region" aria-labelledby="guides-table-heading" class="table-responsive">
                 <table class="table align-middle mb-0">
                     <thead class="bg-soft">
                         <tr>
@@ -121,7 +127,7 @@
                             <th scope="col" style="min-width: 160px;">Sumber Rujukan</th>
                             <th scope="col" class="text-center" style="width: 120px;">Status</th>
                             <th scope="col" style="width: 130px;">Waktu Terbit</th>
-                            <th scope="col" class="text-end pe-3" style="width: 120px;">Aksi</th>
+                            <th scope="col" class="text-end pe-3" style="min-width: 156px;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -133,14 +139,14 @@
                                          class="content-table-thumb shadow-xs"
                                          loading="lazy">
                                 </td>
-                                <td>
+                                <th scope="row" class="fw-normal">
                                     <a href="{{ route('admin.guides.show', $guide) }}" class="fw-semibold text-dark text-decoration-none d-block mb-1">
                                         {{ $guide->title }}
                                     </a>
                                     <div class="small text-secondary-soft text-truncate" style="max-width: 360px;">
                                         {{ $guide->summary }}
                                     </div>
-                                </td>
+                                </th>
                                 <td>
                                     <span class="badge bg-light text-primary border border-soft fw-medium">
                                         <i class="bi {{ $guide->categoryIcon() }} me-1"></i>
@@ -221,14 +227,14 @@
                         Mulai tambahkan panduan edukasi keselamatan masyarakat.
                     @endif
                 </p>
-                <div class="d-flex justify-content-center gap-2">
+                <div class="d-flex justify-content-center flex-wrap gap-2">
                     @if ($search !== '' || $filterCategory !== '' || $filterStatus !== '')
-                        <a href="{{ route('admin.guides.index') }}" class="btn btn-outline-secondary btn-sm">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Filter
+                        <a href="{{ route('admin.guides.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3">
+                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Reset Filter
                         </a>
                     @endif
-                    <a href="{{ route('admin.guides.create') }}" class="btn btn-primary btn-sm">
-                        <i class="bi bi-plus-lg me-1"></i> Tambah Panduan Sekarang
+                    <a href="{{ route('admin.guides.create') }}" class="btn btn-primary btn-touch px-3 rounded-3">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Tambah Panduan Sekarang
                     </a>
                 </div>
             </div>

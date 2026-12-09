@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Detail Panduan: ' . $guide->title . ' — Admin FireAware')
+@section('title', 'Detail Panduan: ' . $guide->title . ' - Admin FireAware')
 @section('page_title', 'Detail Panduan Keselamatan')
 
 @section('content')
@@ -21,26 +21,26 @@
             </div>
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             @if ($guide->status === 'published')
                 <a href="{{ route('guides.show', $guide->slug) }}"
                    target="_blank"
                    rel="noopener noreferrer"
-                   class="btn btn-outline-secondary d-inline-flex align-items-center gap-1">
-                    <i class="bi bi-box-arrow-up-right"></i>
+                   class="btn btn-outline-secondary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
                     <span>Lihat Halaman Publik</span>
                 </a>
             @endif
-            <a href="{{ route('admin.guides.edit', $guide) }}" class="btn btn-primary d-inline-flex align-items-center gap-1">
-                <i class="bi bi-pencil"></i>
+            <a href="{{ route('admin.guides.edit', $guide) }}" class="btn btn-primary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1">
+                <i class="bi bi-pencil" aria-hidden="true"></i>
                 <span>Edit Panduan</span>
             </a>
             <button type="button"
-                    class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
+                    class="btn btn-outline-danger btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1"
                     data-delete-url="{{ route('admin.guides.destroy', $guide) }}"
                     data-delete-title="{{ $guide->title }}"
                     data-delete-type="panduan keselamatan">
-                <i class="bi bi-trash"></i>
+                <i class="bi bi-trash" aria-hidden="true"></i>
                 <span>Hapus</span>
             </button>
         </div>
@@ -53,7 +53,7 @@
             <div class="small">
                 <strong class="d-block text-success">Status: Published (Tayang untuk Publik)</strong>
                 <span class="text-secondary-soft">
-                    Panduan ini telah terbit sejak {{ $guide->effectiveDate()->isoFormat('D MMMM Y, HH:mm') }} WIB dan dapat dibaca oleh masyarakat Kalimantan di portal FireAware.
+                    Panduan ini telah terbit sejak {{ $guide->effectiveDate()->isoFormat('D MMMM Y, HH:mm') }} WIB dan dapat dibaca oleh masyarakat Indonesia di portal FireAware.
                 </span>
             </div>
         </div>

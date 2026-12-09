@@ -146,10 +146,10 @@ class AirQualityCategory
     /**
      * Normalisasi teks kategori kualitas udara dari berbagai sumber (misal KLHK 'TIDAK SEHAT' -> 'Tidak Sehat').
      */
-    public static function normalizeCategory(?string $raw): string
+    public static function normalizeCategory(?string $raw): ?string
     {
-        if (! $raw) {
-            return 'Baik';
+        if (! $raw || trim($raw) === '') {
+            return null;
         }
 
         $upper = strtoupper(trim($raw));

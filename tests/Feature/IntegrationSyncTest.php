@@ -554,6 +554,89 @@ class IntegrationSyncTest extends TestCase
         $response->assertDontSee($secretOpenAqKey);
     }
 
+    public function test_bmkg_sync_handles_single_item_xml_and_avoids_short_code_false_match(): void
+    {
+        Config::set('services.bmkg.karhutla_url', 'https://data.bmkg.go.id/karhutla/feed.xml');
 
+        $kalteng = Province::create(['name' => 'Kalimantan Tengah', 'slug' => 'kalimantan-tengah', 'code' => 'KT']);
+        $kalbar = Province::create(['name' => 'Kalimantan Barat', 'slug' => 'kalimantan-barat', 'code' => 'KALBAR']);
+
+        $xml = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<data>
+    <item>
+        <title>Peringatan Cuaca Kering Berikut Informasi Titik Panas</title>
+        <summary>Kondisi kering terpantau di wilayah Kalimantan Barat.</summary>
+        <level>waspada</level>
+        <wilayah>Kalimantan Barat</wilayah>
+        <published_at>2026-11-30 09:00:00</published_at>
+    </item>
+</data>
+XML;
+
+        Http::fake([
+            'data.bmkg.go.id/*' => Http::response($xml, 200, ['Content-Type' => 'application/xml']),
+        ]);
+
+        /** @var BmkgKarhutlaSyncService $service */
+        $service = app(BmkgKarhutlaSyncService::class);
+        $result = $service->sync();
+
+        $this->assertTrue($result->isSuccess());
+        $this->assertEquals(1, $result->recordsAdded);
+        $this->assertDatabaseHas('announcements', [
+            'title' => 'Peringatan Cuaca Kering Berikut Informasi Titik Panas',
+            'province_id' => $kalbar->id,
+        ]);
+        $this->assertDatabaseMissing('announcements', [
+            'province_id' => $kalteng->id,
+        ]);
+    }
+
+    public function test_firms_sync_dispatches_notification_alert_when_threshold_exceeded(): void
+    {
+        Config::set('services.firms.map_key', 'test_secret_map_key_123');
+        \App\Models\NotificationSetting::current()->update([
+            'is_enabled' => true,
+            'browser_enabled' => true,
+            'notify_hotspots' => true,
+            'hotspot_min_confidence' => 80,
+            'hotspot_min_frp' => 30.0,
+        ]);
+
+        $kalbar = Province::create([
+            'name' => 'Kalimantan Barat',
+            'slug' => 'kalimantan-barat',
+            'code' => 'KALBAR',
+            'center_lat' => 0.123,
+            'center_lng' => 110.750,
+        ]);
+
+        $csvContent = "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight\n" .
+            "-0.0500,109.3000,345.5,0.4,0.4,2026-11-30,0630,N,VIIRS,high,2.0NRT,298.4,62.5,D\n";
+
+        Http::fake([
+            'firms.modaps.eosdis.nasa.gov/*' => Http::response($csvContent, 200),
+        ]);
+
+        /** @var FirmsHotspotSyncService $service */
+        $service = app(FirmsHotspotSyncService::class);
+        $result = $service->sync('manual');
+
+        $this->assertTrue($result->isSuccess());
+        $this->assertDatabaseHas('notification_logs', [
+            'channel' => \App\Models\NotificationLog::CHANNEL_BROWSER,
+            'category' => 'hotspot',
+            'province_id' => $kalbar->id,
+            'status' => \App\Models\NotificationLog::STATUS_SENT,
+        ]);
+    }
+
+    public function test_air_quality_normalize_category_returns_null_when_empty(): void
+    {
+        $this->assertNull(\App\Services\AirQuality\AirQualityCategory::normalizeCategory(null));
+        $this->assertNull(\App\Services\AirQuality\AirQualityCategory::normalizeCategory('   '));
+        $this->assertEquals('Tidak Sehat', \App\Services\AirQuality\AirQualityCategory::normalizeCategory('TIDAK SEHAT'));
+    }
 
 }

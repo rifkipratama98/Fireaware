@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Province;
 use App\Models\Hotspot;
 use App\Models\Announcement;
-use App\Models\SafetyGuide;
 use Illuminate\Database\Seeder;
 
 class FireAwareDemoSeeder extends Seeder
@@ -15,7 +14,6 @@ class FireAwareDemoSeeder extends Seeder
         $this->seedProvinces();
         $this->seedHotspots();
         $this->seedAnnouncements();
-        $this->seedSafetyGuides();
     }
 
     private function seedProvinces(): void
@@ -192,19 +190,6 @@ class FireAwareDemoSeeder extends Seeder
 
         foreach ($rows as $row) {
             Announcement::create($row);
-        }
-    }
-
-    private function seedSafetyGuides(): void
-    {
-        $rows = [
-            ['title' => 'Kenali jenis kebakaran lahan', 'slug' => 'kenali-jenis-kebakaran', 'audience' => 1, 'summary' => 'Beda lahan gambut, perkebunan, dan hutan menentukan cara melapor serta tingkat risikonya.', 'icon' => 'bi-fire', 'sort_order' => 1],
-            ['title' => 'Lindungi diri dari asap', 'slug' => 'lindungi-diri-dari-asap', 'audience' => 1, 'summary' => 'Gunakan masker N95, kurangi aktivitas luar ruang, kenali gejala iritasi pernapasan.', 'icon' => 'bi-emoji-dizzy', 'sort_order' => 2],
-            ['title' => 'Lapor tanpa membakar', 'slug' => 'lapor-tanpa-membakar', 'audience' => 3, 'summary' => 'Cara melaporkan titik api ke Manggala Agni atau BPBD tanpa mendekati lokasi.', 'icon' => 'bi-telephone-outbound', 'sort_order' => 3],
-            ['title' => 'Bersiap menghadapi asap tebal', 'slug' => 'bersiap-asap-tebal', 'audience' => 2, 'summary' => 'Panduan singkat bagi pelajar saat aktivitas luar ruangan dibatasi.', 'icon' => 'bi-backpack2', 'sort_order' => 4],
-        ];
-        foreach ($rows as $row) {
-            SafetyGuide::updateOrCreate(['slug' => $row['slug']], $row);
         }
     }
 }

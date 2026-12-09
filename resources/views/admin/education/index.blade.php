@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Kelola Edukasi Karhutla — Admin FireAware')
+@section('title', 'Kelola Edukasi Karhutla - Admin FireAware')
 @section('page_title', 'Edukasi Karhutla')
 
 @section('content')
@@ -12,8 +12,8 @@
             </p>
         </div>
         <div>
-            <a href="{{ route('admin.education.create') }}" class="btn btn-primary d-inline-flex align-items-center gap-2">
-                <i class="bi bi-plus-lg"></i>
+            <a href="{{ route('admin.education.create') }}" class="btn btn-primary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
                 <span>Tambah Artikel Edukasi</span>
             </a>
         </div>
@@ -63,23 +63,25 @@
     </div>
 
     {{-- Filter Toolbar --}}
-    <div class="panel p-3 mb-4">
+    <search class="panel d-block p-3 mb-4" aria-label="Filter artikel edukasi">
         <form method="GET" action="{{ route('admin.education.index') }}" class="row g-2 align-items-center">
             <div class="col-md-4">
                 <div class="input-group">
-                    <span class="input-group-text bg-white border-end-0 text-secondary-soft">
-                        <i class="bi bi-search"></i>
+                    <span class="input-group-text bg-white border-end-0 text-secondary-soft" style="min-height: 44px;">
+                        <i class="bi bi-search" aria-hidden="true"></i>
                     </span>
                     <input type="search"
                            name="q"
                            value="{{ $search }}"
                            class="form-control border-start-0 ps-0"
+                           style="min-height: 44px;"
+                           aria-label="Cari judul atau penulis artikel"
                            placeholder="Cari judul atau penulis...">
                 </div>
             </div>
 
             <div class="col-md-3">
-                <select name="kategori" class="form-select" onchange="this.form.submit()">
+                <select name="kategori" class="form-select" style="min-height: 44px;" aria-label="Filter kategori edukasi" onchange="this.form.submit()">
                     <option value="">Semua Kategori</option>
                     @foreach ($categories as $slug => $meta)
                         <option value="{{ $slug }}" {{ $filterCategory === $slug ? 'selected' : '' }}>
@@ -90,7 +92,7 @@
             </div>
 
             <div class="col-md-3">
-                <select name="status" class="form-select" onchange="this.form.submit()">
+                <select name="status" class="form-select" style="min-height: 44px;" aria-label="Filter status edukasi" onchange="this.form.submit()">
                     <option value="">Semua Status</option>
                     <option value="published" {{ $filterStatus === 'published' ? 'selected' : '' }}>Published</option>
                     <option value="draft" {{ $filterStatus === 'draft' ? 'selected' : '' }}>Draft</option>
@@ -98,20 +100,24 @@
             </div>
 
             <div class="col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-secondary w-100">Filter</button>
+                <button type="submit" class="btn btn-secondary btn-touch w-100 rounded-3">Filter</button>
                 @if ($search !== '' || $filterCategory !== '' || $filterStatus !== '')
-                    <a href="{{ route('admin.education.index') }}" class="btn btn-outline-secondary" title="Reset filter">
-                        <i class="bi bi-x-lg"></i>
+                    <a href="{{ route('admin.education.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3" title="Reset filter" aria-label="Reset filter">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
                     </a>
                 @endif
             </div>
         </form>
-    </div>
+    </search>
 
     {{-- Tabel Artikel Edukasi --}}
     <div class="panel overflow-hidden">
+        <div class="px-3 py-3 border-bottom border-soft d-flex align-items-center justify-content-between gap-2">
+            <h2 id="education-table-heading" class="h6 fw-bold mb-0 text-dark">Daftar Artikel Edukasi Karhutla</h2>
+            <span class="badge bg-mist text-primary border border-soft">{{ $articles->total() }} Artikel</span>
+        </div>
         @if ($articles->isNotEmpty())
-            <div class="table-responsive">
+            <div tabindex="0" role="region" aria-labelledby="education-table-heading" class="table-responsive">
                 <table class="table align-middle mb-0">
                     <thead class="bg-soft">
                         <tr>
@@ -120,7 +126,7 @@
                             <th scope="col" style="min-width: 160px;">Kategori</th>
                             <th scope="col" class="text-center" style="width: 120px;">Status</th>
                             <th scope="col" style="width: 130px;">Waktu Terbit</th>
-                            <th scope="col" class="text-end pe-3" style="width: 120px;">Aksi</th>
+                            <th scope="col" class="text-end pe-3" style="min-width: 156px;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -132,7 +138,7 @@
                                          class="content-table-thumb shadow-xs"
                                          loading="lazy">
                                 </td>
-                                <td>
+                                <th scope="row" class="fw-normal">
                                     <a href="{{ route('admin.education.show', $art) }}" class="fw-semibold text-dark text-decoration-none d-block mb-1">
                                         {{ $art->title }}
                                         @if ($art->is_demo)
@@ -149,7 +155,7 @@
                                             Oleh: {{ $art->author ?? 'Tim Redaksi' }}
                                         @endif
                                     </div>
-                                </td>
+                                </th>
                                 <td>
                                     <span class="badge bg-light text-primary border border-soft fw-medium">
                                         <i class="bi {{ $art->categoryIcon() }} me-1"></i>
@@ -221,14 +227,14 @@
                         Mulai tambahkan materi literasi karhutla dan ekosistem gambut.
                     @endif
                 </p>
-                <div class="d-flex justify-content-center gap-2">
+                <div class="d-flex justify-content-center flex-wrap gap-2">
                     @if ($search !== '' || $filterCategory !== '' || $filterStatus !== '')
-                        <a href="{{ route('admin.education.index') }}" class="btn btn-outline-secondary btn-sm">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Filter
+                        <a href="{{ route('admin.education.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3">
+                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Reset Filter
                         </a>
                     @endif
-                    <a href="{{ route('admin.education.create') }}" class="btn btn-primary btn-sm">
-                        <i class="bi bi-plus-lg me-1"></i> Tambah Artikel Sekarang
+                    <a href="{{ route('admin.education.create') }}" class="btn btn-primary btn-touch px-3 rounded-3">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Tambah Artikel Sekarang
                     </a>
                 </div>
             </div>

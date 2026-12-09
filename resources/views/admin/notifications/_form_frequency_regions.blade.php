@@ -11,14 +11,14 @@
                     <span class="badge bg-mist text-primary border border-soft small">Grup 3</span>
                 </div>
                 <p class="small text-secondary mb-3">
-                    Tentukan provinsi target penyiaran notifikasi. Bila tidak ada provinsi yang dicentang, sistem otomatis memantau <strong>seluruh wilayah Pulau Kalimantan</strong>.
+                    Tentukan provinsi target penyiaran notifikasi. Bila tidak ada provinsi yang dicentang, sistem otomatis memantau <strong>seluruh wilayah Indonesia</strong>.
                 </p>
 
                 <div class="d-flex gap-2 mb-3">
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" id="btnSelectAllProvinces" style="font-size: 0.78rem;">
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-2 px-3" id="btnSelectAllProvinces" style="font-size: 0.78rem; min-height: 44px;">
                         <i class="bi bi-check-all me-1"></i>Pilih Semua
                     </button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" id="btnClearAllProvinces" style="font-size: 0.78rem;">
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-2 px-3" id="btnClearAllProvinces" style="font-size: 0.78rem; min-height: 44px;">
                         <i class="bi bi-x-circle me-1"></i>Kosongkan
                     </button>
                 </div>
@@ -72,13 +72,14 @@
                         <i class="bi bi-hourglass-split text-primary"></i>
                         <span>Batas Minimum Jeda Antar Notifikasi Sejenis (Menit) <span class="text-danger">*</span></span>
                     </label>
-                    <div class="input-group input-group-sm">
+                    <div class="input-group">
                         <input type="number"
                                name="frequency_limit_minutes"
                                id="frequency_limit_minutes"
                                min="5"
                                max="1440"
                                class="form-control @error('frequency_limit_minutes') is-invalid @enderror"
+                               style="min-height: 44px;"
                                value="{{ old('frequency_limit_minutes', $setting->frequency_limit_minutes) }}"
                                required>
                         <span class="input-group-text bg-light text-secondary fw-medium">Menit</span>
@@ -111,7 +112,8 @@
                             <input type="time"
                                    name="quiet_hours_start"
                                    id="quiet_hours_start"
-                                   class="form-control form-control-sm @error('quiet_hours_start') is-invalid @enderror"
+                                   class="form-control @error('quiet_hours_start') is-invalid @enderror"
+                                   style="min-height: 44px;"
                                    value="{{ old('quiet_hours_start', $setting->quiet_hours_start ?? '22:00') }}">
                         </div>
                         <div class="col-6">
@@ -119,7 +121,8 @@
                             <input type="time"
                                    name="quiet_hours_end"
                                    id="quiet_hours_end"
-                                   class="form-control form-control-sm @error('quiet_hours_end') is-invalid @enderror"
+                                   class="form-control @error('quiet_hours_end') is-invalid @enderror"
+                                   style="min-height: 44px;"
                                    value="{{ old('quiet_hours_end', $setting->quiet_hours_end ?? '06:00') }}">
                         </div>
                     </div>
@@ -128,7 +131,7 @@
 
             {{-- Tombol Simpan Konfigurasi Utama --}}
             <div class="pt-3 border-top border-soft d-flex justify-content-end">
-                <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" id="btnOpenSaveConfirmModal">
+                <button type="button" class="btn btn-primary btn-touch px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" id="btnOpenSaveConfirmModal">
                     <i class="bi bi-check-lg"></i>
                     <span>Simpan Perubahan Konfigurasi</span>
                 </button>

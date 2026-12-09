@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AirQuality\AirQualityCategory;
 use App\Services\AirQuality\AirQualityService;
 use App\Services\HomeService;
 use Illuminate\Http\JsonResponse;
@@ -63,7 +64,6 @@ class HomeController extends Controller
                 'effective_date' => $a->effectiveDate()?->isoFormat('D MMMM Y'),
                 'is_demo' => (bool) $a->is_demo,
             ]),
-            'safetyGuides' => $data['safetyGuides'],
             'publishedGuides' => ($data['publishedGuides'] ?? collect())->map(fn ($g) => [
                 'id' => $g->id,
                 'title' => $g->title,
@@ -75,15 +75,37 @@ class HomeController extends Controller
                 'reading_time_minutes' => $g->reading_time_minutes,
                 'published_at' => $g->published_at?->toIso8601String(),
             ]),
-            'latestAirQuality' => $data['latestAirQuality'] ? [
-                'station_name' => $data['latestAirQuality']->station?->name ?? 'Stasiun Pemantau',
-                'province_name' => $data['latestAirQuality']->station?->province?->name ?? 'Kalimantan',
-                'value' => (float) $data['latestAirQuality']->value,
-                'unit' => $data['latestAirQuality']->unit ?? 'µg/m³',
-                'category' => $data['latestAirQuality']->aqi_category ?? 'ISPU',
-                'measured_at' => $data['latestAirQuality']->measured_at?->diffForHumans() ?? 'Baru saja',
-            ] : null,
+            'latestAirQuality' => $this->formatLatestAirQuality($data['latestAirQuality']),
         ]);
+    }
+
+    /**
+     * Format pembacaan kualitas udara terbaru agar selaras dengan kategori ISPU resmi.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function formatLatestAirQuality(?\App\Models\AirQualityReading $reading): ?array
+    {
+        if (! $reading) {
+            return null;
+        }
+
+        $value = $reading->value !== null ? (float) $reading->value : null;
+        $ispu = $reading->aqi_value !== null ? (int) $reading->aqi_value : null;
+        $resolved = AirQualityCategory::resolve($ispu, $value, $reading->aqi_category);
+
+        return [
+            'station_name' => $reading->station?->name ?? 'Stasiun Pemantau',
+            'province_name' => $reading->station?->province?->name ?? 'Indonesia',
+            'value' => $value,
+            'unit' => $reading->unit ?? 'µg/m³',
+            'ispu_value' => $ispu,
+            'critical_pollutant' => $reading->critical_pollutant,
+            'category' => $resolved['label'] ?? ($reading->aqi_category ?? 'Tidak Tersedia'),
+            'badge_bg' => $resolved['badge_bg'] ?? null,
+            'badge_text' => $resolved['badge_text'] ?? null,
+            'measured_at' => $reading->measured_at?->diffForHumans() ?? 'Baru saja',
+        ];
     }
 
     /**

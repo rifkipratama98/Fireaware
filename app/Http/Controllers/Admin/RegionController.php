@@ -18,7 +18,12 @@ class RegionController extends Controller
      */
     public function index(): View
     {
+        $user = auth()->user();
+        $isRegionalAdmin = $user?->isRegionalAdmin() ?? false;
+        $assignedProvinceId = $isRegionalAdmin ? (int) $user->province_id : null;
+
         $provinces = Province::query()
+            ->when($isRegionalAdmin, fn ($q) => $q->where('id', $assignedProvinceId))
             ->withCount([
                 'hotspots as hotspots_7d_count' => fn ($q) => $q->where('detected_at', '>=', now()->subDays(7)),
                 'hotspots as hotspots_total_count',
@@ -29,6 +34,7 @@ class RegionController extends Controller
         // Ambil jumlah stasiun per provinsi
         $stationCounts = AirQualityStation::query()
             ->selectRaw('province_id, COUNT(*) as total')
+            ->when($isRegionalAdmin, fn ($q) => $q->where('province_id', $assignedProvinceId))
             ->where('is_active', true)
             ->groupBy('province_id')
             ->pluck('total', 'province_id');
@@ -36,6 +42,7 @@ class RegionController extends Controller
         // Ambil jumlah pengumuman aktif per provinsi
         $announcementCounts = Announcement::query()
             ->selectRaw('province_id, COUNT(*) as total')
+            ->when($isRegionalAdmin, fn ($q) => $q->where('province_id', $assignedProvinceId))
             ->where('is_active', true)
             ->whereNotNull('province_id')
             ->groupBy('province_id')
@@ -55,7 +62,7 @@ class RegionController extends Controller
             'announcements' => $announcementCounts->sum(),
         ];
 
-        return view('admin.regions.index', compact('provinces', 'totals'));
+        return view('admin.regions.index', compact('provinces', 'totals', 'isRegionalAdmin'));
     }
 
     /**
@@ -63,6 +70,10 @@ class RegionController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        if (! auth()->user()?->isSuperAdmin()) {
+            abort(403, 'Hanya Super Admin yang dapat menambahkan wilayah baru.');
+        }
+
         $validated = $request->validate([
             'name'       => ['required', 'string', 'max:100', 'unique:provinces,name'],
             'slug'       => ['nullable', 'string', 'max:100', 'unique:provinces,slug'],
@@ -75,10 +86,19 @@ class RegionController extends Controller
             $validated['slug'] = Str::slug($validated['name']);
         }
 
+        $baseSlug = $validated['slug'] ?: 'wilayah';
+        $slug = $baseSlug;
+        $counter = 1;
+        while (Province::where('slug', $slug)->exists()) {
+            $slug = "{$baseSlug}-{$counter}";
+            $counter++;
+        }
+        $validated['slug'] = $slug;
+
         Province::create($validated);
 
         return redirect()->route('admin.regions.index')
-            ->with('success', "Wilayah <strong>{$validated['name']}</strong> berhasil ditambahkan ke sistem.");
+            ->with('success', 'Wilayah <strong>' . e($validated['name']) . '</strong> berhasil ditambahkan ke sistem.');
     }
 
     /**
@@ -86,17 +106,30 @@ class RegionController extends Controller
      */
     public function update(Request $request, Province $province): RedirectResponse
     {
-        $validated = $request->validate([
-            'name'       => ['required', 'string', 'max:100', 'unique:provinces,name,' . $province->id],
-            'code'       => ['nullable', 'string', 'max:10'],
-            'center_lat' => ['nullable', 'numeric', 'between:-90,90'],
-            'center_lng' => ['nullable', 'numeric', 'between:-180,180'],
-        ]);
+        $user = auth()->user();
+
+        if (! $user || ! $user->canManageProvince((int) $province->id)) {
+            abort(403, 'Anda hanya dapat memperbarui data provinsi wilayah Anda sendiri.');
+        }
+
+        if ($user->isSuperAdmin()) {
+            $validated = $request->validate([
+                'name'       => ['required', 'string', 'max:100', 'unique:provinces,name,' . $province->id],
+                'code'       => ['nullable', 'string', 'max:10'],
+                'center_lat' => ['nullable', 'numeric', 'between:-90,90'],
+                'center_lng' => ['nullable', 'numeric', 'between:-180,180'],
+            ]);
+        } else {
+            $validated = $request->validate([
+                'center_lat' => ['nullable', 'numeric', 'between:-90,90'],
+                'center_lng' => ['nullable', 'numeric', 'between:-180,180'],
+            ]);
+        }
 
         $province->update($validated);
 
         return redirect()->route('admin.regions.index')
-            ->with('success', "Data koordinat dan informasi wilayah <strong>{$province->name}</strong> berhasil diperbarui.");
+            ->with('success', 'Data koordinat dan informasi wilayah <strong>' . e($province->name) . '</strong> berhasil diperbarui.');
     }
 }
 

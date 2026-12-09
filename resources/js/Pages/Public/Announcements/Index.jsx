@@ -146,7 +146,7 @@ export default function AnnouncementsIndex({
     };
 
     return (
-        <PublicLayout title="Peringatan Dini Karhutla & Kabut Asap — FireAware Indonesia">
+        <PublicLayout title="Peringatan Dini Karhutla & Kabut Asap - FireAware Indonesia">
             <div className="min-h-screen bg-[#F8F9FA] text-[#1E242B] pt-28 sm:pt-32 pb-24 selection:bg-[#E05A2B]/20 selection:text-[#E05A2B]">
                 {/* A. HEADER PUSAT PERINGATAN DINI */}
                 <header className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
@@ -229,18 +229,16 @@ export default function AnnouncementsIndex({
                                         type="button"
                                         aria-pressed={isSelected}
                                         onClick={() => handleProvinceChipClick(reg.slug)}
-                                        className={`flex-none inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${
-                                            isSelected
-                                                ? 'bg-[#1E242B] text-white border-[#1E242B]'
-                                                : 'bg-white text-[#1E242B] border-stone-200 hover:border-stone-300'
-                                        }`}
+                                        className={`flex-none inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${isSelected
+                                            ? 'bg-[#1E242B] text-white border-[#1E242B]'
+                                            : 'bg-white text-[#1E242B] border-stone-200 hover:border-stone-300'
+                                            }`}
                                     >
                                         <span className={`w-2 h-2 rounded-full shrink-0 ${reg.status_dot || 'bg-[#52B788]'}`} />
                                         <span className="font-semibold">{reg.name}</span>
                                         <span
-                                            className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${
-                                                isSelected ? 'bg-white/15 text-white' : 'bg-stone-100 text-stone-600'
-                                            }`}
+                                            className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${isSelected ? 'bg-white/15 text-white' : 'bg-stone-100 text-stone-600'
+                                                }`}
                                         >
                                             {reg.status_label}
                                         </span>
@@ -325,11 +323,10 @@ export default function AnnouncementsIndex({
                                         type="button"
                                         aria-pressed={isActive}
                                         onClick={() => handleCategoryClick(cat.key)}
-                                        className={`flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                                            isActive
-                                                ? 'bg-[#1E242B] text-white border-b-2 border-[#E05A2B]'
-                                                : 'text-stone-600 hover:text-[#1E242B] hover:bg-stone-200/60 border-b-2 border-transparent'
-                                        }`}
+                                        className={`flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${isActive
+                                            ? 'bg-[#1E242B] text-white border-b-2 border-[#E05A2B]'
+                                            : 'text-stone-600 hover:text-[#1E242B] hover:bg-stone-200/60 border-b-2 border-transparent'
+                                            }`}
                                     >
                                         <span>{cat.label}</span>
                                         <span className={`ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-600'
@@ -408,7 +405,7 @@ export default function AnnouncementsIndex({
                 </section>
 
                 {/* D. DAFTAR PERINGATAN DINI */}
-                <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <section aria-label="Daftar Peringatan Dini" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
                     {items.length === 0 ? (
                         <div className="py-16 text-center max-w-md mx-auto">
                             <p className="text-sm font-semibold text-[#1E242B] mb-1">
@@ -516,11 +513,10 @@ export default function AnnouncementsIndex({
                                                 href={link.url}
                                                 preserveScroll
                                                 preserveState
-                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                                                    link.active
-                                                        ? 'bg-[#1E242B] text-white'
-                                                        : 'bg-white text-stone-700 hover:bg-stone-100 border border-stone-300'
-                                                }`}
+                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${link.active
+                                                    ? 'bg-[#1E242B] text-white'
+                                                    : 'bg-white text-stone-700 hover:bg-stone-100 border border-stone-300'
+                                                    }`}
                                             >
                                                 {cleanLabel}
                                             </Link>
@@ -530,7 +526,7 @@ export default function AnnouncementsIndex({
                             )}
                         </div>
                     )}
-                </main>
+                </section>
 
                 {/* Banner Tindakan Cepat Kesiapsiagaan */}
                 <section aria-label="Tindakan Cepat Warga" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">

@@ -9,6 +9,7 @@ use App\Models\SyncLog;
 use App\Services\AirQuality\AirQualityCategory;
 use App\Services\Integrations\Contracts\SyncServiceInterface;
 use App\Services\Integrations\Support\IntegrationHttp;
+use App\Services\Notifications\NotificationDispatcherService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -49,6 +50,11 @@ class AirQualitySyncService implements SyncServiceInterface
         'papua-pegunungan',
         'papua-barat-daya',
     ];
+
+    public function __construct(
+        private readonly ?NotificationDispatcherService $dispatcher = null
+    ) {
+    }
 
     public function getSourceKey(): string
     {
@@ -187,6 +193,7 @@ class AirQualitySyncService implements SyncServiceInterface
             $added = 0;
             $updated = 0;
             $latestObs = null;
+            $alertsByProvince = [];
 
             foreach ($rows as $row) {
                 $stationId = trim((string) ($row['id_stasiun'] ?? ''));
@@ -256,7 +263,7 @@ class AirQualitySyncService implements SyncServiceInterface
 
                 $cat = $ispuVal !== null
                     ? AirQualityCategory::forIspu($ispuVal)['label']
-                    : AirQualityCategory::normalizeCategory((string) ($row['cat'] ?? ''));
+                    : AirQualityCategory::normalizeCategory($row['cat'] ?? null);
 
                 $stationTz = $this->resolveIndonesiaTimezone($province->slug ?? '', $lon);
                 $measuredAt = $this->parseDate($row['waktu'] ?? null, $stationTz) ?? now()->utc();
@@ -293,13 +300,27 @@ class AirQualitySyncService implements SyncServiceInterface
                         'measured_at' => $measuredAt,
                     ]));
                     $added++;
+
+                    $effectivePm25 = $pm25 ?? ($ispuVal !== null ? AirQualityCategory::ispuToPm25($ispuVal) : null);
+                    if ($effectivePm25 !== null) {
+                        $provKey = $province->id;
+                        if (! isset($alertsByProvince[$provKey]) || $effectivePm25 > $alertsByProvince[$provKey]['pm25']) {
+                            $alertsByProvince[$provKey] = [
+                                'province_id' => $province->id,
+                                'province_name' => $province->name,
+                                'station_name' => $station->name,
+                                'pm25' => $effectivePm25,
+                                'ispu' => $ispuVal ?? AirQualityCategory::calculateIspu($effectivePm25),
+                                'category' => $cat ?? AirQualityCategory::forPm25($effectivePm25)['label'],
+                            ];
+                        }
+                    }
                 }
 
                 Cache::forget("aq.latest.{$station->id}");
             }
 
-            Cache::forget('aq.stations.all');
-            Cache::forget('aq.stations.map');
+            $this->dispatchAirQualityAlerts($alertsByProvince);
 
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
             $summaryText = "Sinkronisasi ISPU Net KLHK berhasil: diproses {$processed} stasiun ({$added} bacaan baru, {$updated} diperbarui) di seluruh provinsi Indonesia.";
@@ -435,9 +456,13 @@ class AirQualitySyncService implements SyncServiceInterface
      */
     private function syncFromOpenAq(SyncLog $log, float $startTime): SyncResult
     {
-        $stations = AirQualityStation::where('is_active', true)->get();
+        $stations = AirQualityStation::where('is_active', true)
+            ->where('source', 'openaq')
+            ->whereNotNull('external_id')
+            ->with('province:id,name')
+            ->get();
         if ($stations->isEmpty()) {
-            $msg = 'Belum ada stasiun pemantau aktif yang terdaftar untuk sinkronisasi OpenAQ.';
+            $msg = 'Belum ada stasiun OpenAQ aktif dengan ID eksternal yang terdaftar untuk sinkronisasi.';
             $this->markLogFailed($log, $msg, $startTime);
 
             return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
@@ -452,6 +477,7 @@ class AirQualitySyncService implements SyncServiceInterface
         $latestObs = null;
         $timedOut = false;
         $errors = [];
+        $alertsByProvince = [];
 
         foreach ($stations as $station) {
             $locationId = $station->external_id ?: $station->id;
@@ -524,6 +550,19 @@ class AirQualitySyncService implements SyncServiceInterface
                             'measured_at' => $measuredAt,
                         ]));
                         $added++;
+
+                        $provId = $station->province_id;
+                        $provKey = $provId ?? 0;
+                        if (! isset($alertsByProvince[$provKey]) || $val > $alertsByProvince[$provKey]['pm25']) {
+                            $alertsByProvince[$provKey] = [
+                                'province_id' => $provId,
+                                'province_name' => $station->province?->name ?? 'Indonesia',
+                                'station_name' => $station->name,
+                                'pm25' => $val,
+                                'ispu' => $ispu,
+                                'category' => $cat['label'],
+                            ];
+                        }
                     }
 
                     Cache::forget("aq.latest.{$station->id}");
@@ -556,6 +595,8 @@ class AirQualitySyncService implements SyncServiceInterface
             return SyncResult::failed(self::SOURCE_KEY, self::SOURCE_NAME, $msg, $log);
         }
 
+        $this->dispatchAirQualityAlerts($alertsByProvince);
+
         $durationMs = (int) round((microtime(true) - $startTime) * 1000);
         $summaryText = "OpenAQ: diproses {$processed} pengukuran ({$added} baru, {$updated} diperbarui) dari " . count($stations) . ' stasiun.';
 
@@ -571,6 +612,34 @@ class AirQualitySyncService implements SyncServiceInterface
         ]);
 
         return SyncResult::success(self::SOURCE_KEY, self::SOURCE_NAME, $processed, $added, $updated, $latestObs ?? now(), $log, $summaryText);
+    }
+
+    /**
+     * Kirim notifikasi kualitas udara untuk pembacaan baru yang melewati ambang batas konfigurasi.
+     *
+     * @param  array<int, array<string, mixed>>  $alertsByProvince
+     */
+    private function dispatchAirQualityAlerts(array $alertsByProvince): void
+    {
+        if ($alertsByProvince === []) {
+            return;
+        }
+
+        $dispatcher = $this->dispatcher ?? app(NotificationDispatcherService::class);
+        foreach ($alertsByProvince as $alert) {
+            $isDanger = ($alert['ispu'] ?? 0) >= 201 || ($alert['pm25'] ?? 0) >= 150.5;
+            $dispatcher->dispatchAlert(
+                category: 'air_quality',
+                title: "Peringatan Kualitas Udara {$alert['category']} di {$alert['province_name']}",
+                message: "Stasiun {$alert['station_name']} mencatat ISPU {$alert['ispu']} (PM2.5 " . round((float) $alert['pm25'], 1) . ' µg/m³).',
+                level: $isDanger ? 'danger' : 'warning',
+                provinceId: $alert['province_id'] ? (int) $alert['province_id'] : null,
+                metadata: [
+                    'pm25' => $alert['pm25'],
+                    'ispu' => $alert['ispu'],
+                ]
+            );
+        }
     }
 
     private function markLogFailed(SyncLog $log, string $errorMessage, float $startTime, string $status = SyncLog::STATUS_FAILED): void

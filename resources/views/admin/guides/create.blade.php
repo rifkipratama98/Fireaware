@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Tambah Panduan Keselamatan Baru — Admin FireAware')
+@section('title', 'Tambah Panduan Keselamatan Baru - Admin FireAware')
 @section('page_title', 'Tambah Panduan')
 
 @section('content')

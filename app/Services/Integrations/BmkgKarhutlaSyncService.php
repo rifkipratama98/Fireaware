@@ -7,6 +7,7 @@ use App\Models\Province;
 use App\Models\SyncLog;
 use App\Services\Integrations\Contracts\SyncServiceInterface;
 use App\Services\Integrations\Support\IntegrationHttp;
+use App\Services\Notifications\NotificationDispatcherService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -19,6 +20,11 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
     public const SOURCE_NAME = 'BMKG Karhutla & Cuaca Ekstrem';
     public const PROVIDER_NAME = 'Badan Meteorologi, Klimatologi, dan Geofisika (BMKG)';
     public const ICON = 'bi-cloud-lightning-rain';
+
+    public function __construct(
+        private readonly ?NotificationDispatcherService $dispatcher = null
+    ) {
+    }
 
     public function getSourceKey(): string
     {
@@ -134,7 +140,8 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
 
         $json = json_decode($raw, true);
         if (json_last_error() === JSON_ERROR_NONE && is_array($json)) {
-            $items = $json['data'] ?? $json['items'] ?? $json['peringatan'] ?? (isset($json[0]) ? $json : [$json]);
+            $rawItems = $json['data'] ?? $json['items'] ?? $json['peringatan'] ?? (isset($json[0]) ? $json : [$json]);
+            $items = is_array($rawItems) && ! array_is_list($rawItems) && $rawItems !== [] ? [$rawItems] : (is_array($rawItems) ? $rawItems : []);
             if (isset($json['waktu']) || isset($json['tanggal'])) {
                 $latestObs = $this->parseDate($json['waktu'] ?? $json['tanggal']);
             }
@@ -143,7 +150,9 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
             $xml = simplexml_load_string($raw);
             if ($xml !== false) {
                 $jsonXml = json_decode(json_encode($xml), true);
-                $items = $jsonXml['item'] ?? $jsonXml['data'] ?? $jsonXml['info'] ?? [$jsonXml];
+                $rawItems = $jsonXml['item'] ?? $jsonXml['data'] ?? $jsonXml['info'] ?? [$jsonXml];
+                // SimpleXML mengubah satu elemen <item> menjadi array asosiatif tunggal, bukan list.
+                $items = is_array($rawItems) && ! array_is_list($rawItems) && $rawItems !== [] ? [$rawItems] : (is_array($rawItems) ? $rawItems : []);
                 if (isset($jsonXml['tanggal'])) {
                     $latestObs = $this->parseDate($jsonXml['tanggal'] . ' ' . ($jsonXml['jam'] ?? '00:00:00'));
                 }
@@ -199,8 +208,13 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
             $processed++;
             $slug = Str::slug($title);
 
-            // Cegah duplikasi data
-            $existing = Announcement::query()->where('title', $title)->orWhere('slug', $slug)->first();
+            // Cegah duplikasi pada tanggal rilis yang sama, tanpa menimpa rilis bersejarah di hari berbeda
+            $existing = Announcement::query()
+                ->where(function ($q) use ($title, $slug) {
+                    $q->where('title', $title)->orWhere('slug', $slug);
+                })
+                ->whereDate('published_at', $publishedAt->toDateString())
+                ->first();
 
             if ($existing) {
                 $existing->update([
@@ -216,9 +230,20 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
                 ]);
                 $updated++;
             } else {
-                Announcement::create([
+                $uniqueSlug = $slug ?: 'peringatan-bmkg';
+                if (Announcement::where('slug', $uniqueSlug)->exists()) {
+                    $uniqueSlug = "{$uniqueSlug}-" . $publishedAt->format('Ymd');
+                    $counter = 1;
+                    $baseDatedSlug = $uniqueSlug;
+                    while (Announcement::where('slug', $uniqueSlug)->exists()) {
+                        $uniqueSlug = "{$baseDatedSlug}-{$counter}";
+                        $counter++;
+                    }
+                }
+
+                $created = Announcement::create([
                     'title' => $title,
-                    'slug' => $slug,
+                    'slug' => $uniqueSlug,
                     'summary' => $summary,
                     'body' => $body,
                     'level' => $level,
@@ -231,6 +256,20 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
                     'published_at' => $publishedAt,
                 ]);
                 $added++;
+
+                $alertLevel = match ($level) {
+                    Announcement::LEVEL_DARURAT => 'danger',
+                    Announcement::LEVEL_WASPADA => 'warning',
+                    default => 'info',
+                };
+                ($this->dispatcher ?? app(NotificationDispatcherService::class))->dispatchAlert(
+                    category: 'announcement',
+                    title: $created->title,
+                    message: $created->excerpt(200),
+                    level: $alertLevel,
+                    provinceId: $provinceId,
+                    metadata: ['level' => $level, 'source' => 'bmkg', 'announcement_id' => $created->id]
+                );
             }
         }
 
@@ -290,7 +329,7 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
             'records_updated_last' => $lastLog?->records_updated ?? 0,
             'errors' => $errors,
             'meta' => [
-                'Wilayah Pantauan' => '5 Provinsi Kalimantan',
+                'Wilayah Pantauan' => 'Seluruh Provinsi Indonesia',
                 'Kanal Peringatan' => 'Cuaca Ekstrem, Indeks FWI & HTH',
             ],
         ];
@@ -327,14 +366,36 @@ class BmkgKarhutlaSyncService implements SyncServiceInterface
 
     private function matchKalimantanProvince(array $item, $provinces): ?int
     {
-        $text = strtolower(json_encode($item));
+        $locationFields = array_filter([
+            $item['wilayah'] ?? null,
+            $item['provinsi'] ?? null,
+            $item['province'] ?? null,
+            $item['area'] ?? null,
+            $item['daerah'] ?? null,
+            $item['lokasi'] ?? null,
+        ], fn ($v) => is_string($v) && trim($v) !== '');
 
-        foreach ($provinces as $prov) {
-            $name = strtolower((string) $prov->name);
-            $code = strtolower((string) $prov->code);
+        $locationText = implode(' ', $locationFields);
+        if ($locationText !== '') {
+            foreach ($provinces as $prov) {
+                $name = trim((string) $prov->name);
+                $code = trim((string) $prov->code);
+                if ($name !== '' && preg_match('/\b' . preg_quote($name, '/') . '\b/iu', $locationText)) {
+                    return $prov->id;
+                }
+                if ($code !== '' && preg_match('/\b' . preg_quote($code, '/') . '\b/iu', $locationText)) {
+                    return $prov->id;
+                }
+            }
+        }
 
-            if (str_contains($text, $name) || ($code !== '' && str_contains($text, $code))) {
-                return $prov->id;
+        $fallbackText = trim((string) (($item['title'] ?? '') . ' ' . ($item['judul'] ?? '') . ' ' . ($item['summary'] ?? '') . ' ' . ($item['body'] ?? '')));
+        if ($fallbackText !== '') {
+            foreach ($provinces as $prov) {
+                $name = trim((string) $prov->name);
+                if ($name !== '' && preg_match('/\b' . preg_quote($name, '/') . '\b/iu', $fallbackText)) {
+                    return $prov->id;
+                }
             }
         }
 

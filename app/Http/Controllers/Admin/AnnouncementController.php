@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AnnouncementRequest;
 use App\Models\Announcement;
 use App\Models\Province;
+use App\Services\Notifications\NotificationDispatcherService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,12 +14,18 @@ use Illuminate\Support\Str;
 
 class AnnouncementController extends Controller
 {
+    public function __construct(
+        private readonly ?NotificationDispatcherService $dispatcher = null
+    ) {
+    }
     /**
      * Tampilkan daftar pengumuman di panel admin.
      */
     public function index(Request $request): View
     {
-        $provinceId = $request->query('provinsi_id');
+        $user = auth()->user();
+        $isRegionalAdmin = $user?->isRegionalAdmin() ?? false;
+        $provinceId = $isRegionalAdmin ? (int) $user->province_id : $request->query('provinsi_id');
         $level = $request->query('level');
         $status = trim((string) $request->query('status', ''));
         $search = trim((string) $request->query('q', ''));
@@ -47,12 +54,18 @@ class AnnouncementController extends Controller
         }
 
         $announcements = $query->orderByDesc('id')->paginate(12)->withQueryString();
-        $provinces = Province::query()->orderBy('name')->get();
+        $provinces = Province::query()
+            ->when($isRegionalAdmin, fn ($q) => $q->where('id', $provinceId))
+            ->orderBy('name')
+            ->get();
+
+        $statsQuery = Announcement::query()
+            ->when($isRegionalAdmin, fn ($q) => $q->where('province_id', $provinceId));
 
         $stats = [
-            'total' => Announcement::count(),
-            'published' => Announcement::where('status', Announcement::STATUS_PUBLISHED)->count(),
-            'draft' => Announcement::where('status', Announcement::STATUS_DRAFT)->count(),
+            'total' => (clone $statsQuery)->count(),
+            'published' => (clone $statsQuery)->where('status', Announcement::STATUS_PUBLISHED)->count(),
+            'draft' => (clone $statsQuery)->where('status', Announcement::STATUS_DRAFT)->count(),
         ];
 
         return view('admin.announcements.index', [
@@ -64,6 +77,7 @@ class AnnouncementController extends Controller
             'filterLevel' => $level,
             'filterStatus' => $status,
             'search' => $search,
+            'isRegionalAdmin' => $isRegionalAdmin,
         ]);
     }
 
@@ -72,18 +86,27 @@ class AnnouncementController extends Controller
      */
     public function create(): View
     {
+        $user = auth()->user();
+        $isRegionalAdmin = $user?->isRegionalAdmin() ?? false;
+
         $announcement = new Announcement([
             'status' => Announcement::STATUS_PUBLISHED,
             'level' => Announcement::LEVEL_INFO,
+            'province_id' => $isRegionalAdmin ? (int) $user->province_id : null,
             'is_demo' => false,
             'published_at' => now(),
         ]);
 
         return view('admin.announcements.create', [
             'announcement' => $announcement,
-            'provinces' => Province::query()->orderBy('name')->get(),
+            'provinces' => Province::query()
+                ->when($isRegionalAdmin, fn ($q) => $q->where('id', (int) $user->province_id))
+                ->orderBy('name')
+                ->get(),
             'levels' => Announcement::LEVELS,
             'isEdit' => false,
+            'isRegionalAdmin' => $isRegionalAdmin,
+            'assignedProvince' => $isRegionalAdmin ? $user->province : null,
         ]);
     }
 
@@ -92,7 +115,12 @@ class AnnouncementController extends Controller
      */
     public function store(AnnouncementRequest $request): RedirectResponse
     {
+        $user = auth()->user();
         $validated = $request->validated();
+
+        if ($user?->isRegionalAdmin()) {
+            $validated['province_id'] = (int) $user->province_id;
+        }
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);
@@ -110,6 +138,8 @@ class AnnouncementController extends Controller
 
         $announcement = Announcement::create($validated);
 
+        $this->dispatchAnnouncementAlertIfEligible($announcement);
+
         return redirect()->route('admin.announcements.index')
             ->with('success', 'Pengumuman <strong>"' . e($announcement->title) . '"</strong> berhasil ditambahkan.');
     }
@@ -119,6 +149,7 @@ class AnnouncementController extends Controller
      */
     public function show(Announcement $announcement): View
     {
+        $this->authorizeAnnouncementAccess($announcement);
         $announcement->load('province');
 
         return view('admin.announcements.show', [
@@ -132,11 +163,20 @@ class AnnouncementController extends Controller
      */
     public function edit(Announcement $announcement): View
     {
+        $this->authorizeAnnouncementAccess($announcement);
+        $user = auth()->user();
+        $isRegionalAdmin = $user?->isRegionalAdmin() ?? false;
+
         return view('admin.announcements.edit', [
             'announcement' => $announcement,
-            'provinces' => Province::query()->orderBy('name')->get(),
+            'provinces' => Province::query()
+                ->when($isRegionalAdmin, fn ($q) => $q->where('id', (int) $user->province_id))
+                ->orderBy('name')
+                ->get(),
             'levels' => Announcement::LEVELS,
             'isEdit' => true,
+            'isRegionalAdmin' => $isRegionalAdmin,
+            'assignedProvince' => $isRegionalAdmin ? $user->province : null,
         ]);
     }
 
@@ -145,7 +185,13 @@ class AnnouncementController extends Controller
      */
     public function update(AnnouncementRequest $request, Announcement $announcement): RedirectResponse
     {
+        $this->authorizeAnnouncementAccess($announcement);
+        $user = auth()->user();
         $validated = $request->validated();
+
+        if ($user?->isRegionalAdmin()) {
+            $validated['province_id'] = (int) $user->province_id;
+        }
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);
@@ -161,10 +207,42 @@ class AnnouncementController extends Controller
         $validated['is_demo'] = $request->boolean('is_demo');
         $validated['is_active'] = ($validated['status'] === Announcement::STATUS_PUBLISHED);
 
+        $wasPublished = $announcement->isPublished();
         $announcement->update($validated);
+
+        if (! $wasPublished) {
+            $this->dispatchAnnouncementAlertIfEligible($announcement);
+        }
 
         return redirect()->route('admin.announcements.index')
             ->with('success', 'Pengumuman <strong>"' . e($announcement->title) . '"</strong> berhasil diperbarui.');
+    }
+
+    private function dispatchAnnouncementAlertIfEligible(Announcement $announcement): void
+    {
+        if ($announcement->is_demo || ! $announcement->isPublished()) {
+            return;
+        }
+
+        if ($announcement->published_at !== null && $announcement->published_at->isFuture()) {
+            return;
+        }
+
+        $alertLevel = match ((int) $announcement->level) {
+            Announcement::LEVEL_DARURAT => 'danger',
+            Announcement::LEVEL_WASPADA => 'warning',
+            default => 'info',
+        };
+
+        $dispatcher = $this->dispatcher ?? app(NotificationDispatcherService::class);
+        $dispatcher->dispatchAlert(
+            category: 'announcement',
+            title: $announcement->title,
+            message: $announcement->excerpt(200),
+            level: $alertLevel,
+            provinceId: $announcement->province_id ? (int) $announcement->province_id : null,
+            metadata: ['level' => (int) $announcement->level, 'announcement_id' => $announcement->id]
+        );
     }
 
     /**
@@ -172,10 +250,21 @@ class AnnouncementController extends Controller
      */
     public function destroy(Announcement $announcement): RedirectResponse
     {
+        $this->authorizeAnnouncementAccess($announcement);
         $title = $announcement->title;
         $announcement->delete();
 
         return redirect()->route('admin.announcements.index')
             ->with('success', 'Pengumuman <strong>"' . e($title) . '"</strong> telah berhasil dihapus.');
+    }
+
+    private function authorizeAnnouncementAccess(Announcement $announcement): void
+    {
+        $user = auth()->user();
+        $provinceId = $announcement->province_id ? (int) $announcement->province_id : null;
+
+        if (! $user || ! $user->canManageProvince($provinceId)) {
+            abort(403, 'Anda hanya dapat mengelola pengumuman untuk provinsi wilayah Anda.');
+        }
     }
 }

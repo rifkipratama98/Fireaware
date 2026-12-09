@@ -73,27 +73,29 @@ class IntegrationController extends Controller
         $service = $this->manager->getService($source);
         if (! $service) {
             return redirect()->route('admin.integrations.index')
-                ->with('error', "Sumber data '{$source}' tidak dikenali oleh sistem.");
+                ->with('error', "Sumber data '" . e($source) . "' tidak dikenali oleh sistem.");
         }
 
         $result = $this->manager->sync($source, trigger: 'manual', userId: $userId);
+        $sourceName = e($service->getSourceName());
+        $errorMessage = e($result->errorMessage ?? '');
 
         if ($result->isNotConfigured()) {
             return redirect()->route('admin.integrations.index')
-                ->with('warning', "<strong>{$service->getSourceName()}</strong> belum dapat disinkronkan karena parameter konfigurasi API belum disetel pada server.");
+                ->with('warning', "{$sourceName} belum dapat disinkronkan karena parameter konfigurasi API belum disetel pada server.");
         }
 
         if ($result->isTimeout()) {
             return redirect()->route('admin.integrations.index')
-                ->with('error', "Sinkronisasi <strong>{$service->getSourceName()}</strong> gagal: {$result->errorMessage}");
+                ->with('error', "Sinkronisasi {$sourceName} gagal: {$errorMessage}");
         }
 
         if ($result->isFailed()) {
             return redirect()->route('admin.integrations.index')
-                ->with('error', "Sinkronisasi <strong>{$service->getSourceName()}</strong> mengalami kendala: {$result->errorMessage}");
+                ->with('error', "Sinkronisasi {$sourceName} mengalami kendala: {$errorMessage}");
         }
 
-        $feedback = "Sinkronisasi <strong>{$service->getSourceName()}</strong> berhasil dijalankan.";
+        $feedback = "Sinkronisasi {$sourceName} berhasil dijalankan.";
         if ($result->recordsProcessed > 0) {
             $feedback .= " Diproses {$result->recordsProcessed} rekaman ({$result->recordsAdded} baru, {$result->recordsUpdated} diperbarui).";
         } else {

@@ -27,13 +27,14 @@
                     <label for="hotspot_min_confidence" class="form-label small fw-semibold text-dark mb-1">
                         Min. Kepercayaan (%) <span class="text-danger">*</span>
                     </label>
-                    <div class="input-group input-group-sm">
+                    <div class="input-group">
                         <input type="number"
                                name="hotspot_min_confidence"
                                id="hotspot_min_confidence"
                                min="0"
                                max="100"
                                class="form-control @error('hotspot_min_confidence') is-invalid @enderror"
+                               style="min-height: 44px;"
                                value="{{ old('hotspot_min_confidence', $setting->hotspot_min_confidence) }}">
                         <span class="input-group-text bg-light text-secondary">%</span>
                     </div>
@@ -45,13 +46,14 @@
                     <label for="hotspot_min_frp" class="form-label small fw-semibold text-dark mb-1">
                         Min. Daya FRP (MW) <span class="text-danger">*</span>
                     </label>
-                    <div class="input-group input-group-sm">
+                    <div class="input-group">
                         <input type="number"
                                step="0.1"
                                name="hotspot_min_frp"
                                id="hotspot_min_frp"
                                min="0"
                                class="form-control @error('hotspot_min_frp') is-invalid @enderror"
+                               style="min-height: 44px;"
                                value="{{ old('hotspot_min_frp', $setting->hotspot_min_frp) }}">
                         <span class="input-group-text bg-light text-secondary">MW</span>
                     </div>
@@ -83,13 +85,14 @@
                 <label for="air_quality_min_pm25" class="form-label small fw-semibold text-dark mb-1">
                     Min. Konsentrasi PM2.5 (µg/m³) <span class="text-danger">*</span>
                 </label>
-                <div class="input-group input-group-sm">
+                <div class="input-group">
                     <input type="number"
                            step="0.1"
                            name="air_quality_min_pm25"
                            id="air_quality_min_pm25"
                            min="0"
                            class="form-control @error('air_quality_min_pm25') is-invalid @enderror"
+                           style="min-height: 44px;"
                            value="{{ old('air_quality_min_pm25', $setting->air_quality_min_pm25) }}">
                     <span class="input-group-text bg-light text-secondary">µg/m³</span>
                 </div>
@@ -120,7 +123,7 @@
                 <label for="announcement_min_level" class="form-label small fw-semibold text-dark mb-1">
                     Tingkat Bahaya Minimum <span class="text-danger">*</span>
                 </label>
-                <select name="announcement_min_level" id="announcement_min_level" class="form-select form-select-sm">
+                <select name="announcement_min_level" id="announcement_min_level" class="form-select" style="min-height: 44px;">
                     <option value="1" {{ old('announcement_min_level', $setting->announcement_min_level) == 1 ? 'selected' : '' }}>
                         Level 1: Semua (Informasi, Waspada, &amp; Siaga Darurat)
                     </option>

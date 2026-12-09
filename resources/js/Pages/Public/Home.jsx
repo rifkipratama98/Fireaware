@@ -2,13 +2,10 @@ import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { motion } from 'motion/react';
 import { PublicLayout } from '@/Layouts/PublicLayout';
-import { SectionHeading } from '@/Components/SectionHeading';
 import { Badge } from '@/Components/Badge';
 import { Button } from '@/Components/Button';
 import { HotspotMapPreview } from '@/Components/HotspotMapPreview';
-import { ImageWithFallback } from '@/Components/ImageWithFallback';
 import {
-    Flame,
     MapPin,
     BookOpen,
     Wind,
@@ -17,25 +14,19 @@ import {
     ArrowRight,
     Clock,
     Activity,
-    Compass,
     CheckCircle2,
-    Trees,
     Radio,
-    ChevronRight,
-    Globe2,
-    Building2,
-    Droplets,
+    Bell,
+    FileText,
 } from 'lucide-react';
 
 export default function Home({
     provinces = [],
     activeProvince = null,
     summary = {},
-    hotspots = [],
     mapHotspots = [],
     mapStations = [],
     announcements = [],
-    safetyGuides = [],
     publishedGuides = [],
     latestAirQuality = null,
 }) {
@@ -53,37 +44,10 @@ export default function Home({
         );
     };
 
-    const provinceMetadata = {
-        'kalimantan-barat': {
-            code: 'KALBAR',
-            desc: 'Kawasan gambut pesisir luas dan koridor perbatasan darat.',
-            image: '/images/peatland-gambut.jpg',
-            icon: Droplets,
-        },
-        'kalimantan-tengah': {
-            code: 'KALTENG',
-            desc: 'Kubah gambut terdalam Indonesia dan prioritas sekat kanal.',
-            image: '/images/smoke-haze.jpg',
-            icon: Flame,
-        },
-        'kalimantan-selatan': {
-            code: 'KALSEL',
-            desc: 'Kawasan rawa lebak padat penduduk rawan kabut asap.',
-            image: '/images/hero-kalimantan-rainforest.jpg',
-            icon: Building2,
-        },
-        'kalimantan-timur': {
-            code: 'KALTIM',
-            desc: 'Hutan hujan tropis perbukitan dan zona penyangga IKN.',
-            image: '/images/forest-canopy.jpg',
-            icon: Trees,
-        },
-        'kalimantan-utara': {
-            code: 'KALTARA',
-            desc: 'Bentang kanopi hutan primer dan perbatasan dataran tinggi.',
-            image: '/images/conservation-action.jpg',
-            icon: Compass,
-        },
+    const getAnnouncementBadgeClass = (level) => {
+        if (level >= 3) return 'bg-red-100 text-red-900 border border-red-200';
+        if (level === 2) return 'bg-amber-100 text-amber-900 border border-amber-200';
+        return 'bg-emerald-100 text-emerald-900 border border-emerald-200';
     };
 
     const containerVariants = {
@@ -104,7 +68,7 @@ export default function Home({
     };
 
     const formatTimestamp = (isoString) => {
-        if (!isoString) return '—';
+        if (!isoString) return '-';
         try {
             const date = new Date(isoString);
             return date.toLocaleString('id-ID', {
@@ -115,7 +79,7 @@ export default function Home({
                 minute: '2-digit',
             });
         } catch {
-            return '—';
+            return '-';
         }
     };
 
@@ -236,7 +200,7 @@ export default function Home({
                                 <select
                                     value={selectedProvince}
                                     onChange={handleProvinceChange}
-                                    className="text-xs font-semibold text-[#1E242B] bg-[#F6F5F2] border border-[#2B303A]/15 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#E05A2B] cursor-pointer"
+                                    className="min-h-[44px] text-xs font-semibold text-[#1E242B] bg-[#F6F5F2] border border-[#2B303A]/15 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#E05A2B] cursor-pointer"
                                     aria-label="Pilih wilayah pemantauan"
                                 >
                                     <option value="">Seluruh Indonesia</option>
@@ -351,125 +315,254 @@ export default function Home({
                 </div>
             </section>
 
-            {/* 6. PANDUAN KESELAMATAN & EDUKASI (Visual Storytelling) */}
-            <section className="py-20 lg:py-28 bg-white border-t border-black/5">
+            {/* 4. KUALITAS UDARA TERBARU & PERINGATAN DINI RESMI */}
+            <section className="py-20 lg:py-24 bg-white border-t border-black/5">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-14">
-                        <div>
-                            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#1E242B] font-display leading-tight">
-                                Panduan Perlindungan Diri &amp; Konservasi
-                            </h2>
-                        </div>
-                        <Button href="/panduan" variant="outline" size="sm">
-                            <span>Lihat Semua Panduan</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                        </Button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {/* Story Card 1 */}
-                        <div className="rounded-3xl overflow-hidden border border-black/5 bg-[#F6F5F2] flex flex-col justify-between group hover:shadow-lg transition-all duration-300">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+                        {/* Left Column: Latest Air Quality */}
+                        <div className="lg:col-span-5 flex flex-col justify-between rounded-3xl border border-stone-200 bg-[#F6F5F2] p-6 sm:p-8">
                             <div>
-                                <div className="h-52 overflow-hidden">
-                                    <ImageWithFallback
-                                        src="/images/smoke-haze.jpg"
-                                        alt="Protokol Penggunaan Masker Respirator"
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                    />
+                                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1B4332]/10 text-[#1B4332] text-xs font-bold uppercase tracking-wider mb-4">
+                                    <Wind className="w-3.5 h-3.5" />
+                                    <span>Kualitas Udara Permukaan</span>
                                 </div>
-                                <div className="p-6">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#E05A2B] block mb-2">
-                                        Kesehatan &amp; Perlindungan Napas
-                                    </span>
-                                    <h3 className="font-bold text-lg text-[#1E242B] font-display mb-2">
-                                        Protokol Respirator N95 saat Paparan Asap Gambut
-                                    </h3>
-                                    <p className="text-xs text-[#1E242B]/75 leading-relaxed">
-                                        Masker kain standar tidak mampu menahan partikel halus PM2.5. Pelajari cara memilih dan menggunakan respirator yang tepat bagi lansia dan anak-anak.
-                                    </p>
-                                </div>
+
+                                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#1E242B] font-display mb-2">
+                                    Pemantauan Mutu Udara Terbaru
+                                </h2>
+                                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed mb-6">
+                                    Rekaman sensor PM2.5 dan Indeks Standar Pencemar Udara (ISPU) mengacu pada baku mutu Permen LHK 14/2020.
+                                </p>
+
+                                {latestAirQuality ? (
+                                    <div className="rounded-2xl bg-white border border-stone-200/90 p-5 shadow-xs space-y-4">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div>
+                                                <div className="text-sm font-bold text-[#1E242B]">
+                                                    {latestAirQuality.station_name}
+                                                </div>
+                                                <div className="text-xs text-stone-600 mt-0.5">
+                                                    {latestAirQuality.province_name}
+                                                </div>
+                                            </div>
+                                            <span
+                                                className="px-2.5 py-1 rounded-full text-xs font-bold shrink-0"
+                                                style={{
+                                                    backgroundColor: latestAirQuality.badge_bg || '#E7EFE7',
+                                                    color: latestAirQuality.badge_text || '#1B4332',
+                                                }}
+                                            >
+                                                {latestAirQuality.category}
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-stone-100">
+                                            <div className="p-3 rounded-xl bg-[#F8F9FA]">
+                                                <span className="text-[11px] font-medium text-stone-600 block">
+                                                    Konsentrasi Partikulat
+                                                </span>
+                                                <span className="text-lg font-extrabold text-[#1E242B] font-display">
+                                                    {latestAirQuality.value !== null ? latestAirQuality.value : '-'}
+                                                </span>{' '}
+                                                <span className="text-xs text-stone-600">
+                                                    {latestAirQuality.unit}
+                                                </span>
+                                            </div>
+
+                                            <div className="p-3 rounded-xl bg-[#F8F9FA]">
+                                                <span className="text-[11px] font-medium text-stone-600 block">
+                                                    Skor ISPU
+                                                </span>
+                                                <span className="text-lg font-extrabold text-[#1B4332] font-display">
+                                                    {latestAirQuality.ispu_value !== null ? latestAirQuality.ispu_value : '-'}
+                                                </span>
+                                                {latestAirQuality.critical_pollutant && (
+                                                    <span className="text-[11px] text-stone-600 ml-1">
+                                                        ({latestAirQuality.critical_pollutant})
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-1.5 text-xs text-stone-600">
+                                            <Clock className="w-3.5 h-3.5 shrink-0" />
+                                            <span>Diperbarui {latestAirQuality.measured_at}</span>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="rounded-2xl bg-white border border-dashed border-stone-300 p-6 text-center">
+                                        <Wind className="w-8 h-8 text-stone-400 mx-auto mb-2" />
+                                        <p className="text-sm font-semibold text-[#1E242B]">
+                                            Data Sensor Belum Tersedia
+                                        </p>
+                                        <p className="text-xs text-stone-600 mt-1">
+                                            Belum ada rekaman kualitas udara terbaru untuk cakupan wilayah ini.
+                                        </p>
+                                    </div>
+                                )}
                             </div>
-                            <div className="p-6 pt-0">
-                                <Link
-                                    href="/panduan"
-                                    className="text-xs font-bold text-[#E05A2B] inline-flex items-center gap-1.5 hover:underline"
-                                >
-                                    <span>Pelajari Protokol</span>
-                                    <ArrowRight className="w-3.5 h-3.5" />
-                                </Link>
+
+                            <div className="mt-6">
+                                <Button href="/kualitas-udara" variant="outline" size="md" className="min-h-[44px] w-full sm:w-auto">
+                                    <Radio className="w-4 h-4" />
+                                    <span>Pantau Kualitas Udara Lengkap</span>
+                                </Button>
                             </div>
                         </div>
 
-                        {/* Story Card 2 */}
-                        <div className="rounded-3xl overflow-hidden border border-black/5 bg-[#F6F5F2] flex flex-col justify-between group hover:shadow-lg transition-all duration-300">
+                        {/* Right Column: Announcements */}
+                        <div className="lg:col-span-7 flex flex-col justify-between rounded-3xl border border-stone-200 bg-[#F6F5F2] p-6 sm:p-8">
                             <div>
-                                <div className="h-52 overflow-hidden">
-                                    <ImageWithFallback
-                                        src="/images/wildfire-firefighter.jpg"
-                                        alt="Aksi Petugas Manggala Agni Memadamkan Api Bawah Tanah"
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                    />
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                                    <div>
+                                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E05A2B]/10 text-[#B8431B] text-xs font-bold uppercase tracking-wider mb-3">
+                                            <Bell className="w-3.5 h-3.5" />
+                                            <span>Peringatan Dini Resmi</span>
+                                        </div>
+                                        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#1E242B] font-display">
+                                            Pengumuman &amp; Status Siaga Terkini
+                                        </h2>
+                                    </div>
+                                    <Link
+                                        href="/pengumuman"
+                                        className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-bold text-[#1B4332] hover:text-[#B8431B] transition-colors shrink-0 cursor-pointer"
+                                    >
+                                        <span>Semua Pengumuman</span>
+                                        <ArrowRight className="w-3.5 h-3.5" />
+                                    </Link>
                                 </div>
-                                <div className="p-6">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#52B788] block mb-2">
-                                        Ekologi &amp; Restorasi Gambut
-                                    </span>
-                                    <h3 className="font-bold text-lg text-[#1E242B] font-display mb-2">
-                                        Mengenal Kebakaran Bawah Tanah (Ground Fire)
-                                    </h3>
-                                    <p className="text-xs text-[#1E242B]/75 leading-relaxed">
-                                        Mengapa lahan gambut yang mengering dapat terbakar hingga kedalaman 3 meter di bawah permukaan dan memicu kabut asap berminggu-minggu.
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="p-6 pt-0">
-                                <Link
-                                    href="/edukasi"
-                                    className="text-xs font-bold text-[#1B4332] inline-flex items-center gap-1.5 hover:underline"
-                                >
-                                    <span>Pelajari Restorasi</span>
-                                    <ArrowRight className="w-3.5 h-3.5" />
-                                </Link>
-                            </div>
-                        </div>
 
-                        {/* Story Card 3 */}
-                        <div className="rounded-3xl overflow-hidden border border-black/5 bg-[#F6F5F2] flex flex-col justify-between group hover:shadow-lg transition-all duration-300">
-                            <div>
-                                <div className="h-52 overflow-hidden">
-                                    <ImageWithFallback
-                                        src="/images/conservation-action.jpg"
-                                        alt="Aksi Kesiapsiagaan Masyarakat"
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                    />
-                                </div>
-                                <div className="p-6">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#F4A261] block mb-2">
-                                        Komunitas &amp; Aksi Posko
-                                    </span>
-                                    <h3 className="font-bold text-lg text-[#1E242B] font-display mb-2">
-                                        Jalur Evakuasi &amp; Posko Aman Kabupaten
-                                    </h3>
-                                    <p className="text-xs text-[#1E242B]/75 leading-relaxed">
-                                        Nomor kontak darurat 112, ruang pemulihan oksigen, dan langkah koordinasi dengan tim Manggala Agni serta BPBD terdekat.
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="p-6 pt-0">
-                                <Link
-                                    href="/panduan"
-                                    className="text-xs font-bold text-[#E05A2B] inline-flex items-center gap-1.5 hover:underline"
-                                >
-                                    <span>Lihat Direktori</span>
-                                    <ArrowRight className="w-3.5 h-3.5" />
-                                </Link>
+                                {announcements.length > 0 ? (
+                                    <div className="space-y-3.5">
+                                        {announcements.map((item) => (
+                                            <Link
+                                                key={item.id}
+                                                href={`/pengumuman/${item.slug}`}
+                                                className="block rounded-2xl bg-white border border-stone-200/90 p-5 hover:border-[#1B4332]/40 hover:shadow-md transition-all group cursor-pointer"
+                                            >
+                                                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${getAnnouncementBadgeClass(item.level)}`}>
+                                                        {item.level_label || 'Informasi Resmi'}
+                                                    </span>
+                                                    <span className="text-xs text-stone-600">
+                                                        {item.effective_date || formatTimestamp(item.published_at)}
+                                                    </span>
+                                                </div>
+                                                <h3 className="text-base font-bold text-[#1E242B] font-display group-hover:text-[#1B4332] transition-colors mb-1.5">
+                                                    {item.title}
+                                                </h3>
+                                                {item.summary && (
+                                                    <p className="text-xs text-stone-600 leading-relaxed line-clamp-2 mb-2">
+                                                        {item.summary}
+                                                    </p>
+                                                )}
+                                                <div className="flex items-center justify-between text-xs font-semibold text-[#B8431B]">
+                                                    <span>Sumber: {item.source_name || 'Sistem FireAware'}</span>
+                                                    <span className="inline-flex items-center gap-1">
+                                                        <span>Baca Rincian</span>
+                                                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                                                    </span>
+                                                </div>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="rounded-2xl bg-white border border-dashed border-stone-300 p-8 text-center">
+                                        <Bell className="w-8 h-8 text-stone-400 mx-auto mb-2" />
+                                        <p className="text-sm font-semibold text-[#1E242B]">
+                                            Belum Ada Peringatan Dini Aktif
+                                        </p>
+                                        <p className="text-xs text-stone-600 mt-1 max-w-md mx-auto">
+                                            Saat ini belum terdapat pengumuman darurat atau rilis siaga baru dari instansi berwenang.
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-                   </PublicLayout>
+            {/* 5. PANDUAN KESELAMATAN & EDUKASI */}
+            <section className="py-20 lg:py-24 bg-[#F6F5F2] border-t border-black/5">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+                        <div>
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1B4332]/10 text-[#1B4332] text-xs font-bold uppercase tracking-wider mb-3">
+                                <Shield className="w-3.5 h-3.5" />
+                                <span>Kesiapsiagaan Masyarakat</span>
+                            </div>
+                            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#1E242B] font-display leading-tight">
+                                Panduan Perlindungan Diri &amp; Konservasi
+                            </h2>
+                        </div>
+                        <Button href="/panduan" variant="outline" size="sm" className="min-h-[44px]">
+                            <span>Lihat Semua Panduan</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                        </Button>
+                    </div>
+
+                    {publishedGuides.length > 0 ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            {publishedGuides.map((guide) => (
+                                <Link
+                                    key={guide.id}
+                                    href={`/panduan/${guide.slug}`}
+                                    className="rounded-3xl border border-stone-200/90 bg-white p-6 flex flex-col justify-between group hover:border-[#1B4332]/40 hover:shadow-lg transition-all duration-300 cursor-pointer"
+                                >
+                                    <div>
+                                        <div className="flex items-center justify-between gap-2 mb-4">
+                                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F6F5F2] text-[#1B4332] text-[11px] font-bold">
+                                                <FileText className="w-3.5 h-3.5 text-[#B8431B]" />
+                                                <span>{guide.category_label || 'Panduan'}</span>
+                                            </span>
+                                            {guide.reading_time_minutes && (
+                                                <span className="text-[11px] font-medium text-stone-600 inline-flex items-center gap-1">
+                                                    <Clock className="w-3 h-3" />
+                                                    <span>{guide.reading_time_minutes} mnt</span>
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <h3 className="font-bold text-base sm:text-lg text-[#1E242B] font-display group-hover:text-[#1B4332] transition-colors mb-2">
+                                            {guide.title}
+                                        </h3>
+
+                                        <p className="text-xs text-stone-600 leading-relaxed line-clamp-3 mb-5">
+                                            {guide.summary}
+                                        </p>
+                                    </div>
+
+                                    <div className="pt-4 border-t border-stone-100 flex items-center justify-between text-xs font-bold text-[#B8431B]">
+                                        <span>Pelajari Panduan</span>
+                                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                                    </div>
+                                </Link>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="rounded-3xl bg-white border border-dashed border-stone-300 p-8 sm:p-10 text-center">
+                            <BookOpen className="w-10 h-10 text-stone-400 mx-auto mb-3" />
+                            <h3 className="text-base sm:text-lg font-bold text-[#1E242B] font-display mb-1">
+                                Panduan Keselamatan Belum Dipublikasikan
+                            </h3>
+                            <p className="text-xs sm:text-sm text-stone-600 max-w-lg mx-auto mb-6">
+                                Belum ada panduan keselamatan terbit di basis data. Jelajahi modul edukasi atau direktori kesiapsiagaan yang tersedia.
+                            </p>
+                            <div className="flex flex-wrap items-center justify-center gap-3">
+                                <Button href="/panduan" variant="primary" size="md" className="min-h-[44px]">
+                                    <span>Buka Direktori Panduan</span>
+                                </Button>
+                                <Button href="/edukasi" variant="outline" size="md" className="min-h-[44px]">
+                                    <span>Jelajahi Edukasi Karhutla</span>
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </section>
+
+        </PublicLayout>
     );
 }
 

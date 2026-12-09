@@ -435,6 +435,18 @@ export default function UnifiedIndonesiaMap({
         return () => mq.removeEventListener?.('change', onChange);
     }, []);
 
+    // Bersihkan detail titik jika penanda ikut terhapus oleh filter aktif.
+    useEffect(() => {
+        if (!selectedItem) return;
+        if (selectedItem.type === 'fire') {
+            const stillExists = allHotspots.some((s) => s.id === selectedItem.data?.id);
+            if (!stillExists) setSelectedItem(null);
+        } else if (selectedItem.type === 'ispu') {
+            const stillExists = allStations.some((s) => s.id === selectedItem.data?.id);
+            if (!stillExists) setSelectedItem(null);
+        }
+    }, [allHotspots, allStations, selectedItem]);
+
     // Tutup drawer detail dengan tombol Escape.
     useEffect(() => {
         if (!selectedItem) return;
@@ -466,7 +478,7 @@ export default function UnifiedIndonesiaMap({
             return;
         }
 
-        if (activeProvince?.center_lat && activeProvince?.center_lng) {
+        if (activeProvince?.center_lat != null && activeProvince?.center_lng != null) {
             const lat = Number(activeProvince.center_lat);
             const lng = Number(activeProvince.center_lng);
             if (!Number.isNaN(lat) && !Number.isNaN(lng)) {

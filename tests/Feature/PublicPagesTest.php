@@ -108,6 +108,7 @@ class PublicPagesTest extends TestCase
                 ->component('Public/HotspotMap')
                 ->has('provinces', 1)
                 ->where('provinces.0.name', 'Kalimantan Timur')
+                ->where('apiEndpoint', '/api/hotspot-map/data')
         );
     }
 
@@ -115,6 +116,26 @@ class PublicPagesTest extends TestCase
     {
         $kalsel = Province::create(['name' => 'Kalsel', 'slug' => 'kalsel']);
         $kaltara = Province::create(['name' => 'Kaltara', 'slug' => 'kaltara']);
+
+        AirQualityStation::create([
+            'province_id' => $kalsel->id,
+            'name' => 'Stasiun Banjarmasin',
+            'slug' => 'stasiun-banjarmasin',
+            'source' => 'ispu',
+            'latitude' => -3.3,
+            'longitude' => 114.6,
+            'is_active' => true,
+        ]);
+
+        AirQualityStation::create([
+            'province_id' => $kaltara->id,
+            'name' => 'Stasiun Tarakan',
+            'slug' => 'stasiun-tarakan',
+            'source' => 'ispu',
+            'latitude' => 3.3,
+            'longitude' => 117.6,
+            'is_active' => true,
+        ]);
 
         Hotspot::create([
             'source' => 'demo',
@@ -139,6 +160,9 @@ class PublicPagesTest extends TestCase
         $response->assertStatus(200);
         $data = $response->json();
         $this->assertEquals(1, $data['meta']['total']);
+        $this->assertEquals(1, $data['meta']['stations_total']);
+        $this->assertCount(1, $data['stations']);
+        $this->assertEquals('Stasiun Banjarmasin', $data['stations'][0]['name']);
         $this->assertEquals('Kalsel', $data['data'][0]['province']);
         $this->assertEquals('demo', $data['meta']['source']);
         $this->assertTrue($data['meta']['is_demo']);
@@ -612,5 +636,114 @@ class PublicPagesTest extends TestCase
         $failResponse = $this->getJson(route('wind.indonesia'));
         $failResponse->assertStatus(503)
             ->assertJsonPath('meta.available', false);
+    }
+
+    public function test_hotspot_map_data_api_filters_by_confidence(): void
+    {
+        $prov = Province::create(['name' => 'Kalteng', 'slug' => 'kalteng']);
+
+        Hotspot::create([
+            'source' => 'nasa_firms',
+            'province_id' => $prov->id,
+            'latitude' => -1.5,
+            'longitude' => 113.0,
+            'confidence' => 92,
+            'detected_at' => now()->subHours(2),
+        ]);
+        Hotspot::create([
+            'source' => 'nasa_firms',
+            'province_id' => $prov->id,
+            'latitude' => -1.6,
+            'longitude' => 113.1,
+            'confidence' => 45,
+            'detected_at' => now()->subHours(2),
+        ]);
+
+        $highRes = $this->getJson(route('hotspot.map.data', ['confidence' => 'high']));
+        $highRes->assertStatus(200)
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.confidence', 'high')
+            ->assertJsonPath('meta.confidence_counts.total', 2)
+            ->assertJsonPath('meta.confidence_counts.high', 1)
+            ->assertJsonPath('meta.confidence_counts.low', 1)
+            ->assertJsonPath('data.0.confidence', 92);
+
+        $lowRes = $this->getJson(route('hotspot.map.data', ['confidence' => 'low']));
+        $lowRes->assertStatus(200)
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.confidence', 'low')
+            ->assertJsonPath('meta.confidence_counts.total', 2)
+            ->assertJsonPath('data.0.confidence', 45);
+    }
+
+    public function test_home_page_exposes_published_guides_and_air_quality_without_legacy_safety_guides(): void
+    {
+        $prov = Province::create(['name' => 'Riau', 'slug' => 'riau', 'code' => 'RIAU']);
+        $station = AirQualityStation::create([
+            'province_id' => $prov->id,
+            'name' => 'Stasiun Pekanbaru',
+            'slug' => 'stasiun-pekanbaru',
+            'source' => 'ispu',
+            'is_active' => true,
+        ]);
+        AirQualityReading::create([
+            'air_quality_station_id' => $station->id,
+            'pollutant' => 'pm25',
+            'value' => 42.0,
+            'unit' => 'µg/m³',
+            'aqi_value' => 84,
+            'aqi_category' => 'Sedang',
+            'measured_at' => now()->subHour(),
+            'fetched_at' => now(),
+            'source' => 'ispu',
+        ]);
+        Guide::create([
+            'title' => 'Panduan Respirator N95',
+            'slug' => 'panduan-respirator-n95',
+            'category' => 'menghadapi-asap',
+            'summary' => 'Gunakan masker N95 saat kualitas udara menurun.',
+            'content' => 'Langkah perlindungan pernapasan dari paparan kabut asap.',
+            'source_name' => 'Kemenkes RI',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ]);
+
+        $response = $this->get(route('home'));
+
+        $response->assertStatus(200);
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Home')
+                ->missing('safetyGuides')
+                ->has('publishedGuides', 1)
+                ->where('publishedGuides.0.title', 'Panduan Respirator N95')
+                ->where('latestAirQuality.station_name', 'Stasiun Pekanbaru')
+                ->where('latestAirQuality.category', 'Sedang')
+        );
+    }
+
+    public function test_guides_index_pagination_preserves_panduan_type(): void
+    {
+        for ($i = 1; $i <= 11; $i++) {
+            Guide::create([
+                'title' => "Panduan Keselamatan {$i}",
+                'slug' => "panduan-keselamatan-{$i}",
+                'category' => 'menghadapi-asap',
+                'summary' => 'Ringkasan panduan keselamatan.',
+                'content' => 'Isi materi panduan keselamatan untuk pengujian paginasi.',
+                'source_name' => 'Kemenkes RI',
+                'status' => Guide::STATUS_PUBLISHED,
+                'published_at' => now()->subMinutes($i),
+            ]);
+        }
+
+        $response = $this->get(route('guides.index'));
+        $response->assertStatus(200);
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Education/Index')
+                ->where('activeType', 'panduan')
+                ->where('guides.next_page_url', fn($url) => str_contains((string) $url, 'tipe=panduan'))
+        );
     }
 }

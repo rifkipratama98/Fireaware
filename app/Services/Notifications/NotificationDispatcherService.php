@@ -8,6 +8,7 @@ use App\Models\Province;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 class NotificationDispatcherService
@@ -29,19 +30,19 @@ class NotificationDispatcherService
         $dispatched = [];
 
         // 1. Cek Sakelar Utama Sistem
-        if (! $setting->is_enabled) {
+        if (!$setting->is_enabled) {
             $this->logSuppression($category, $title, $message, $level, $provinceId, 'Notifikasi sistem dinonaktifkan oleh Administrator.');
             return ['status' => 'suppressed', 'reason' => 'Sistem notifikasi dinonaktifkan.'];
         }
 
         // 2. Cek Kategori Diaktifkan
-        if (! $this->isCategoryEnabled($setting, $category, $metadata)) {
+        if (!$this->isCategoryEnabled($setting, $category, $metadata)) {
             $this->logSuppression($category, $title, $message, $level, $provinceId, "Jenis notifikasi '{$category}' dinonaktifkan atau berada di bawah ambang batas.");
             return ['status' => 'suppressed', 'reason' => 'Kategori berada di bawah ambang batas konfigurasi.'];
         }
 
         // 3. Cek Wilayah Terpantau
-        if (! $setting->isProvinceMonitored($provinceId)) {
+        if (!$setting->isProvinceMonitored($provinceId)) {
             $provName = Province::find($provinceId)?->name ?? "ID: {$provinceId}";
             $this->logSuppression($category, $title, $message, $level, $provinceId, "Wilayah '{$provName}' tidak termasuk dalam daftar pemantauan aktif.");
             return ['status' => 'suppressed', 'reason' => 'Wilayah di luar cakupan pemantauan.'];
@@ -132,7 +133,7 @@ class NotificationDispatcherService
     {
         $setting = NotificationSetting::current();
 
-        if (! $setting->is_enabled || ! $setting->browser_enabled) {
+        if (!$setting->is_enabled || !$setting->browser_enabled) {
             return collect();
         }
 
@@ -163,22 +164,142 @@ class NotificationDispatcherService
 
     private function dispatchToEmail(string $recipients, string $title, string $message, string $category, string $level, ?int $provinceId): NotificationLog
     {
-        return NotificationLog::create([
-            'channel' => NotificationLog::CHANNEL_EMAIL,
-            'title' => $title,
-            'message' => $message,
-            'category' => $category,
-            'level' => $level,
-            'province_id' => $provinceId,
-            'recipient_target' => $recipients,
-            'status' => NotificationLog::STATUS_SENT,
-            'sent_at' => now(),
-        ]);
+        $parsed = preg_split('/[\s,;]+/', trim($recipients)) ?: [];
+        $validEmails = array_values(array_unique(array_filter(
+            $parsed,
+            fn ($email) => is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) !== false
+        )));
+
+        if ($validEmails === []) {
+            return NotificationLog::create([
+                'channel' => NotificationLog::CHANNEL_EMAIL,
+                'title' => $title,
+                'message' => $message,
+                'category' => $category,
+                'level' => $level,
+                'province_id' => $provinceId,
+                'recipient_target' => $recipients,
+                'status' => NotificationLog::STATUS_FAILED,
+                'error_message' => 'Tidak ada alamat email penerima yang valid.',
+                'sent_at' => now(),
+            ]);
+        }
+
+        $provinceName = $provinceId ? (Province::find($provinceId)?->name ?? 'Indonesia') : 'Seluruh Wilayah';
+        $subject = '[FireAware ' . strtoupper($level) . '] ' . $title;
+        $bodyText = "{$title}\n"
+            . "Tingkat: " . strtoupper($level) . " | Wilayah: {$provinceName}\n"
+            . "Waktu: " . now()->setTimezone('Asia/Makassar')->format('d M Y H:i') . " WITA\n\n"
+            . "{$message}\n\n"
+            . "--\nPesan otomatis dari Sistem Peringatan Dini FireAware.";
+
+        try {
+            Mail::raw($bodyText, function ($mail) use ($validEmails, $subject): void {
+                $mail->to($validEmails)->subject($subject);
+            });
+
+            return NotificationLog::create([
+                'channel' => NotificationLog::CHANNEL_EMAIL,
+                'title' => $title,
+                'message' => $message,
+                'category' => $category,
+                'level' => $level,
+                'province_id' => $provinceId,
+                'recipient_target' => implode(', ', $validEmails),
+                'status' => NotificationLog::STATUS_SENT,
+                'sent_at' => now(),
+            ]);
+        } catch (Throwable $e) {
+            Log::error('Notification email dispatch failed.', [
+                'recipients' => $validEmails,
+                'error' => $e->getMessage(),
+            ]);
+
+            return NotificationLog::create([
+                'channel' => NotificationLog::CHANNEL_EMAIL,
+                'title' => $title,
+                'message' => $message,
+                'category' => $category,
+                'level' => $level,
+                'province_id' => $provinceId,
+                'recipient_target' => implode(', ', $validEmails),
+                'status' => NotificationLog::STATUS_FAILED,
+                'error_message' => 'Gagal mengirim email posko: ' . $e->getMessage(),
+                'sent_at' => now(),
+            ]);
+        }
     }
 
+    /**
+     * Validasi URL webhook untuk mencegah SSRF ke jaringan internal/loopback/metadata cloud.
+     */
+    public static function validateWebhookUrl(string $url, bool $resolveDns = true): ?string
+    {
+        $parts = parse_url(trim($url));
+        if (! is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+            return 'Format URL webhook tidak valid.';
+        }
+
+        $scheme = strtolower($parts['scheme']);
+        if (! in_array($scheme, ['http', 'https'], true)) {
+            return 'URL webhook wajib menggunakan protokol http atau https.';
+        }
+
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return 'URL webhook tidak boleh menyertakan kredensial user/password.';
+        }
+
+        $host = strtolower(trim($parts['host'], '[]'));
+        $blockedHosts = ['localhost', 'localhost.localdomain', 'metadata.google.internal', 'metadata'];
+        if (
+            in_array($host, $blockedHosts, true)
+            || str_ends_with($host, '.local')
+            || str_ends_with($host, '.internal')
+            || str_ends_with($host, '.localhost')
+        ) {
+            return 'Host webhook internal atau lokal tidak diizinkan.';
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                return 'Alamat IP privat, loopback, atau cadangan tidak diizinkan untuk webhook.';
+            }
+
+            return null;
+        }
+
+        if ($resolveDns) {
+            $ips = @gethostbynamel($host);
+            if (is_array($ips)) {
+                foreach ($ips as $ip) {
+                    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                        return 'Domain webhook mengarah ke alamat IP internal atau terlarang.';
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
 
     private function dispatchToWebhook(string $url, string $title, string $message, string $category, string $level, ?int $provinceId, array $metadata): NotificationLog
     {
+        $ssrfError = self::validateWebhookUrl($url, resolveDns: true);
+        if ($ssrfError !== null) {
+            return NotificationLog::create([
+                'channel' => NotificationLog::CHANNEL_WEBHOOK,
+                'title' => $title,
+                'message' => $message,
+                'category' => $category,
+                'level' => $level,
+                'province_id' => $provinceId,
+                'recipient_target' => $url,
+                'status' => NotificationLog::STATUS_FAILED,
+                'error_message' => 'URL webhook ditolak oleh kebijakan keamanan: ' . $ssrfError,
+                'sent_at' => now(),
+            ]);
+        }
+
         $payload = [
             'event' => 'fireaware.alert',
             'title' => $title,
@@ -191,7 +312,10 @@ class NotificationDispatcherService
         ];
 
         try {
-            $response = Http::timeout(5)->retry(1, 200, throw: false)->post($url, $payload);
+            $response = Http::withOptions(['allow_redirects' => false])
+                ->timeout(5)
+                ->retry(1, 200, throw: false)
+                ->post($url, $payload);
 
             if ($response->successful()) {
                 return NotificationLog::create([
@@ -258,7 +382,7 @@ class NotificationDispatcherService
         return NotificationLog::query()
             ->where('category', $category)
             ->where('status', NotificationLog::STATUS_SENT)
-            ->when($provinceId !== null, fn ($q) => $q->where('province_id', $provinceId))
+            ->when($provinceId !== null, fn($q) => $q->where('province_id', $provinceId))
             ->where('sent_at', '>=', $threshold)
             ->exists();
     }

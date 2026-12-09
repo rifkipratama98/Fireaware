@@ -146,7 +146,7 @@ class GuideTest extends TestCase
 
     public function test_admin_can_view_all_guides_including_drafts(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
         Guide::create([
             'title' => 'Panduan Tayang',
             'slug' => 'panduan-tayang',
@@ -180,7 +180,7 @@ class GuideTest extends TestCase
 
     public function test_admin_can_store_valid_guide(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
         $payload = [
             'title' => 'Panduan Baru Pembuatan Clean Room',
             'slug' => 'panduan-baru-pembuatan-clean-room',
@@ -205,7 +205,7 @@ class GuideTest extends TestCase
 
     public function test_admin_store_validates_source_and_dangerous_content(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
         // 1. Validasi sumber rujukan kosong / tidak kredibel
         $invalidSourcePayload = [
             'title' => 'Panduan Tanpa Sumber Valid',
@@ -237,7 +237,7 @@ class GuideTest extends TestCase
 
     public function test_admin_can_update_guide(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
         $guide = Guide::create([
             'title' => 'Judul Awal Panduan',
             'slug' => 'judul-awal-panduan',
@@ -272,7 +272,7 @@ class GuideTest extends TestCase
 
     public function test_admin_can_delete_guide(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
         $guide = Guide::create([
             'title' => 'Panduan Akan Dihapus',
             'slug' => 'panduan-akan-dihapus',
@@ -293,7 +293,7 @@ class GuideTest extends TestCase
 
     public function test_admin_can_view_guide_detail_including_draft(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         $draftGuide = Guide::create([
@@ -318,7 +318,7 @@ class GuideTest extends TestCase
 
     public function test_admin_can_filter_guides_by_status_and_search(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         Guide::create([
@@ -364,7 +364,7 @@ class GuideTest extends TestCase
 
     public function test_admin_store_validates_required_fields(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         $response = $this->post(route('admin.guides.store'), []);

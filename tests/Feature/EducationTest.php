@@ -112,7 +112,7 @@ class EducationTest extends TestCase
 
     public function test_admin_can_view_all_education_articles(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
         EducationArticle::create([
             'title' => 'Artikel Published',
             'slug' => 'artikel-published',
@@ -140,7 +140,7 @@ class EducationTest extends TestCase
 
     public function test_admin_can_store_education_article_with_image_upload(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
 
         Storage::fake('public');
 
@@ -176,7 +176,7 @@ class EducationTest extends TestCase
 
     public function test_image_validation_rejects_non_image_files(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
 
         Storage::fake('public');
 
@@ -197,7 +197,7 @@ class EducationTest extends TestCase
 
     public function test_admin_can_update_and_delete_education_article(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
         $article = EducationArticle::create([
             'title' => 'Artikel Sebelum Revisi',
             'slug' => 'artikel-sebelum-revisi',
@@ -234,7 +234,7 @@ class EducationTest extends TestCase
 
     public function test_admin_can_view_education_detail_including_draft(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         $draft = EducationArticle::create([
@@ -260,7 +260,7 @@ class EducationTest extends TestCase
 
     public function test_admin_can_filter_education_by_status_and_search(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         EducationArticle::create([
@@ -306,7 +306,7 @@ class EducationTest extends TestCase
 
     public function test_admin_store_validates_required_fields(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         $response = $this->post(route('admin.education.store'), []);
@@ -316,7 +316,7 @@ class EducationTest extends TestCase
 
     public function test_admin_can_remove_image_on_update(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
         Storage::fake('public');
 

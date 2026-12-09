@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Edit Artikel: ' . $article->title . ' — Admin FireAware')
+@section('title', 'Edit Artikel: ' . $article->title . ' - Admin FireAware')
 @section('page_title', 'Edit Edukasi')
 
 @section('content')

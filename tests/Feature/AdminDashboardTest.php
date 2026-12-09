@@ -33,7 +33,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_admin_can_access_dashboard_and_see_components(): void
     {
-        $admin = User::factory()->create(['name' => 'Budi Administrator']);
+        $admin = User::factory()->superAdmin()->create(['name' => 'Budi Administrator']);
 
         $response = $this->actingAs($admin)->get(route('admin.dashboard'));
 
@@ -44,13 +44,14 @@ class AdminDashboardTest extends TestCase
         $response->assertSee('Artikel Edukasi');
         $response->assertSee('Pengumuman Aktif');
         $response->assertSee('Status Integrasi Sumber Data');
-        $response->assertSee('Titik Panas (Hotspot)');
+        $response->assertSee('NASA FIRMS (Titik Panas Satelit)');
+        $response->assertSee('BMKG Karhutla & Cuaca Ekstrem');
         $response->assertSee('Kualitas Udara');
     }
 
     public function test_dashboard_displays_accurate_counts_from_database(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
 
         // Panduan: 3 published, 2 draft
         for ($i = 1; $i <= 3; $i++) {
@@ -131,7 +132,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_dashboard_differentiates_connection_sync_and_data_status(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
 
         $response = $this->actingAs($admin)->get(route('admin.dashboard'));
 
@@ -143,7 +144,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_admin_can_access_all_management_navigation_routes(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
 
         $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk();
         $this->actingAs($admin)->get(route('admin.guides.index'))->assertOk();
@@ -159,5 +160,29 @@ class AdminDashboardTest extends TestCase
         $this->get(route('admin.regions.index'))->assertRedirect(route('admin.login'));
         $this->get(route('admin.integrations.index'))->assertRedirect(route('admin.login'));
         $this->get(route('admin.notifications.index'))->assertRedirect(route('admin.login'));
+    }
+
+    public function test_admin_flash_alert_and_regions_page_escape_xss_payloads(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+
+        $storeRes = $this->actingAs($admin)->post(route('admin.regions.store'), [
+            'name' => 'Test <script>alert(1)</script>',
+            'code' => 'XSS',
+            'center_lat' => -1.0,
+            'center_lng' => 113.0,
+        ]);
+
+        $storeRes->assertRedirect(route('admin.regions.index'));
+
+        $pageRes = $this->actingAs($admin)->get(route('admin.regions.index'));
+        $pageRes->assertOk();
+        $pageRes->assertDontSee('<script>alert(1)</script>', false);
+
+        $flashRes = $this->actingAs($admin)
+            ->withSession(['error' => '&lt;img src=x onerror=alert(1)&gt;'])
+            ->get(route('admin.dashboard'));
+        $flashRes->assertOk();
+        $flashRes->assertDontSee('<img src=x onerror=alert(1)>', false);
     }
 }

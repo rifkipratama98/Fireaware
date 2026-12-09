@@ -9,14 +9,18 @@ use App\Http\Controllers\Admin\GuideController as AdminGuideController;
 use App\Http\Controllers\Admin\IntegrationController;
 use App\Http\Controllers\Admin\NotificationSettingController;
 use App\Http\Controllers\Admin\RegionController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AirQualityController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\EducationController;
 use App\Http\Controllers\GuideController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\HotspotMapController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\WindController;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\RedirectIfAdminAuthenticated;
 use Illuminate\Support\Facades\Route;
 
 // --- Halaman publik -----------------------------------------------------
@@ -54,17 +58,17 @@ Route::get('/peringatan-dini/{slug}', [AnnouncementController::class, 'show'])->
 Route::get('/pengumuman', [AnnouncementController::class, 'index'])->name('announcements.index');
 Route::get('/pengumuman/{slug}', [AnnouncementController::class, 'show'])->name('announcements.show');
 
-// Halaman Tentang FireAware Kalimantan
+// Halaman Tentang FireAware Indonesia
 Route::get('/tentang', [AboutController::class, 'index'])->name('about');
 Route::get('/about', fn() => redirect()->route('about'));
 
 // Endpoint JSON notifikasi browser aktif untuk masyarakat di portal publik
-Route::get('/api/notifications/active', [NotificationSettingController::class, 'activePublicAlerts'])->name('notifications.active');
+Route::get('/api/notifications/active', [NotificationController::class, 'activePublicAlerts'])->name('notifications.active');
 
 // --- Autentikasi admin --------------------------------------------------
 Route::prefix('admin')->name('admin.')->group(function () {
-    // Route login (tamu saja)
-    Route::middleware('guest')->group(function () {
+    // Route login (tamu atau non-admin saja)
+    Route::middleware(RedirectIfAdminAuthenticated::class)->group(function () {
         Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
         Route::post('/login', [AuthController::class, 'login']);
     });
@@ -72,19 +76,24 @@ Route::prefix('admin')->name('admin.')->group(function () {
     // Logout
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
-    // Area admin yang dilindungi middleware auth
+    // Area admin yang dilindungi middleware auth + peran admin (Super Admin & Admin Wilayah)
     Route::middleware(EnsureAdmin::class)->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-        Route::resource('guides', AdminGuideController::class);
-        Route::resource('education', AdminEducationArticleController::class);
         Route::resource('announcements', AdminAnnouncementController::class);
         Route::get('/wilayah', [RegionController::class, 'index'])->name('regions.index');
-        Route::post('/wilayah', [RegionController::class, 'store'])->name('regions.store');
         Route::put('/wilayah/{province}', [RegionController::class, 'update'])->name('regions.update');
-        Route::get('/integrasi', [IntegrationController::class, 'index'])->name('integrations.index');
-        Route::post('/integrasi/sync/{source}', [IntegrationController::class, 'sync'])->name('integrations.sync');
-        Route::get('/notifikasi', [NotificationSettingController::class, 'index'])->name('notifications.index');
-        Route::put('/notifikasi', [NotificationSettingController::class, 'update'])->name('notifications.update');
-        Route::post('/notifikasi/test', [NotificationSettingController::class, 'testNotification'])->name('notifications.test');
+
+        // Rute khusus Super Admin (Nasional & Konfigurasi Sistem)
+        Route::middleware(EnsureSuperAdmin::class)->group(function () {
+            Route::resource('guides', AdminGuideController::class);
+            Route::resource('education', AdminEducationArticleController::class);
+            Route::post('/wilayah', [RegionController::class, 'store'])->name('regions.store');
+            Route::get('/integrasi', [IntegrationController::class, 'index'])->name('integrations.index');
+            Route::post('/integrasi/sync/{source}', [IntegrationController::class, 'sync'])->name('integrations.sync');
+            Route::get('/notifikasi', [NotificationSettingController::class, 'index'])->name('notifications.index');
+            Route::put('/notifikasi', [NotificationSettingController::class, 'update'])->name('notifications.update');
+            Route::post('/notifikasi/test', [NotificationSettingController::class, 'testNotification'])->name('notifications.test');
+            Route::resource('users', AdminUserController::class)->except(['show']);
+        });
     });
 });

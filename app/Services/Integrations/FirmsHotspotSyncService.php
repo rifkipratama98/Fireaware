@@ -7,9 +7,9 @@ use App\Models\Province;
 use App\Models\SyncLog;
 use App\Services\Integrations\Contracts\SyncServiceInterface;
 use App\Services\Integrations\Support\IntegrationHttp;
+use App\Services\Notifications\NotificationDispatcherService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -20,6 +20,11 @@ class FirmsHotspotSyncService implements SyncServiceInterface
     public const PROVIDER_NAME = 'NASA FIRMS / VIIRS & MODIS NRT Telemetry';
     public const ICON = 'bi-fire';
     public const DEFAULT_AREA = '94.0,-11.5,142.0,7.0';
+
+    public function __construct(
+        private readonly ?NotificationDispatcherService $dispatcher = null
+    ) {
+    }
 
     public function getSourceKey(): string
     {
@@ -148,6 +153,8 @@ class FirmsHotspotSyncService implements SyncServiceInterface
     {
         $lines = preg_split('/\r\n|\r|\n/', $csvBody);
         if (! $lines || count($lines) <= 1) {
+            Hotspot::query()->where('source', 'demo')->delete();
+
             $log->update([
                 'status' => SyncLog::STATUS_SUCCESS,
                 'records_processed' => 0,
@@ -168,9 +175,10 @@ class FirmsHotspotSyncService implements SyncServiceInterface
         $header = array_map(fn ($h) => strtolower(trim((string) $h)), $header);
 
         $provinces = Province::all();
-        $added = 0;
-        $updated = 0;
-        $processed = 0;
+        $provinceNames = $provinces->pluck('name', 'id');
+        $parsedRows = [];
+        $minDetected = null;
+        $maxDetected = null;
         $latestObs = null;
 
         foreach ($lines as $line) {
@@ -196,55 +204,122 @@ class FirmsHotspotSyncService implements SyncServiceInterface
                 continue;
             }
 
-            $processed++;
-
             $detectedAt = $this->parseAcquisitionDateTime($data['acq_date'] ?? null, $data['acq_time'] ?? null);
-            if ($detectedAt && ($latestObs === null || $detectedAt->gt($latestObs))) {
-                $latestObs = $detectedAt;
+            if ($detectedAt) {
+                if ($latestObs === null || $detectedAt->gt($latestObs)) {
+                    $latestObs = $detectedAt;
+                }
+                if ($minDetected === null || $detectedAt->lt($minDetected)) {
+                    $minDetected = $detectedAt;
+                }
+                if ($maxDetected === null || $detectedAt->gt($maxDetected)) {
+                    $maxDetected = $detectedAt;
+                }
             }
 
-            $confidence = $this->parseConfidence($data['confidence'] ?? null);
-            $frp = isset($data['frp']) && is_numeric($data['frp']) ? (float) $data['frp'] : null;
-            $sensor = $this->resolveSensorName($data['satellite'] ?? null, $data['instrument'] ?? null, $source);
-            $provinceId = $this->resolveProvinceId($lat, $lng, $provinces);
+            $parsedRows[] = [
+                'lat' => $lat,
+                'lng' => $lng,
+                'detected_at' => $detectedAt,
+                'confidence' => $this->parseConfidence($data['confidence'] ?? null),
+                'frp' => isset($data['frp']) && is_numeric($data['frp']) ? (float) $data['frp'] : null,
+                'sensor' => $this->resolveSensorName($data['satellite'] ?? null, $data['instrument'] ?? null, $source),
+                'province_id' => $this->resolveProvinceId($lat, $lng, $provinces),
+            ];
+        }
 
-            // Cegah duplikasi data
-            $existing = Hotspot::query()
-                ->where('source', 'nasa_firms')
-                ->where('detected_at', $detectedAt)
-                ->whereRaw('ABS(latitude - ?) < 0.0001', [$lat])
-                ->whereRaw('ABS(longitude - ?) < 0.0001', [$lng])
-                ->first();
+        // Preload kandidat titik panas dalam jendela waktu CSV agar bebas N+1 query
+        $existingBuckets = [];
+        if ($parsedRows !== []) {
+            $existingQuery = Hotspot::query()->where('source', 'nasa_firms');
+            if ($minDetected !== null && $maxDetected !== null) {
+                $existingQuery->whereBetween('detected_at', [
+                    $minDetected->copy()->subMinute(),
+                    $maxDetected->copy()->addMinute(),
+                ]);
+            }
+            foreach ($existingQuery->get() as $candidate) {
+                $tsKey = $candidate->detected_at ? (string) $candidate->detected_at->getTimestamp() : 'null';
+                $existingBuckets[$tsKey][] = $candidate;
+            }
+        }
+
+        $added = 0;
+        $updated = 0;
+        $processed = count($parsedRows);
+        $alertsByProvince = [];
+
+        foreach ($parsedRows as $item) {
+            $detectedAt = $item['detected_at'];
+            $tsKey = $detectedAt ? (string) $detectedAt->getTimestamp() : 'null';
+            $existing = null;
+
+            foreach ($existingBuckets[$tsKey] ?? [] as $candidate) {
+                if (abs($candidate->latitude - $item['lat']) < 0.0001 && abs($candidate->longitude - $item['lng']) < 0.0001) {
+                    $existing = $candidate;
+                    break;
+                }
+            }
 
             if ($existing) {
                 $existing->update([
-                    'confidence' => $confidence,
-                    'frp' => $frp,
-                    'sensor' => $sensor,
-                    'province_id' => $provinceId ?? $existing->province_id,
+                    'confidence' => $item['confidence'],
+                    'frp' => $item['frp'],
+                    'sensor' => $item['sensor'],
+                    'province_id' => $item['province_id'] ?? $existing->province_id,
                 ]);
                 $updated++;
             } else {
-                Hotspot::create([
+                $created = Hotspot::create([
                     'source' => 'nasa_firms',
-                    'sensor' => $sensor,
-                    'province_id' => $provinceId,
-                    'latitude' => $lat,
-                    'longitude' => $lng,
-                    'confidence' => $confidence,
-                    'frp' => $frp,
+                    'sensor' => $item['sensor'],
+                    'province_id' => $item['province_id'],
+                    'latitude' => $item['lat'],
+                    'longitude' => $item['lng'],
+                    'confidence' => $item['confidence'],
+                    'frp' => $item['frp'],
                     'detected_at' => $detectedAt,
                 ]);
+                $existingBuckets[$tsKey][] = $created;
                 $added++;
+
+                $provKey = $item['province_id'] ?? 0;
+                $confVal = $item['confidence'] ?? 0;
+                $frpVal = $item['frp'] ?? 0.0;
+                if (! isset($alertsByProvince[$provKey])) {
+                    $alertsByProvince[$provKey] = [
+                        'province_id' => $item['province_id'],
+                        'count' => 1,
+                        'max_confidence' => $confVal,
+                        'max_frp' => $frpVal,
+                    ];
+                } else {
+                    $alertsByProvince[$provKey]['count']++;
+                    $alertsByProvince[$provKey]['max_confidence'] = max($alertsByProvince[$provKey]['max_confidence'], $confVal);
+                    $alertsByProvince[$provKey]['max_frp'] = max($alertsByProvince[$provKey]['max_frp'], $frpVal);
+                }
             }
         }
 
-        if ($added > 0 || $updated > 0) {
-            Hotspot::query()->where('source', 'demo')->delete();
-        }
+        Hotspot::query()->where('source', 'demo')->delete();
 
-        Cache::forget('hotspot.map.data');
-        Cache::forget('home.summary');
+        $dispatcher = $this->dispatcher ?? app(NotificationDispatcherService::class);
+        foreach ($alertsByProvince as $alert) {
+            $provName = $alert['province_id'] ? ($provinceNames[$alert['province_id']] ?? 'Indonesia') : 'Indonesia';
+            $isDanger = $alert['max_confidence'] >= 80 && $alert['max_frp'] >= 50.0;
+            $dispatcher->dispatchAlert(
+                category: 'hotspot',
+                title: "Deteksi {$alert['count']} Titik Panas Baru di {$provName}",
+                message: "Sensor satelit NASA FIRMS mendeteksi {$alert['count']} titik panas baru di {$provName} (kepercayaan maks. {$alert['max_confidence']}%, FRP maks. " . round($alert['max_frp'], 1) . ' MW).',
+                level: $isDanger ? 'danger' : 'warning',
+                provinceId: $alert['province_id'],
+                metadata: [
+                    'confidence' => $alert['max_confidence'],
+                    'frp' => $alert['max_frp'],
+                    'count' => $alert['count'],
+                ]
+            );
+        }
 
         $durationMs = (int) round((microtime(true) - $startTime) * 1000);
 

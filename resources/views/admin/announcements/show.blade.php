@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Detail Pengumuman: ' . $announcement->title . ' — Admin FireAware')
+@section('title', 'Detail Pengumuman: ' . $announcement->title . ' - Admin FireAware')
 @section('page_title', 'Detail Pengumuman & Peringatan')
 
 @section('content')
@@ -15,7 +15,7 @@
                     <i class="bi {{ $announcement->levelIcon() }} me-1"></i> {{ $announcement->levelLabel() }}
                 </span>
                 <span>&bull;</span>
-                <span>Wilayah: <strong>{{ $announcement->province?->name ?? 'Seluruh Wilayah Kalimantan' }}</strong></span>
+                <span>Wilayah: <strong>{{ $announcement->province?->name ?? 'Seluruh Wilayah Indonesia' }}</strong></span>
                 <span>&bull;</span>
                 <span>Slug: <code>{{ $announcement->slug }}</code></span>
                 @if ($announcement->is_demo)
@@ -25,26 +25,26 @@
             </div>
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             @if ($announcement->status === 'published')
                 <a href="{{ route('announcements.show', $announcement->slug) }}"
                    target="_blank"
                    rel="noopener noreferrer"
-                   class="btn btn-outline-secondary d-inline-flex align-items-center gap-1">
-                    <i class="bi bi-box-arrow-up-right"></i>
+                   class="btn btn-outline-secondary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
                     <span>Lihat Halaman Publik</span>
                 </a>
             @endif
-            <a href="{{ route('admin.announcements.edit', $announcement) }}" class="btn btn-primary d-inline-flex align-items-center gap-1">
-                <i class="bi bi-pencil"></i>
+            <a href="{{ route('admin.announcements.edit', $announcement) }}" class="btn btn-primary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1">
+                <i class="bi bi-pencil" aria-hidden="true"></i>
                 <span>Edit Pengumuman</span>
             </a>
             <button type="button"
-                    class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
+                    class="btn btn-outline-danger btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1"
                     data-delete-url="{{ route('admin.announcements.destroy', $announcement) }}"
                     data-delete-title="{{ $announcement->title }}"
                     data-delete-type="pengumuman resmi">
-                <i class="bi bi-trash"></i>
+                <i class="bi bi-trash" aria-hidden="true"></i>
                 <span>Hapus</span>
             </button>
         </div>
@@ -143,7 +143,7 @@
                     <li class="d-flex justify-content-between align-items-center">
                         <span class="text-secondary-soft">Cakupan Wilayah</span>
                         <span class="fw-semibold text-dark text-end">
-                            {{ $announcement->province?->name ?? 'Seluruh Kalimantan' }}
+                            {{ $announcement->province?->name ?? 'Seluruh Indonesia' }}
                         </span>
                     </li>
                     <li class="d-flex justify-content-between align-items-center">

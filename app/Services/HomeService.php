@@ -7,7 +7,6 @@ use App\Models\Guide;
 use App\Models\Hotspot;
 use App\Models\Province;
 use App\Models\Announcement;
-use App\Models\SafetyGuide;
 
 class HomeService
 {
@@ -63,7 +62,6 @@ class HomeService
                 ->orderByDesc('detected_at')
                 ->get(['id', 'province_id', 'latitude', 'longitude', 'confidence', 'frp', 'source', 'sensor', 'city', 'detected_at']),
             'announcements' => Announcement::query()->published()->orderByDesc('published_at')->limit(3)->get(),
-            'safetyGuides' => SafetyGuide::query()->where('is_active', true)->orderBy('sort_order')->limit(4)->get(),
             'publishedGuides' => Guide::query()->published()->orderByDesc('published_at')->limit(4)->get(),
             'latestAirQuality' => AirQualityReading::query()
                 ->when($activeProvince !== null, fn ($q) => $q->whereHas('station', fn ($sq) => $sq->where('province_id', $activeProvince->id)))

@@ -293,4 +293,63 @@ class NotificationManagementTest extends TestCase
         ]);
     }
 
+    public function test_email_dispatch_sends_real_mail_via_symfony_transport_and_rejects_invalid_emails(): void
+    {
+        NotificationSetting::current()->update([
+            'is_enabled' => true,
+            'browser_enabled' => false,
+            'email_enabled' => true,
+            'email_recipients' => 'posko@fireaware.id',
+        ]);
+
+        /** @var NotificationDispatcherService $dispatcher */
+        $dispatcher = app(NotificationDispatcherService::class);
+        $res = $dispatcher->dispatchAlert('announcement', 'Siaga Asap', 'Kabut asap meningkat.', 'danger');
+
+        $this->assertEquals('dispatched', $res['status']);
+        $this->assertEquals(NotificationLog::STATUS_SENT, $res['channels']['email']->status);
+
+        $messages = app('mailer')->getSymfonyTransport()->messages();
+        $this->assertNotEmpty($messages);
+
+        NotificationSetting::current()->update([
+            'email_recipients' => 'bukan-email-valid',
+        ]);
+        $resInvalid = $dispatcher->dispatchAlert('test', 'Uji Email', 'Pesan uji', 'info');
+        $this->assertEquals(NotificationLog::STATUS_FAILED, $resInvalid['channels']['email']->status);
+    }
+
+    public function test_webhook_blocks_ssrf_internal_and_loopback_urls(): void
+    {
+        $admin = $this->createAdmin();
+
+        $res = $this->actingAs($admin)
+            ->from(route('admin.notifications.index'))
+            ->put(route('admin.notifications.update'), [
+                'is_enabled' => '1',
+                'webhook_enabled' => '1',
+                'webhook_url' => 'http://127.0.0.1:8080/internal',
+                'hotspot_min_confidence' => 80,
+                'hotspot_min_frp' => 50,
+                'air_quality_min_pm25' => 55.4,
+                'announcement_min_level' => 2,
+                'frequency_limit_minutes' => 60,
+            ]);
+        $res->assertSessionHasErrors('webhook_url');
+
+        NotificationSetting::current()->update([
+            'is_enabled' => true,
+            'browser_enabled' => false,
+            'webhook_enabled' => true,
+            'webhook_url' => 'http://169.254.169.254/latest/meta-data/',
+        ]);
+
+        Http::fake();
+        /** @var NotificationDispatcherService $dispatcher */
+        $dispatcher = app(NotificationDispatcherService::class);
+        $resDispatch = $dispatcher->dispatchAlert('test', 'Uji SSRF', 'Pesan uji', 'info');
+
+        $this->assertEquals(NotificationLog::STATUS_FAILED, $resDispatch['channels']['webhook']->status);
+        Http::assertNothingSent();
+    }
 }

@@ -102,9 +102,9 @@ export function Footer() {
                                 </Link>
                             </li>
                             <li>
-                                <Link href="/admin" className="hover:text-white transition-colors">
+                                <a href="/admin" className="hover:text-white transition-colors">
                                     Portal Pengelola (Admin)
-                                </Link>
+                                </a>
                             </li>
                         </ul>
                     </div>

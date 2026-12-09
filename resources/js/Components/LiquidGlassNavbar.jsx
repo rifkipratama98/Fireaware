@@ -8,6 +8,7 @@ import { cn } from '@/Lib/utils';
 export function LiquidGlassNavbar({ onOpenAlertModal }) {
     const { url, props } = usePage();
     const user = props?.auth?.user;
+    const isAdminUser = Boolean(user && (user.is_super_admin || user.is_regional_admin));
     const [scrolled, setScrolled] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -110,15 +111,15 @@ export function LiquidGlassNavbar({ onOpenAlertModal }) {
                             <span>Peringatan</span>
                         </button>
 
-                        {user ? (
-                            <Link
+                        {isAdminUser ? (
+                            <a
                                 href="/admin"
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#F8F9FA] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 hover:border-white/25 transition-all shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#52B788] active:scale-95"
                                 title={`Dashboard Admin (${user.name || 'Admin'})`}
                             >
                                 <Shield className="w-3.5 h-3.5 text-[#52B788]" />
                                 <span>Dashboard</span>
-                            </Link>
+                            </a>
                         ) : (
                             <Link
                                 href="/admin/login"
@@ -133,18 +134,25 @@ export function LiquidGlassNavbar({ onOpenAlertModal }) {
 
                     {/* Mobile Menu Toggle Button */}
                     <div className="flex lg:hidden items-center gap-1">
-                        <Link
-                            href={user ? '/admin' : '/admin/login'}
-                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#F8F9FA] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
-                            aria-label={user ? 'Dashboard Admin' : 'Login Admin'}
-                            title={user ? 'Dashboard Admin' : 'Login Admin'}
-                        >
-                            {user ? (
+                        {isAdminUser ? (
+                            <a
+                                href="/admin"
+                                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#F8F9FA] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+                                aria-label="Dashboard Admin"
+                                title="Dashboard Admin"
+                            >
                                 <Shield className="w-4 h-4 text-[#52B788]" aria-hidden="true" />
-                            ) : (
+                            </a>
+                        ) : (
+                            <Link
+                                href="/admin/login"
+                                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#F8F9FA] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+                                aria-label="Login Admin"
+                                title="Login Admin"
+                            >
                                 <LogIn className="w-4 h-4 text-[#F8F9FA]/90" aria-hidden="true" />
-                            )}
-                        </Link>
+                            </Link>
+                        )}
                         <button
                             type="button"
                             onClick={onOpenAlertModal}

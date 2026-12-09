@@ -143,7 +143,7 @@ class AnnouncementTest extends TestCase
 
     public function test_admin_can_store_and_update_announcement(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->superAdmin()->create());
         $province = Province::create(['name' => 'Kalimantan Timur', 'slug' => 'kalimantan-timur']);
 
         $payload = [
@@ -200,7 +200,7 @@ class AnnouncementTest extends TestCase
 
     public function test_admin_can_view_announcement_detail_including_draft(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         $draft = Announcement::create([
@@ -225,7 +225,7 @@ class AnnouncementTest extends TestCase
 
     public function test_admin_can_filter_announcements_by_status_and_search(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         $prov = Province::create(['name' => 'Kalimantan Barat', 'slug' => 'kalimantan-barat']);
@@ -276,7 +276,7 @@ class AnnouncementTest extends TestCase
 
     public function test_admin_store_validates_required_fields(): void
     {
-        $admin = User::factory()->create();
+        $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         $response = $this->post(route('admin.announcements.store'), []);

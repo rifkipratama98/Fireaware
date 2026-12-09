@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Detail Edukasi: ' . $article->title . ' — Admin FireAware')
+@section('title', 'Detail Edukasi: ' . $article->title . ' - Admin FireAware')
 @section('page_title', 'Detail Artikel Edukasi')
 
 @section('content')
@@ -25,26 +25,26 @@
             </div>
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             @if ($article->status === 'published')
                 <a href="{{ route('edukasi.show', $article->slug) }}"
                    target="_blank"
                    rel="noopener noreferrer"
-                   class="btn btn-outline-secondary d-inline-flex align-items-center gap-1">
-                    <i class="bi bi-box-arrow-up-right"></i>
+                   class="btn btn-outline-secondary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
                     <span>Lihat Halaman Publik</span>
                 </a>
             @endif
-            <a href="{{ route('admin.education.edit', $article) }}" class="btn btn-primary d-inline-flex align-items-center gap-1">
-                <i class="bi bi-pencil"></i>
+            <a href="{{ route('admin.education.edit', $article) }}" class="btn btn-primary btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1">
+                <i class="bi bi-pencil" aria-hidden="true"></i>
                 <span>Edit Artikel</span>
             </a>
             <button type="button"
-                    class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
+                    class="btn btn-outline-danger btn-touch px-3 rounded-3 d-inline-flex align-items-center gap-1"
                     data-delete-url="{{ route('admin.education.destroy', $article) }}"
                     data-delete-title="{{ $article->title }}"
                     data-delete-type="artikel edukasi">
-                <i class="bi bi-trash"></i>
+                <i class="bi bi-trash" aria-hidden="true"></i>
                 <span>Hapus</span>
             </button>
         </div>

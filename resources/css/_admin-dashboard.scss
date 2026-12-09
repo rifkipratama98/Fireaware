@@ -14,14 +14,14 @@
 // Sidebar visual refinement
 .admin-sidebar {
     .sidebar-section-title {
-        color: rgba(255, 255, 255, 0.45);
+        color: rgba(255, 255, 255, 0.72);
         font-size: 0.68rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         padding: 0 0.75rem;
-        margin-top: 1.25rem;
-        margin-bottom: 0.45rem;
+        margin-top: 0.9rem;
+        margin-bottom: 0.3rem;
 
         &:first-of-type {
             margin-top: 0.25rem;
@@ -29,27 +29,33 @@
     }
 
     .nav-link {
-        color: rgba(255, 255, 255, 0.75);
+        color: rgba(255, 255, 255, 0.8);
         font-size: 0.88rem;
         border-radius: 0.55rem;
+        min-height: 44px;
         padding: 0.55rem 0.85rem;
         display: flex;
         align-items: center;
         gap: 0.7rem;
         transition: background-color 0.15s ease, color 0.15s ease;
 
+        &:focus-visible {
+            outline: 2px solid #A3D9B1;
+            outline-offset: 2px;
+        }
+
         i {
             font-size: 1.1rem;
-            opacity: 0.85;
+            opacity: 0.9;
             transition: transform 0.15s ease;
         }
 
         &:hover {
             color: #fff;
-            background-color: rgba(255, 255, 255, 0.08);
+            background-color: rgba(255, 255, 255, 0.1);
 
             i {
-                transform: scale(1.08);
+                transform: scale(1.06);
             }
         }
 
@@ -64,6 +70,133 @@
             }
         }
     }
+}
+
+.admin-role-card {
+    margin: 0.65rem 0.85rem 0.2rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: 0.65rem;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #fff;
+
+    &.is-regional {
+        background-color: rgba(217, 146, 39, 0.14);
+        border-color: rgba(244, 162, 97, 0.35);
+    }
+
+    .admin-role-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #E7EFE7;
+    }
+
+    .admin-role-scope {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #fff;
+        margin-top: 0.2rem;
+        line-height: 1.3;
+    }
+}
+
+.admin-breadcrumb {
+    ol {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+        list-style: none;
+        margin: 0 0 0.15rem;
+        padding: 0;
+        font-size: 0.76rem;
+    }
+
+    li {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+
+        & + li::before {
+            content: "/" / "";
+            color: $text-secondary;
+            font-weight: 500;
+        }
+    }
+
+    a {
+        color: $text-secondary;
+        text-decoration: none;
+        font-weight: 500;
+        padding: 0.1rem 0.2rem;
+        border-radius: 0.25rem;
+
+        &:hover {
+            color: $primary;
+            text-decoration: underline;
+        }
+
+        &:focus-visible {
+            outline: 2px solid $primary;
+            outline-offset: 2px;
+        }
+
+        &[aria-current="page"] {
+            color: $text-main;
+            font-weight: 700;
+        }
+    }
+}
+
+.command-hero-national {
+    background: linear-gradient(135deg, #17392D 0%, #214D3A 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0.95rem;
+    color: #fff;
+    padding: 1.35rem 1.5rem;
+    box-shadow: 0 4px 16px rgba(23, 57, 45, 0.08);
+}
+
+.command-hero-regional {
+    background-color: #fff;
+    border: 1px solid $border-soft;
+    border-left: 5px solid $primary;
+    border-radius: 0.95rem;
+    padding: 1.35rem 1.5rem;
+    box-shadow: 0 2px 10px rgba(23, 57, 45, 0.04);
+}
+
+.command-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 2rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+    background-color: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+.admin-top-provinces-scroll {
+    max-height: 280px;
+    overflow-y: auto;
+    padding-right: 0.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: $border-soft transparent;
+}
+
+.btn-touch {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 // Pulse indicator untuk status sistem aktif
@@ -105,6 +238,11 @@
 }
 
 // Tabel dashboard responsif & rapi
+.table-responsive:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: 2px;
+}
+
 .table {
     th {
         font-weight: 650;
@@ -172,17 +310,22 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 32px;
-        height: 32px;
-        min-width: 32px;
-        min-height: 32px;
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
         padding: 0;
-        border-radius: 0.45rem;
-        font-size: 0.875rem;
-        transition: all 0.15s ease;
+        border-radius: 0.5rem;
+        font-size: 0.95rem;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         border: 1px solid $border-soft;
         background-color: #fff;
         color: $text-secondary;
+
+        &:focus-visible {
+            outline: 2px solid $primary;
+            outline-offset: 2px;
+        }
 
         &:hover {
             color: $primary;
@@ -467,6 +610,23 @@
         background-color: #fff;
         border-color: $primary;
         box-shadow: 0 2px 6px rgba(33, 77, 58, 0.06);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pulse-indicator {
+        animation: none !important;
+    }
+
+    .stat-card,
+    .region-card,
+    .infra-source-card,
+    .notify-switch-card,
+    .notify-region-item,
+    .admin-sidebar .nav-link,
+    .admin-sidebar .nav-link i {
+        transition: none !important;
+        transform: none !important;
     }
 }
 

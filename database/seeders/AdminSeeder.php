@@ -33,11 +33,13 @@ class AdminSeeder extends Seeder
         User::updateOrCreate(
             ['email' => $email],
             [
-                'name'     => env('ADMIN_NAME', 'Administrator'),
-                'password' => Hash::make($password),
+                'name'        => env('ADMIN_NAME', 'Super Administrator'),
+                'role'        => User::ROLE_SUPER_ADMIN,
+                'province_id' => null,
+                'password'    => Hash::make($password),
             ]
         );
 
-        $this->command->info("Akun admin berhasil dibuat: {$email}");
+        $this->command->info("Akun Super Admin berhasil dibuat: {$email}");
     }
 }

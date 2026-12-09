@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Admin — FireAware Kalimantan')</title>
+    <title>@yield('title', 'Admin - FireAware Indonesia')</title>
 
     <!-- Font Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,6 +44,7 @@
             function updateBtnState(isCollapsed) {
                 if (!collapseBtn) return;
                 const icon = collapseBtn.querySelector('i');
+                collapseBtn.setAttribute('aria-expanded', String(!isCollapsed));
                 if (isCollapsed) {
                     collapseBtn.setAttribute('title', 'Tampilkan Sidebar');
                     collapseBtn.setAttribute('aria-label', 'Tampilkan sidebar');

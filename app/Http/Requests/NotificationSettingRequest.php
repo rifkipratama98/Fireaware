@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\Notifications\NotificationDispatcherService;
 use Illuminate\Foundation\Http\FormRequest;
 
 class NotificationSettingRequest extends FormRequest
@@ -22,7 +23,21 @@ class NotificationSettingRequest extends FormRequest
             'email_enabled' => ['nullable', 'boolean'],
             'webhook_enabled' => ['nullable', 'boolean'],
             'email_recipients' => ['nullable', 'string', 'max:1000', 'required_if_accepted:email_enabled'],
-            'webhook_url' => ['nullable', 'url', 'max:255', 'required_if_accepted:webhook_enabled'],
+            'webhook_url' => [
+                'nullable',
+                'url',
+                'max:255',
+                'required_if_accepted:webhook_enabled',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! filled($value)) {
+                        return;
+                    }
+                    $error = NotificationDispatcherService::validateWebhookUrl((string) $value, resolveDns: false);
+                    if ($error !== null) {
+                        $fail($error);
+                    }
+                },
+            ],
 
             'notify_hotspots' => ['nullable', 'boolean'],
             'hotspot_min_confidence' => ['required', 'integer', 'min:0', 'max:100'],

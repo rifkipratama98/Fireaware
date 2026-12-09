@@ -200,6 +200,11 @@ class EducationController extends Controller
         $currentPage = LengthAwarePaginator::resolveCurrentPage();
         $pageSlice = $sorted->slice(($currentPage - 1) * $perPage, $perPage)->values();
 
+        $paginatorQuery = $request->query();
+        if ($activeType !== 'semua' && ! array_key_exists('tipe', $paginatorQuery)) {
+            $paginatorQuery['tipe'] = $activeType;
+        }
+
         $paginated = new LengthAwarePaginator(
             $pageSlice,
             $sorted->count(),
@@ -207,7 +212,7 @@ class EducationController extends Controller
             $currentPage,
             [
                 'path' => url('/edukasi'),
-                'query' => $request->query(),
+                'query' => $paginatorQuery,
             ]
         );
 

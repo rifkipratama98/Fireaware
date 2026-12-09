@@ -208,11 +208,11 @@
 
             {{-- Tombol Aksi --}}
             <div class="d-grid gap-2">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-check-lg me-1"></i>
+                <button type="submit" class="btn btn-primary btn-touch rounded-3">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i>
                     {{ $isEdit ? 'Simpan Perubahan' : 'Terbitkan Panduan' }}
                 </button>
-                <a href="{{ route('admin.guides.index') }}" class="btn btn-outline-secondary">
+                <a href="{{ route('admin.guides.index') }}" class="btn btn-outline-secondary btn-touch rounded-3">
                     Batal
                 </a>
             </div>
@@ -221,8 +221,8 @@
         @if ($isEdit && $guide->status === 'published')
             <div class="panel p-3 text-center">
                 <span class="small text-secondary-soft d-block mb-2">Lihat tampilan pada halaman publik:</span>
-                <a href="{{ route('guides.show', $guide->slug) }}" target="_blank" class="btn btn-outline-primary btn-sm w-100">
-                    <i class="bi bi-box-arrow-up-right me-1"></i> Buka Halaman Publik
+                <a href="{{ route('guides.show', $guide->slug) }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-touch rounded-3 w-100">
+                    <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Buka Halaman Publik
                 </a>
             </div>
         @endif

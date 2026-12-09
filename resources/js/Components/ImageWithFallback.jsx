@@ -6,7 +6,7 @@ export function ImageWithFallback({
     src,
     alt = '',
     className,
-    fallbackText = 'FireAware Kalimantan',
+    fallbackText = 'FireAware Indonesia',
     ...props
 }) {
     const [hasError, setHasError] = useState(!src);

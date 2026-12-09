@@ -80,7 +80,19 @@ export default function About({ provinces = [] }) {
         },
     };
 
-    const currentProvince = provinceDetails[activeProvinceTab] || provinceDetails['kalimantan-barat'];
+    const selectedProvinceRecord = provinces.find((p) => p.slug === activeProvinceTab) || provinces[0] || null;
+    const currentProvince = provinceDetails[activeProvinceTab] || {
+        code: selectedProvinceRecord?.code || 'PROV',
+        name: selectedProvinceRecord?.name || 'Provinsi Terpantau',
+        capital: 'Ibu Kota Provinsi',
+        highlight: `Cakupan pemantauan satelit NASA FIRMS dan sensor kualitas udara untuk wilayah ${selectedProvinceRecord?.name || 'Indonesia'}.`,
+        characteristics: 'Pemantauan titik panas termal harian, mutu udara partikulat PM2.5, serta peringatan dini karhutla lintas lembaga.',
+        latLng:
+            selectedProvinceRecord?.center_lat != null && selectedProvinceRecord?.center_lng != null
+                ? `${Number(selectedProvinceRecord.center_lat).toFixed(2)}, ${Number(selectedProvinceRecord.center_lng).toFixed(2)}`
+                : '-',
+        icon: MapPin,
+    };
 
     const coreFeatures = [
         {
@@ -157,17 +169,17 @@ export default function About({ provinces = [] }) {
     ];
 
     return (
-        <PublicLayout title="Tentang FireAware Indonesia — Platform Informasi & Pemantauan Lingkungan">
+        <PublicLayout title="Tentang FireAware Indonesia - Platform Informasi & Pemantauan Lingkungan">
             {/* =========================================================================
-                1. HERO SECTION — IDENTITAS FIREAWARE (Cinematic Deep Pine & Rainforest)
+                1. HERO SECTION - IDENTITAS FIREAWARE (Cinematic Deep Pine & Rainforest)
                ========================================================================= */}
             <section className="relative overflow-hidden bg-[#1C2526] text-white pt-28 sm:pt-36 pb-20 sm:pb-28 border-b border-white/10">
                 {/* Background Photography with Controlled Multi-Layered Overlays */}
                 <div className="absolute inset-0 z-0">
                     <ImageWithFallback
                         src="/images/hero-kalimantan-rainforest.jpg"
-                        alt="Bentang Kanopi Hutan Hujan Tropis Kalimantan"
-                        fallbackText="Hutan Hujan Tropis Kalimantan"
+                        alt="Bentang Kanopi Hutan Hujan Tropis Indonesia"
+                        fallbackText="Hutan Hujan Tropis Indonesia"
                         className="w-full h-full object-cover object-[center_35%] brightness-[0.35] contrast-105 select-none pointer-events-none"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#1C2526] via-[#1C2526]/75 to-transparent" />
@@ -191,22 +203,22 @@ export default function About({ provinces = [] }) {
                                 Environmental Technology &amp; Forest Conservation
                             </span>
                             <span className="w-1 h-1 rounded-full bg-white/30" />
-                            <span className="text-white/80">Kalimantan</span>
+                            <span className="text-white/80">Indonesia</span>
                         </div>
 
                         <h1 className="font-display font-black text-3xl sm:text-5xl lg:text-6xl text-white tracking-tight leading-[1.12] mb-5">
-                            Mengenal <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#52B788] via-[#F4A261] to-[#F8F9FA]">FireAware Kalimantan.</span>
+                            Mengenal <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#52B788] via-[#F4A261] to-[#F8F9FA]">FireAware Indonesia.</span>
                         </h1>
 
                         <p className="text-sm sm:text-base md:text-lg text-[#F8F9FA]/85 font-normal leading-relaxed mb-8 max-w-2xl">
-                            Teknologi informasi dan pemantauan lingkungan untuk meningkatkan kesadaran masyarakat terhadap kebakaran hutan dan lahan gambut di seluruh bentang alam Borneo.
+                            Teknologi informasi dan pemantauan lingkungan untuk meningkatkan kesadaran masyarakat terhadap kebakaran hutan dan lahan di seluruh wilayah Indonesia.
                         </p>
 
                         {/* Telemetry Highlights */}
                         <div className="flex flex-wrap gap-2.5 sm:gap-3">
                             <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/[0.08] backdrop-blur-md border border-white/15 text-[#F8F9FA]">
                                 <MapPin className="w-3.5 h-3.5 text-[#F4A261]" />
-                                <span>5 Provinsi Cakupan Penuh</span>
+                                <span>{provinces.length > 0 ? `${provinces.length} Provinsi Cakupan Pemantauan` : 'Cakupan Nasional Indonesia'}</span>
                             </div>
                             <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/[0.08] backdrop-blur-md border border-white/15 text-[#F8F9FA]">
                                 <Satellite className="w-3.5 h-3.5 text-[#52B788]" />
@@ -234,11 +246,11 @@ export default function About({ provinces = [] }) {
                             </div>
 
                             <h2 className="font-display font-black text-2xl sm:text-4xl text-[#1E242B] tracking-tight leading-snug mb-5">
-                                Apa Itu FireAware Kalimantan?
+                                Apa Itu FireAware Indonesia?
                             </h2>
 
                             <p className="text-sm sm:text-base text-stone-700 leading-relaxed font-normal mb-4">
-                                <strong>FireAware Kalimantan</strong> adalah platform informasi dan pemantauan lingkungan publik yang menyatukan data deteksi anomali termal satelit, pengukuran kualitas udara partikulat, dan warta kewaspadaan karhutla dalam satu antarmuka yang bersih, mudah dipahami, serta dapat diakses bebas oleh seluruh masyarakat.
+                                <strong>FireAware Indonesia</strong> adalah platform informasi dan pemantauan lingkungan publik yang menyatukan data deteksi anomali termal satelit, pengukuran kualitas udara partikulat, dan warta kewaspadaan karhutla dalam satu antarmuka yang bersih, mudah dipahami, serta dapat diakses bebas oleh seluruh masyarakat.
                             </p>
 
                             <p className="text-sm sm:text-base text-stone-700 leading-relaxed font-normal mb-6">
@@ -318,20 +330,20 @@ export default function About({ provinces = [] }) {
             </section>
 
             {/* =========================================================================
-                3. LATAR BELAKANG & PERMASALAHAN (Storytelling Karhutla Kalimantan)
+                3. LATAR BELAKANG & PERMASALAHAN (Storytelling Karhutla Indonesia)
                ========================================================================= */}
             <section className="py-16 sm:py-24 bg-[#F8F9FA] border-b border-stone-200/80">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="max-w-3xl mb-12">
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E05A2B]/10 text-[#E05A2B] text-xs font-bold uppercase tracking-wider mb-2">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E05A2B]/10 text-[#B8431B] text-xs font-bold uppercase tracking-wider mb-2">
                             <Flame className="w-3.5 h-3.5" />
                             <span>Tantangan Ekologis &amp; Latar Belakang</span>
                         </div>
                         <h2 className="font-display font-black text-2xl sm:text-4xl text-[#1E242B] tracking-tight leading-tight mb-3">
-                            Mengapa Kalimantan Memerlukan FireAware?
+                            Mengapa Indonesia Memerlukan FireAware?
                         </h2>
                         <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                            Kebakaran hutan dan lahan di Pulau Borneo memiliki karakteristik tanah gambut yang unik dan menantang, membutuhkan keterbukaan informasi yang transparan dan dapat dipahami seluruh lapisan masyarakat.
+                            Kebakaran hutan dan lahan di Indonesia, khususnya pada wilayah bergambut luas seperti Sumatera, Kalimantan, dan Papua, memiliki karakteristik tanah serta iklim musiman yang menantang sehingga membutuhkan keterbukaan informasi yang cepat dan mudah dipahami masyarakat.
                         </p>
                     </div>
 
@@ -435,7 +447,7 @@ export default function About({ provinces = [] }) {
 
                             <div className="p-6 sm:p-8 rounded-3xl bg-white/[0.06] border border-white/15 backdrop-blur-md shadow-xl mb-6">
                                 <p className="text-base sm:text-lg text-white font-medium leading-relaxed italic">
-                                    &ldquo;Menjadi platform informasi lingkungan yang mendukung kesadaran masyarakat dan upaya pencegahan kebakaran hutan dan lahan di Kalimantan.&rdquo;
+                                    &ldquo;Menjadi platform informasi lingkungan yang mendukung kesadaran masyarakat dan upaya pencegahan kebakaran hutan dan lahan di seluruh Indonesia.&rdquo;
                                 </p>
                             </div>
 
@@ -525,7 +537,7 @@ export default function About({ provinces = [] }) {
             </section>
 
             {/* =========================================================================
-                5. CAKUPAN WILAYAH PEMANTAUAN (5 Provinsi Kalimantan)
+                5. CAKUPAN WILAYAH PEMANTAUAN (Provinsi Seluruh Indonesia)
                ========================================================================= */}
             <section className="py-16 sm:py-24 bg-white border-b border-stone-200/80">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -535,10 +547,10 @@ export default function About({ provinces = [] }) {
                             <span>Cakupan Wilayah Geografis</span>
                         </div>
                         <h2 className="font-display font-black text-2xl sm:text-4xl text-[#1E242B] tracking-tight leading-tight mb-3">
-                            Pemantauan Terpadu 5 Provinsi Kalimantan
+                            Pemantauan Terpadu Provinsi Seluruh Indonesia
                         </h2>
                         <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                            FireAware memetakan telemetri satelit di seluruh daratan Pulau Borneo seluas lebih dari 544.000 km² yang mencakup 5 provinsi pemantauan resmi.
+                            FireAware memetakan telemetri satelit lintas kepulauan untuk {provinces.length > 0 ? `${provinces.length} provinsi` : 'seluruh provinsi'} di Indonesia, termasuk kawasan ekosistem gambut prioritas di Sumatera, Kalimantan, Sulawesi, Maluku, dan Papua.
                         </p>
                     </div>
 
@@ -547,21 +559,22 @@ export default function About({ provinces = [] }) {
                         {provinces.map((prov) => {
                             const isActive = activeProvinceTab === prov.slug;
                             const detail = provinceDetails[prov.slug];
+                            const codeBadge = detail?.code || prov.code;
                             return (
                                 <button
                                     key={prov.id}
                                     type="button"
                                     onClick={() => setActiveProvinceTab(prov.slug)}
-                                    className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 flex-shrink-0 cursor-pointer ${isActive
+                                    className={`min-h-[44px] px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 flex-shrink-0 cursor-pointer ${isActive
                                         ? 'bg-[#1B4332] text-white shadow-sm ring-1 ring-[#1B4332]'
                                         : 'bg-stone-100 hover:bg-stone-200/80 text-stone-700'
                                         }`}
                                 >
                                     <span>{prov.name}</span>
-                                    {detail?.code && (
+                                    {codeBadge && (
                                         <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-600'
                                             }`}>
-                                            {detail.code}
+                                            {codeBadge}
                                         </span>
                                     )}
                                 </button>
@@ -573,13 +586,13 @@ export default function About({ provinces = [] }) {
                     <div className="p-6 sm:p-10 rounded-3xl bg-[#F6F5F2] border border-stone-200/80 shadow-xs mb-8">
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                             <div className="lg:col-span-8">
-                                <div className="flex items-center gap-2 mb-2">
+                                <div className="flex flex-wrap items-center gap-2 mb-2">
                                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-[#2B303A] text-white tracking-wider">
                                         {currentProvince.code}
                                     </span>
-                                    <span className="text-xs text-stone-500">Ibukota: {currentProvince.capital}</span>
+                                    <span className="text-xs text-stone-600">Fokus: {currentProvince.capital}</span>
                                     <span className="text-xs text-stone-400">•</span>
-                                    <span className="text-xs font-mono text-stone-500">Koordinat: {currentProvince.latLng}</span>
+                                    <span className="text-xs font-mono text-stone-600">Koordinat: {currentProvince.latLng}</span>
                                 </div>
 
                                 <h3 className="font-display font-extrabold text-xl sm:text-2xl text-[#1E242B] mb-3">
@@ -595,8 +608,8 @@ export default function About({ provinces = [] }) {
                                 </p>
 
                                 <Link
-                                    href={`/peta-hotspot?provinsi=${activeProvinceTab}`}
-                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E05A2B] hover:bg-[#D94E34] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
+                                    href={`/peta-hotspot?provinsi=${encodeURIComponent(selectedProvinceRecord?.slug || activeProvinceTab)}`}
+                                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B8431B] hover:bg-[#9E3715] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
                                 >
                                     <span>Pantau Hotspot {currentProvince.name}</span>
                                     <ArrowRight className="w-4 h-4" />
@@ -815,7 +828,7 @@ export default function About({ provinces = [] }) {
                                 </span>
 
                                 <p className="text-xs text-stone-600 leading-relaxed mb-4">
-                                    Jaringan pengukuran konsentrasi partikulat aktual PM2.5 stasiun permukaan dan informasi Hari Tanpa Hujan (HTH) BMKG Kalimantan.
+                                    Jaringan pengukuran konsentrasi partikulat aktual PM2.5 stasiun permukaan dan informasi peringatan dini BMKG Indonesia.
                                 </p>
 
                                 <ul className="space-y-1.5 text-xs text-stone-600 pt-3 border-t border-stone-200">
@@ -984,21 +997,21 @@ export default function About({ provinces = [] }) {
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
                     <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-[#52B788] text-xs font-bold uppercase tracking-wider mb-4 border border-white/10">
                         <Trees className="w-3.5 h-3.5" />
-                        <span>Kemitraan Menjaga Ekosistem Borneo</span>
+                        <span>Kemitraan Menjaga Ekosistem Nusantara</span>
                     </div>
 
                     <h2 className="font-display font-black text-2xl sm:text-4xl md:text-5xl text-white tracking-tight leading-tight mb-4 max-w-3xl mx-auto">
-                        Menjaga Kalimantan Dimulai dari Kepedulian Kita.
+                        Menjaga Hutan Indonesia Dimulai dari Kepedulian Kita.
                     </h2>
 
                     <p className="text-xs sm:text-sm md:text-base text-[#F8F9FA]/85 leading-relaxed font-normal max-w-2xl mx-auto mb-8">
-                        Kenali informasi lingkungan, tingkatkan kewaspadaan, dan dukung upaya perlindungan hutan serta lahan gambut di seluruh penjuru Kalimantan.
+                        Kenali informasi lingkungan, tingkatkan kewaspadaan, dan dukung upaya perlindungan hutan serta lahan gambut di seluruh penjuru Indonesia.
                     </p>
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                         <Link
                             href="/peta-hotspot"
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-[#E05A2B] to-[#D94E34] text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all shadow-lg active:scale-95 cursor-pointer"
+                            className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-[#B8431B] hover:bg-[#9E3715] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg active:scale-95 cursor-pointer"
                         >
                             <Satellite className="w-4 h-4" />
                             <span>Jelajahi Peta Hotspot</span>
@@ -1006,7 +1019,7 @@ export default function About({ provinces = [] }) {
 
                         <Link
                             href="/panduan"
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs tracking-wider border border-white/20 transition-all backdrop-blur-md cursor-pointer"
+                            className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs tracking-wider border border-white/20 transition-all backdrop-blur-md cursor-pointer"
                         >
                             <ShieldCheck className="w-4 h-4 text-[#52B788]" />
                             <span>Pelajari Panduan Keselamatan</span>

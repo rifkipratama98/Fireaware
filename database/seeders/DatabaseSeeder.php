@@ -26,6 +26,10 @@ class DatabaseSeeder extends Seeder
             EducationArticleSeeder::class,
         ]);
 
+        if (app()->isLocal()) {
+            $this->call(DemoAdminSeeder::class);
+        }
+
         \App\Models\NotificationSetting::current();
     }
 }

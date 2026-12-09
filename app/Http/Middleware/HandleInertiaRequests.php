@@ -42,7 +42,12 @@ class HandleInertiaRequests extends Middleware
                     'id' => $request->user()->id,
                     'name' => $request->user()->name,
                     'email' => $request->user()->email,
-                    'role' => $request->user()->role ?? 'admin',
+                    'role' => $request->user()->role ?? 'user',
+                    'role_label' => $request->user()->roleLabel(),
+                    'province_id' => $request->user()->province_id,
+                    'province' => $request->user()->province?->only(['id', 'name', 'slug', 'code']),
+                    'is_super_admin' => $request->user()->isSuperAdmin(),
+                    'is_regional_admin' => $request->user()->isRegionalAdmin(),
                 ] : null,
             ],
             'flash' => [

@@ -16,16 +16,32 @@ import {
     CheckCircle2,
     Loader2,
     ShieldAlert,
+    MapPin,
 } from 'lucide-react';
 
-export default function Login({ title = 'Masuk sebagai Admin', status, fields = ['Email', 'Password'] }) {
+export default function Login({
+    title = 'Masuk sebagai Admin',
+    status,
+    fields = ['Email', 'Password'],
+    demoAccounts = [],
+}) {
     const [showPassword, setShowPassword] = useState(false);
+    const [selectedDemoKey, setSelectedDemoKey] = useState(null);
 
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
         remember: false,
     });
+
+    const handleFillDemoAccount = (account) => {
+        setData({
+            ...data,
+            email: account.email,
+            password: account.password,
+        });
+        setSelectedDemoKey(account.key);
+    };
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -37,19 +53,19 @@ export default function Login({ title = 'Masuk sebagai Admin', status, fields = 
     return (
         <>
             <Head title={title}>
-                <meta name="description" content="Portal administrasi dan pengendalian telemetri kebakaran hutan FireAware Kalimantan." />
+                <meta name="description" content="Portal administrasi dan pengendalian telemetri kebakaran hutan FireAware Indonesia." />
                 <meta name="robots" content="noindex, nofollow" />
             </Head>
 
             <div className="min-h-screen w-full flex flex-col lg:flex-row bg-[#F8F9FA] text-[#1E242B] selection:bg-[#E05A2B]/20 selection:text-[#E05A2B]">
                 {/* ============================================================ */}
-                {/* SISI KIRI — VISUAL ENVIRONMENT (Environmental Control Access) */}
+                {/* SISI KIRI - VISUAL ENVIRONMENT (Environmental Control Access) */}
                 {/* ============================================================ */}
                 <aside
-                    aria-label="Identitas Visual Lingkungan FireAware Kalimantan"
+                    aria-label="Identitas Visual Lingkungan FireAware Indonesia"
                     className="relative w-full lg:w-[52%] xl:w-[56%] flex flex-col justify-between p-6 sm:p-10 lg:p-14 overflow-hidden min-h-[380px] lg:min-h-screen text-white order-2 lg:order-1"
                 >
-                    {/* Background Foto Hutan Tropis Kalimantan */}
+                    {/* Background Foto Hutan Tropis Indonesia */}
                     <div
                         className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105 transition-transform duration-1000 ease-out"
                         style={{
@@ -113,7 +129,7 @@ export default function Login({ title = 'Masuk sebagai Admin', status, fields = 
                             <div>
                                 <div className="text-xl sm:text-2xl font-extrabold tracking-tight font-display flex items-center gap-1.5 leading-none">
                                     <span>FireAware</span>
-                                    <span className="text-[#F4A261] font-semibold">Kalimantan</span>
+                                    <span className="text-[#F4A261] font-semibold">Indonesia</span>
                                 </div>
                                 <p className="text-[11px] sm:text-xs text-[#F6F5F2]/70 tracking-wide mt-1 font-medium">
                                     Environmental Monitoring &amp; Awareness Platform
@@ -128,7 +144,7 @@ export default function Login({ title = 'Masuk sebagai Admin', status, fields = 
                             transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                             className="text-2xl sm:text-4xl lg:text-[40px] font-extrabold tracking-tight text-white leading-tight font-display"
                         >
-                            Melindungi Kalimantan Dimulai dari{' '}
+                            Melindungi Hutan Indonesia Dimulai dari{' '}
                             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#F4A261] via-[#E05A2B] to-[#F4A261]">
                                 Informasi.
                             </span>
@@ -141,7 +157,7 @@ export default function Login({ title = 'Masuk sebagai Admin', status, fields = 
                             transition={{ duration: 0.55, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
                             className="mt-4 text-sm sm:text-base text-[#F6F5F2]/80 leading-relaxed"
                         >
-                            Portal pengelolaan informasi, pemantauan lingkungan, dan edukasi kebakaran hutan dan lahan di Kalimantan.
+                            Portal pengelolaan informasi, pemantauan lingkungan, dan edukasi kebakaran hutan dan lahan di Indonesia.
                         </motion.p>
 
                         {/* Telemetry Feature Badges */}
@@ -166,8 +182,8 @@ export default function Login({ title = 'Masuk sebagai Admin', status, fields = 
                                     <Compass className="w-4 h-4" />
                                 </div>
                                 <div className="text-xs">
-                                    <p className="font-semibold text-white">5 Wilayah Terpantau</p>
-                                    <p className="text-white/60 text-[11px]">Cakupan ekologis Pulau Borneo</p>
+                                    <p className="font-semibold text-white">Cakupan Nasional</p>
+                                    <p className="text-white/60 text-[11px]">Pemantauan seluruh wilayah Indonesia</p>
                                 </div>
                             </div>
                         </motion.div>
@@ -177,16 +193,16 @@ export default function Login({ title = 'Masuk sebagai Admin', status, fields = 
                     <footer className="relative z-10 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-white/60">
                         <div className="flex items-center gap-2">
                             <ShieldCheck className="w-4 h-4 text-[#52B788]" />
-                            <span>Sistem Terpantau 24/7 &bull; Akses Satuan Tugas Berwenang</span>
+                            <span>Akses Pengelola Terotorisasi</span>
                         </div>
                         <p className="text-[11px] text-white/50">
-                            &copy; {new Date().getFullYear()} FireAware Kalimantan.
+                            &copy; {new Date().getFullYear()} FireAware Indonesia.
                         </p>
                     </footer>
                 </aside>
 
                 {/* ============================================================ */}
-                {/* SISI KANAN — LOGIN FORM (Formulir Masuk Administrator)         */}
+                {/* SISI KANAN - LOGIN FORM (Formulir Masuk Administrator)         */}
                 {/* ============================================================ */}
                 <main
                     id="main-content"
@@ -226,7 +242,7 @@ export default function Login({ title = 'Masuk sebagai Admin', status, fields = 
                                 Selamat Datang Kembali
                             </h1>
                             <p className="text-sm text-[#2B303A]/70 mt-1.5 leading-relaxed">
-                                Masuk ke panel administrator FireAware Kalimantan.
+                                Masuk ke panel administrator FireAware Indonesia.
                             </p>
                         </div>
 
@@ -254,6 +270,57 @@ export default function Login({ title = 'Masuk sebagai Admin', status, fields = 
                                 <ShieldAlert className="w-4 h-4 shrink-0 text-[#E63946] mt-0.5" />
                                 <div>{errors.email}</div>
                             </motion.div>
+                        )}
+
+                        {/* Preset Demo Khusus Environment Lokal */}
+                        {Array.isArray(demoAccounts) && demoAccounts.length > 0 && (
+                            <div className="mb-6 p-3.5 rounded-2xl bg-[#F6F5F2] border border-[#2B303A]/15">
+                                <div className="flex items-center justify-between gap-2 mb-2.5">
+                                    <span className="text-xs font-bold text-[#1E242B]">
+                                        Isi Cepat Akun Demo (Mode Lokal)
+                                    </span>
+                                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#1B4332]/10 text-[#1B4332]">
+                                        1 Klik Isi Email &amp; Password
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    {demoAccounts.map((account) => {
+                                        const isSuper = account.key === 'super_admin';
+                                        const isSelected = selectedDemoKey === account.key;
+                                        return (
+                                            <button
+                                                key={account.key}
+                                                type="button"
+                                                disabled={processing}
+                                                aria-pressed={isSelected}
+                                                onClick={() => handleFillDemoAccount(account)}
+                                                className={`min-h-[44px] px-3 py-2 rounded-xl border text-left transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B4332] disabled:opacity-60 disabled:cursor-not-allowed ${
+                                                    isSelected
+                                                        ? 'bg-[#1B4332] text-white border-[#1B4332] shadow-sm'
+                                                        : 'bg-white text-[#1E242B] border-[#2B303A]/20 hover:border-[#1B4332]/50 hover:bg-stone-50'
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-1.5 text-xs font-bold">
+                                                    {isSuper ? (
+                                                        <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#52B788]' : 'text-[#1B4332]'}`} aria-hidden="true" />
+                                                    ) : (
+                                                        <MapPin className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#F4A261]' : 'text-[#B8431B]'}`} aria-hidden="true" />
+                                                    )}
+                                                    <span>{account.label}</span>
+                                                </div>
+                                                <div className={`text-[11px] mt-0.5 truncate ${isSelected ? 'text-white/85' : 'text-[#4B5563]'}`}>
+                                                    {account.scope}
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <p className="text-[11px] text-[#4B5563] mt-2 mb-0" aria-live="polite">
+                                    {selectedDemoKey
+                                        ? 'Email dan password demo telah diisikan ke formulir. Klik "Masuk ke Panel Admin" untuk melanjutkan.'
+                                        : 'Pilih salah satu peran di atas untuk mengisi email dan password secara otomatis.'}
+                                </p>
+                            </div>
                         )}
 
                         {/* FORMULIR LOGIN */}
@@ -369,9 +436,9 @@ export default function Login({ title = 'Masuk sebagai Admin', status, fields = 
                                     />
                                     <span>Ingat saya di perangkat ini</span>
                                 </label>
-                                <span className="text-[11px] text-[#52B788] font-medium hidden sm:inline-flex items-center gap-1">
+                                <span className="text-[11px] text-[#1B4332] font-medium hidden sm:inline-flex items-center gap-1">
                                     <ShieldCheck className="w-3 h-3" />
-                                    TLS 1.3
+                                    Sesi Terautentikasi
                                 </span>
                             </div>
 

@@ -10,6 +10,7 @@ export function MobileNavigation({
     onOpenAlertModal,
     user,
 }) {
+    const isAdminUser = Boolean(user && (user.is_super_admin || user.is_regional_admin));
     const dialogRef = useRef(null);
     const closeBtnRef = useRef(null);
 
@@ -127,15 +128,15 @@ export function MobileNavigation({
                         <span>Peringatan Bahaya</span>
                     </button>
 
-                    {user ? (
-                        <Link
+                    {isAdminUser ? (
+                        <a
                             href="/admin"
                             onClick={onClose}
                             className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#2B303A] text-white hover:bg-black/40 border border-white/15 transition-colors focus-visible:outline-2 focus-visible:outline-white"
                         >
                             <Shield className="w-4 h-4 text-[#52B788]" aria-hidden="true" />
                             <span>Dashboard Admin</span>
-                        </Link>
+                        </a>
                     ) : (
                         <Link
                             href="/admin/login"

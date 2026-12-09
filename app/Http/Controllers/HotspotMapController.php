@@ -39,11 +39,13 @@ class HotspotMapController extends Controller
 
         $start = $this->sanitizeDate($request->query('dari'));
         $end = $this->sanitizeDate($request->query('sampai'));
+        $confidence = $this->sanitizeConfidence($request->query('confidence'));
 
         $filter = [
             'provinsi' => trim((string) $request->query('provinsi', '')),
             'dari' => $start?->format('Y-m-d') ?? '',
             'sampai' => $end?->format('Y-m-d') ?? '',
+            'confidence' => $confidence,
         ];
 
         $activeProvince = $filter['provinsi'] !== ''
@@ -63,9 +65,14 @@ class HotspotMapController extends Controller
 
         $syncStatus = $this->determineSyncStatus($latestSync, $lastUpdatedAt, $realCount, $demoCount, $isConfigured);
 
-        $mapStations = $this->airQuality->getMapStations();
+        $allStations = $this->airQuality->getMapStations();
+        $mapStations = $activeProvince
+            ? $allStations->where('province_slug', $activeProvince->slug)->values()
+            : $allStations;
 
         $provinceNames = $provinces->pluck('name', 'id');
+        $confidenceCounts = $this->computeConfidenceCounts($activeProvince?->id, $start, $end);
+
         $initialHotspotsQuery = Hotspot::query()
             ->select(['id', 'province_id', 'latitude', 'longitude', 'confidence', 'frp', 'source', 'sensor', 'city', 'detected_at'])
             ->orderByDesc('detected_at')
@@ -80,6 +87,7 @@ class HotspotMapController extends Controller
         if ($end) {
             $initialHotspotsQuery->where('detected_at', '<=', $end->copy()->endOfDay());
         }
+        $this->applyConfidenceFilter($initialHotspotsQuery, $confidence);
 
         $initialHotspots = $initialHotspotsQuery->get()->map(function (Hotspot $h) use ($provinceNames) {
             return [
@@ -102,13 +110,14 @@ class HotspotMapController extends Controller
             'activeProvince' => $activeProvince,
             'mapStations' => $mapStations,
             'initialHotspots' => $initialHotspots,
+            'confidenceCounts' => $confidenceCounts,
             'indonesiaBounds' => self::INDONESIA_BOUNDS,
             'lastUpdatedAt' => $lastUpdatedAt ? Carbon::parse($lastUpdatedAt)->toIso8601String() : null,
             'syncStatus' => $syncStatus,
             'isFirmsConfigured' => $isConfigured,
             'hasDemoHotspots' => $demoCount > 0,
             'maxPoints' => self::MAX_POINTS,
-            'apiEndpoint' => route('hotspot.map.data'),
+            'apiEndpoint' => route('hotspot.map.data', [], false),
         ]);
     }
 
@@ -220,6 +229,7 @@ class HotspotMapController extends Controller
         $provinceSlug = trim((string) $request->query('provinsi', ''));
         $start = $this->sanitizeDate($request->query('dari'));
         $end = $this->sanitizeDate($request->query('sampai'));
+        $confidence = $this->sanitizeConfidence($request->query('confidence'));
 
         $provinceId = null;
         if ($provinceSlug !== '') {
@@ -256,6 +266,7 @@ class HotspotMapController extends Controller
         if ($end) {
             $query->where('detected_at', '<=', $end->copy()->endOfDay());
         }
+        $this->applyConfidenceFilter($query, $confidence);
 
         $hotspots = $query->get();
         $provinceNames = Province::query()->pluck('name', 'id');
@@ -293,20 +304,81 @@ class HotspotMapController extends Controller
             default => 'Telemetri NASA FIRMS NRT (VIIRS/MODIS). Titik panas adalah anomali termal satelit dan bukan bukti tunggal kebakaran di lapangan.',
         };
 
+        $confidenceCounts = $this->computeConfidenceCounts($provinceId, $start, $end);
         $latestAt = Hotspot::query()->max('detected_at');
+
+        $allStations = $this->airQuality->getMapStations();
+        $filteredStations = $provinceSlug !== ''
+            ? $allStations->where('province_slug', $provinceSlug)->values()
+            : $allStations;
 
         return response()->json([
             'data' => $points,
+            'stations' => $filteredStations,
             'meta' => [
                 'total' => $points->count(),
+                'stations_total' => $filteredStations->count(),
                 'province_id' => $provinceId,
+                'province_slug' => $provinceSlug !== '' ? $provinceSlug : null,
                 'province_name' => $provinceId !== null ? ($provinceNames[$provinceId] ?? null) : null,
+                'confidence' => $confidence,
+                'confidence_counts' => $confidenceCounts,
                 'updated_at' => $latestAt ? Carbon::parse($latestAt)->toIso8601String() : null,
                 'source' => $metaSource,
                 'is_demo' => $hasDemo,
                 'attribution' => $attribution,
             ],
         ]);
+    }
+
+    /**
+     * Hitung distribusi keyakinan satelit untuk cakupan provinsi & rentang tanggal aktif.
+     *
+     * @return array{total: int, high: int, nominal: int, low: int}
+     */
+    private function computeConfidenceCounts(?int $provinceId, ?Carbon $start, ?Carbon $end): array
+    {
+        $query = Hotspot::query();
+        if ($provinceId !== null) {
+            $query->where('province_id', $provinceId);
+        }
+        if ($start) {
+            $query->where('detected_at', '>=', $start->copy()->startOfDay());
+        }
+        if ($end) {
+            $query->where('detected_at', '<=', $end->copy()->endOfDay());
+        }
+
+        $row = $query->selectRaw(
+            'COUNT(*) as total, '
+            . 'SUM(CASE WHEN confidence >= 80 THEN 1 ELSE 0 END) as high, '
+            . 'SUM(CASE WHEN confidence >= 60 AND confidence < 80 THEN 1 ELSE 0 END) as nominal, '
+            . 'SUM(CASE WHEN confidence < 60 OR confidence IS NULL THEN 1 ELSE 0 END) as low'
+        )->first();
+
+        return [
+            'total' => (int) ($row->total ?? 0),
+            'high' => (int) ($row->high ?? 0),
+            'nominal' => (int) ($row->nominal ?? 0),
+            'low' => (int) ($row->low ?? 0),
+        ];
+    }
+
+    private function sanitizeConfidence($value): string
+    {
+        $clean = strtolower(trim((string) $value));
+
+        return in_array($clean, ['all', 'high', 'nominal', 'low'], true) ? $clean : 'all';
+    }
+
+    private function applyConfidenceFilter($query, string $confidence): void
+    {
+        match ($confidence) {
+            'high' => $query->where('confidence', '>=', 80),
+            'nominal' => $query->where('confidence', '>=', 60)->where('confidence', '<', 80),
+            'low' => $query->where(fn ($q) => $q->where('confidence', '<', 60)->orWhereNull('confidence')),
+            default => null,
+        };
     }
 
     private function sanitizeDate($value): ?Carbon

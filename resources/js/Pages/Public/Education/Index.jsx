@@ -168,7 +168,7 @@ export default function EducationIndex({
     const isGuideItem = (item) => item?.content_type === 'panduan';
 
     return (
-        <PublicLayout title="Edukasi & Panduan Karhutla — FireAware Indonesia">
+        <PublicLayout title="Edukasi & Panduan Karhutla - FireAware Indonesia">
             <div className="min-h-screen bg-[#F8F9FA] text-[#1E242B] pt-28 sm:pt-32 pb-24 selection:bg-[#52B788]/20 selection:text-[#1B4332]">
                 {/* A. HERO EDUKASI & PANDUAN TERPADU */}
                 <header className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
@@ -424,7 +424,7 @@ export default function EducationIndex({
                 </section>
 
                 {/* E. DAFTAR KATALOG TERPADU (DENGAN BADGE PEMBEDA TIPE MATERI) */}
-                <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
+                <section aria-label="Katalog Edukasi dan Panduan" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
                     {items.length === 0 ? (
                         <div className="py-16 text-center max-w-md mx-auto">
                             <p className="text-sm font-semibold text-[#1E242B] mb-1">
@@ -564,7 +564,7 @@ export default function EducationIndex({
                             )}
                         </div>
                     )}
-                </main>
+                </section>
 
                 {/* F. MODUL INTERAKTIF SESUAI PILAR AKTIF */}
                 {selectedType === 'edukasi' && (

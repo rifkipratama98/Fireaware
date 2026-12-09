@@ -9,10 +9,10 @@
         };
     @endphp
     <tr>
-        <td class="ps-3 py-3">
+        <th scope="row" class="ps-3 py-3 fw-normal">
             <div class="fw-semibold text-dark small font-monospace">{{ $log->created_at->translatedFormat('d M Y, H:i') }}</div>
             <div class="text-secondary small" style="font-size: .75rem;">{{ $log->created_at->diffForHumans() }}</div>
-        </td>
+        </th>
         <td class="py-3">
             <div class="fw-semibold text-dark small mb-0-5">{{ $log->title }}</div>
             <div class="small text-secondary text-truncate" style="max-width: 300px;" title="{{ $log->message }}">
@@ -33,7 +33,7 @@
         <td class="py-3">
             <span class="small text-dark d-inline-flex align-items-center gap-1">
                 <i class="bi bi-geo-alt text-primary" style="font-size: 0.8rem;"></i>
-                <span>{{ $log->province?->name ?? 'Seluruh Kalimantan' }}</span>
+                <span>{{ $log->province?->name ?? 'Seluruh Indonesia' }}</span>
             </span>
         </td>
         <td class="text-center py-3">

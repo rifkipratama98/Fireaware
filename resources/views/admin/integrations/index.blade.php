@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Pemantauan Integrasi Data — Admin FireAware')
+@section('title', 'Pemantauan Integrasi Data - Admin FireAware')
 @section('page_title', 'Integrasi Data Eksternal')
 
 @section('content')
@@ -19,18 +19,18 @@
             </div>
             <h1 class="h4 mb-1 fw-bold text-dark">Pemantauan Integrasi &amp; Pembaruan Data</h1>
             <p class="text-secondary small mb-0">
-                Pusat pengawasan konektivitas API telemetri Karhutla Kalimantan, kepatuhan jadwal sinkronisasi, dan audit aliran data satelit.
+                Pusat pengawasan konektivitas API telemetri Karhutla Indonesia, kepatuhan jadwal sinkronisasi, dan audit aliran data satelit.
             </p>
         </div>
         <div class="d-flex align-items-center gap-2">
             <button type="button"
-                    class="btn btn-primary d-inline-flex align-items-center gap-2 rounded-3 shadow-xs"
+                    class="btn btn-primary btn-touch px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs"
                     data-sync-trigger
                     data-sync-key="all"
                     data-sync-name="Semua Sumber Data (NASA FIRMS, BMKG, Kualitas Udara)"
                     data-sync-provider="Penyedia Eksternal Gabungan"
                     data-sync-configured="1">
-                <i class="bi bi-arrow-repeat"></i>
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
                 <span>Sinkronkan Semua Sumber Data</span>
             </button>
         </div>
@@ -164,53 +164,55 @@
     <div class="panel p-3 p-md-4 mb-4">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
             <div>
-                <h2 class="h5 fw-bold mb-1 text-dark">Riwayat Log Sinkronisasi</h2>
+                <h2 id="integration-logs-heading" class="h5 fw-bold mb-1 text-dark">Riwayat Log Sinkronisasi</h2>
                 <p class="text-secondary-soft small mb-0">Catatan eksekusi integrasi data eksternal, waktu observasi, dan rekaman yang diproses.</p>
             </div>
         </div>
 
         {{-- Toolbar Filter Log --}}
-        <form method="GET" action="{{ route('admin.integrations.index') }}" class="row g-2 align-items-center mb-4">
-            <div class="col-md-4">
-                <select name="sumber" class="form-select form-select-sm" onchange="this.form.submit()">
-                    <option value="">Semua Sumber Data</option>
-                    <option value="nasa_firms" {{ $sourceFilter === 'nasa_firms' ? 'selected' : '' }}>NASA FIRMS (Titik Panas)</option>
-                    <option value="bmkg_karhutla" {{ $sourceFilter === 'bmkg_karhutla' ? 'selected' : '' }}>BMKG Karhutla</option>
-                    <option value="air_quality" {{ $sourceFilter === 'air_quality' ? 'selected' : '' }}>Kualitas Udara (OpenAQ/ISPU)</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
-                    <option value="">Semua Status</option>
-                    <option value="success" {{ $statusFilter === 'success' ? 'selected' : '' }}>Berhasil</option>
-                    <option value="failed" {{ $statusFilter === 'failed' ? 'selected' : '' }}>Gagal</option>
-                    <option value="timeout" {{ $statusFilter === 'timeout' ? 'selected' : '' }}>Timeout</option>
-                    <option value="not_configured" {{ $statusFilter === 'not_configured' ? 'selected' : '' }}>Belum Dikonfigurasi</option>
-                </select>
-            </div>
-            <div class="col-md-3 d-flex gap-2">
-                <button type="submit" class="btn btn-secondary btn-sm w-100">Filter Riwayat</button>
-                @if ($sourceFilter !== '' || $statusFilter !== '')
-                    <a href="{{ route('admin.integrations.index') }}" class="btn btn-outline-secondary btn-sm" title="Reset filter">
-                        <i class="bi bi-x-lg"></i>
-                    </a>
-                @endif
-            </div>
-        </form>
+        <search class="d-block mb-4" aria-label="Filter riwayat log sinkronisasi">
+            <form method="GET" action="{{ route('admin.integrations.index') }}" class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <select name="sumber" class="form-select rounded-3" style="min-height: 44px;" aria-label="Filter sumber data" onchange="this.form.submit()">
+                        <option value="">Semua Sumber Data</option>
+                        <option value="nasa_firms" {{ $sourceFilter === 'nasa_firms' ? 'selected' : '' }}>NASA FIRMS (Titik Panas)</option>
+                        <option value="bmkg_karhutla" {{ $sourceFilter === 'bmkg_karhutla' ? 'selected' : '' }}>BMKG Karhutla</option>
+                        <option value="air_quality" {{ $sourceFilter === 'air_quality' ? 'selected' : '' }}>Kualitas Udara (OpenAQ/ISPU)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select name="status" class="form-select rounded-3" style="min-height: 44px;" aria-label="Filter status sinkronisasi" onchange="this.form.submit()">
+                        <option value="">Semua Status</option>
+                        <option value="success" {{ $statusFilter === 'success' ? 'selected' : '' }}>Berhasil</option>
+                        <option value="failed" {{ $statusFilter === 'failed' ? 'selected' : '' }}>Gagal</option>
+                        <option value="timeout" {{ $statusFilter === 'timeout' ? 'selected' : '' }}>Timeout</option>
+                        <option value="not_configured" {{ $statusFilter === 'not_configured' ? 'selected' : '' }}>Belum Dikonfigurasi</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-secondary btn-touch w-100 rounded-3">Filter Riwayat</button>
+                    @if ($sourceFilter !== '' || $statusFilter !== '')
+                        <a href="{{ route('admin.integrations.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3" title="Reset filter" aria-label="Reset filter">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        </a>
+                    @endif
+                </div>
+            </form>
+        </search>
 
         {{-- Tabel Log Sinkronisasi --}}
-        <div class="table-responsive">
+        <div tabindex="0" role="region" aria-labelledby="integration-logs-heading" class="table-responsive rounded-3 border border-soft">
             <table class="table align-middle mb-0">
                 <thead class="bg-soft">
                     <tr>
-                        <th scope="col" style="min-width: 170px;">Waktu Eksekusi</th>
+                        <th scope="col" class="ps-3" style="min-width: 170px;">Waktu Eksekusi</th>
                         <th scope="col">Sumber Data</th>
                         <th scope="col" class="text-center">Status</th>
                         <th scope="col" class="text-center">Rekaman Diproses</th>
                         <th scope="col">Waktu Observasi</th>
                         <th scope="col">Durasi</th>
                         <th scope="col">Pemicu</th>
-                        <th scope="col" style="min-width: 200px;">Keterangan / Error</th>
+                        <th scope="col" class="pe-3" style="min-width: 200px;">Keterangan / Error</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -257,8 +259,8 @@ php artisan fireaware:sync firms
 php artisan fireaware:sync bmkg
 php artisan fireaware:sync airquality</code></pre>
                 <div class="small text-secondary-soft">
-                    Batas wilayah ingesti telemetri (Kalimantan Bounding Box):
-                    <span class="font-monospace fw-semibold d-block mt-1">SW: -4.500000°, 108.500000° &bull; NE: +4.500000°, 119.500000°</span>
+                    Batas wilayah ingesti telemetri (Indonesia Bounding Box):
+                    <span class="font-monospace fw-semibold d-block mt-1">{{ config('services.firms.area') }}</span>
                 </div>
             </div>
         </div>

@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Konfigurasi Notifikasi — Admin FireAware Kalimantan')
+@section('title', 'Konfigurasi Notifikasi - Admin FireAware Indonesia')
 @section('page_title', 'Konfigurasi Notifikasi')
 
 @section('content')
@@ -11,16 +11,16 @@
                 Pengaturan sakelar kanal, kriteria informasi layak beritahu, wilayah pantauan, aturan frekuensi, dan riwayat pengiriman.
             </p>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             <form action="{{ route('admin.notifications.test') }}" method="POST" class="d-inline">
                 @csrf
-                <button type="submit" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 rounded-3">
-                    <i class="bi bi-broadcast"></i>
+                <button type="submit" class="btn btn-outline-secondary btn-touch px-3 d-inline-flex align-items-center gap-1 rounded-3">
+                    <i class="bi bi-broadcast" aria-hidden="true"></i>
                     <span>Kirim Notifikasi Uji Coba</span>
                 </button>
             </form>
-            <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 rounded-3 shadow-xs" onclick="document.getElementById('btnOpenSaveConfirmModal')?.click()">
-                <i class="bi bi-check-lg"></i>
+            <button type="button" class="btn btn-primary btn-touch px-3 d-inline-flex align-items-center gap-1 rounded-3 shadow-xs" onclick="document.getElementById('btnOpenSaveConfirmModal')?.click()">
+                <i class="bi bi-check-lg" aria-hidden="true"></i>
                 <span>Simpan Konfigurasi</span>
             </button>
         </div>
@@ -31,7 +31,7 @@
         <i class="bi bi-shield-check fs-5 text-primary mt-0-5 flex-shrink-0"></i>
         <div class="lh-sm">
             <strong class="text-dark d-block mb-1">Prinsip Notifikasi Masyarakat:</strong>
-            <span class="text-secondary">Pengguna publik (Masyarakat Kalimantan) tidak memiliki akun login. Notifikasi publik disiarkan melalui peramban web (Web Notification API) saat membuka portal, tanpa menyimpan data pribadi warga di basis data.</span>
+            <span class="text-secondary">Pengguna publik (Masyarakat Indonesia) tidak memiliki akun login. Notifikasi publik disiarkan melalui peramban web (Web Notification API) saat membuka portal, tanpa menyimpan data pribadi warga di basis data.</span>
         </div>
     </div>
 
@@ -168,6 +168,41 @@
                     form.submit();
                 });
             }
+
+            const selectAllBtn = document.getElementById('btnSelectAllProvinces');
+            const clearAllBtn = document.getElementById('btnClearAllProvinces');
+            const provinceCheckboxes = Array.from(document.querySelectorAll('.province-checkbox'));
+
+            const syncProvinceSelectionUi = function () {
+                provinceCheckboxes.forEach(function (checkbox) {
+                    const card = checkbox.closest('.notify-region-item');
+                    if (card) {
+                        card.classList.toggle('is-selected', checkbox.checked);
+                    }
+                });
+            };
+
+            if (selectAllBtn) {
+                selectAllBtn.addEventListener('click', function () {
+                    provinceCheckboxes.forEach(function (checkbox) {
+                        checkbox.checked = true;
+                    });
+                    syncProvinceSelectionUi();
+                });
+            }
+
+            if (clearAllBtn) {
+                clearAllBtn.addEventListener('click', function () {
+                    provinceCheckboxes.forEach(function (checkbox) {
+                        checkbox.checked = false;
+                    });
+                    syncProvinceSelectionUi();
+                });
+            }
+
+            provinceCheckboxes.forEach(function (checkbox) {
+                checkbox.addEventListener('change', syncProvinceSelectionUi);
+            });
         });
     </script>
     @endpush

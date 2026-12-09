@@ -155,17 +155,25 @@
         </div>
     @endif
 
-    {{-- Tombol Sinkronisasi Manual --}}
+    {{-- Tombol Sinkronisasi / Tautan Kelola Integrasi --}}
     <div class="mt-auto pt-3 border-top border-soft">
-        <button type="button"
-                class="btn btn-outline-primary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1 rounded-3"
-                data-sync-trigger
-                data-sync-key="{{ $src['key'] ?? $src['id'] }}"
-                data-sync-name="{{ $src['name'] }}"
-                data-sync-provider="{{ $src['provider'] }}"
-                data-sync-configured="{{ $isConfigured ? '1' : '0' }}">
-            <i class="bi bi-arrow-repeat"></i>
-            <span>Sinkronisasi Manual</span>
-        </button>
+        @if ($showSyncTrigger ?? true)
+            <button type="button"
+                    class="btn btn-outline-primary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1 rounded-3"
+                    data-sync-trigger
+                    data-sync-key="{{ $src['key'] ?? $src['id'] }}"
+                    data-sync-name="{{ $src['name'] }}"
+                    data-sync-provider="{{ $src['provider'] }}"
+                    data-sync-configured="{{ $isConfigured ? '1' : '0' }}">
+                <i class="bi bi-arrow-repeat"></i>
+                <span>Sinkronisasi Manual</span>
+            </button>
+        @else
+            <a href="{{ route('admin.integrations.index') }}"
+               class="btn btn-outline-primary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1 rounded-3">
+                <i class="bi bi-sliders"></i>
+                <span>Kelola Sinkronisasi</span>
+            </a>
+        @endif
     </div>
 </div>
