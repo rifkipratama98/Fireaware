@@ -63,6 +63,17 @@ return [
         'cache_ttl' => (int) env('OPEN_METEO_CACHE_TTL', 1800),
     ],
 
+    'open_meteo_air_quality' => [
+        'url' => env('OPEN_METEO_AIR_QUALITY_URL', 'https://air-quality-api.open-meteo.com/v1/air-quality'),
+        'cache_ttl' => (int) env('OPEN_METEO_AIR_QUALITY_CACHE_TTL', 1800),
+    ],
+
+    'reverse_geocoding' => [
+        'url' => env('REVERSE_GEOCODING_URL', 'https://nominatim.openstreetmap.org/reverse'),
+        'user_agent' => env('REVERSE_GEOCODING_USER_AGENT', 'FireAwareIndonesia/1.0 (+https://fireaware.id)'),
+        'cache_ttl' => (int) env('REVERSE_GEOCODING_CACHE_TTL', 86400),
+    ],
+
     'demo_login' => [
         'enabled' => (bool) env('APP_DEMO_LOGIN', true),
         'super_admin' => [

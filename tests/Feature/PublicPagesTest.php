@@ -9,6 +9,7 @@ use App\Models\EducationArticle;
 use App\Models\Guide;
 use App\Models\Hotspot;
 use App\Models\Province;
+use App\Models\SyncLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -387,6 +388,96 @@ class PublicPagesTest extends TestCase
         );
     }
 
+    public function test_about_page_exposes_sanitized_data_sources_and_real_province_counts(): void
+    {
+        config(['services.firms.map_key' => 'test-firms-key']);
+
+        $prov = Province::create([
+            'name' => 'Riau',
+            'slug' => 'riau',
+            'code' => 'RIAU',
+            'center_lat' => 0.507,
+            'center_lng' => 101.447,
+        ]);
+
+        Hotspot::create([
+            'source' => 'nasa_firms',
+            'province_id' => $prov->id,
+            'latitude' => 0.50,
+            'longitude' => 101.44,
+            'confidence' => 88,
+            'frp' => 25.0,
+            'detected_at' => now()->subHours(2),
+        ]);
+
+        AirQualityStation::create([
+            'province_id' => $prov->id,
+            'name' => 'Stasiun Pekanbaru',
+            'slug' => 'stasiun-pekanbaru',
+            'source' => 'ispu_klhk',
+            'latitude' => 0.51,
+            'longitude' => 101.45,
+            'is_active' => true,
+        ]);
+
+        EducationArticle::create([
+            'title' => 'Restorasi Gambut Riau',
+            'slug' => 'restorasi-gambut-riau',
+            'category' => 'ekosistem-gambut',
+            'summary' => 'Ringkasan restorasi gambut.',
+            'content' => 'Konten edukasi gambut.',
+            'status' => EducationArticle::STATUS_PUBLISHED,
+            'published_at' => now()->subHour(),
+        ]);
+
+        Guide::create([
+            'title' => 'Protokol Masker N95',
+            'slug' => 'protokol-masker-n95',
+            'category' => 'menghadapi-asap',
+            'summary' => 'Ringkasan penggunaan masker.',
+            'content' => 'Konten panduan masker.',
+            'source_name' => 'Kemenkes RI',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now()->subHour(),
+        ]);
+
+        SyncLog::create([
+            'source_key' => 'nasa_firms',
+            'source_name' => 'NASA FIRMS',
+            'status' => SyncLog::STATUS_FAILED,
+            'error_message' => 'SECRET_INTERNAL_TRACE_FIRMS_KEY',
+            'started_at' => now()->subMinutes(10),
+        ]);
+
+        $response = $this->get(route('about'));
+
+        $response->assertStatus(200);
+        $response->assertDontSee('SECRET_INTERNAL_TRACE_FIRMS_KEY');
+        $response->assertInertia(
+            fn(\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/About')
+                ->has('provinces', 1)
+                ->where('provinces.0.hotspots_count', 1)
+                ->where('provinces.0.air_quality_stations_count', 1)
+                ->has('dataSources', 3)
+                ->where('dataSources.0.key', 'nasa_firms')
+                ->where('dataSources.0.status_tone', 'issue')
+                ->where('dataSources.0.status_label', 'Gangguan Sinkronisasi')
+                ->where('dataSources.1.key', 'bmkg_karhutla')
+                ->where('dataSources.2.key', 'air_quality')
+                ->missing('dataSources.0.errors')
+                ->missing('dataSources.0.last_log')
+                ->missing('dataSources.1.errors')
+                ->missing('dataSources.1.last_log')
+                ->missing('dataSources.2.errors')
+                ->missing('dataSources.2.last_log')
+                ->where('platformStats.provinces_count', 1)
+                ->where('platformStats.active_stations_count', 1)
+                ->where('platformStats.published_articles_count', 1)
+                ->where('platformStats.published_guides_count', 1)
+        );
+    }
+
     public function test_announcements_index_page_loads_with_inertia_and_props(): void
     {
         $prov = Province::create(['name' => 'Kalimantan Timur', 'slug' => 'kalimantan-timur', 'code' => 'KALTIM']);
@@ -447,9 +538,52 @@ class PublicPagesTest extends TestCase
                 ->where('announcement.title', 'Imbauan Kesiapsiagaan Karhutla Nunukan')
                 ->where('announcement.source_name', 'Pemkab Nunukan')
                 ->where('announcement.source_url', 'https://nunukankab.go.id')
+                ->has('announcement.action_steps', 3)
+                ->has('announcement.level_description')
+                ->where('announcement.is_summary_duplicate', false)
                 ->has('recentAnnouncements')
                 ->has('back_label')
         );
+    }
+
+    public function test_announcements_expose_level_guides_regional_aggregates_and_duplicate_summary_detection(): void
+    {
+        $prov = Province::create(['name' => 'Riau', 'slug' => 'riau', 'code' => 'RIAU']);
+
+        $ann = Announcement::create([
+            'title' => 'Siaga Darurat Kabut Asap Pekanbaru',
+            'slug' => 'siaga-darurat-kabut-asap-pekanbaru',
+            'summary' => 'Posko BPBD Riau mengimbau warga mengurangi aktivitas luar ruang karena kepekatan asap meningkat.',
+            'body' => "Posko BPBD Riau mengimbau warga mengurangi aktivitas luar ruang karena kepekatan asap meningkat.\n\nSegera gunakan masker N95 bila harus keluar rumah.",
+            'level' => Announcement::LEVEL_DARURAT,
+            'province_id' => $prov->id,
+            'source_name' => 'BPBD Riau',
+            'status' => Announcement::STATUS_PUBLISHED,
+            'is_active' => true,
+            'published_at' => now()->subHour(),
+        ]);
+
+        $indexResponse = $this->get(route('announcements.index'));
+        $indexResponse->assertStatus(200)
+            ->assertInertia(
+                fn(\Inertia\Testing\AssertableInertia $page) => $page
+                    ->component('Public/Announcements/Index')
+                    ->has('levelGuides', 3)
+                    ->where('levelGuides.0.label', 'Siaga Darurat')
+                    ->where('levelGuides.0.count', 1)
+                    ->where('regionalStatus.0.highest_level', Announcement::LEVEL_DARURAT)
+                    ->where('regionalStatus.0.status_label', 'Siaga Darurat')
+                    ->has('featured.action_steps', 3)
+            );
+
+        $showResponse = $this->get(route('announcements.show', $ann->slug));
+        $showResponse->assertStatus(200)
+            ->assertInertia(
+                fn(\Inertia\Testing\AssertableInertia $page) => $page
+                    ->component('Public/Announcements/Show')
+                    ->where('announcement.is_summary_duplicate', true)
+                    ->has('announcement.action_steps', 3)
+            );
     }
 
     public function test_education_index_page_loads_with_inertia(): void
@@ -556,10 +690,55 @@ class PublicPagesTest extends TestCase
                 ->component('Public/Guides/Show')
                 ->where('guide.title', 'Prosedur Masker Partikulat Darurat')
                 ->where('guide.source_name', 'WHO & Kemenkes')
+                ->where('guide.is_summary_duplicate', false)
+                ->has('guide.published_at')
                 ->has('relatedGuides')
                 ->has('guide.headings', 2)
                 ->has('back_label')
         );
+    }
+
+    public function test_education_and_guide_detail_detect_duplicate_summary_and_expose_iso_timestamp(): void
+    {
+        $article = EducationArticle::create([
+            'title' => 'Pencegahan Kebakaran Lahan Gambut',
+            'slug' => 'pencegahan-kebakaran-lahan-gambut',
+            'category' => 'teknik-pencegahan',
+            'summary' => 'Pembasahan gambut menjaga kadar air tetap tinggi sepanjang musim kemarau.',
+            'content' => "### Konsep Sekat Kanal\nPembasahan gambut menjaga kadar air tetap tinggi sepanjang musim kemarau. Langkah ini mencegah penyalaan bara bawah tanah.",
+            'author' => 'Tim BRGM',
+            'status' => EducationArticle::STATUS_PUBLISHED,
+            'published_at' => now()->subHours(5),
+        ]);
+
+        $guide = Guide::create([
+            'title' => 'Evakuasi Keluarga Saat Kabut Asap',
+            'slug' => 'evakuasi-keluarga-saat-kabut-asap',
+            'category' => 'menghadapi-asap',
+            'summary' => 'Siapkan masker N95 dan tutup ventilasi rumah saat kualitas udara memburuk.',
+            'content' => "Siapkan masker N95 dan tutup ventilasi rumah saat kualitas udara memburuk.\n\n### Rencana Ruang Bersih\nGunakan ruangan tengah dengan celah pintu tertutup rapat.",
+            'source_name' => 'BNPB',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now()->subHours(3),
+        ]);
+
+        $this->get(route('edukasi.show', $article->slug))
+            ->assertStatus(200)
+            ->assertInertia(
+                fn(\Inertia\Testing\AssertableInertia $page) => $page
+                    ->component('Public/Education/Show')
+                    ->where('article.is_summary_duplicate', true)
+                    ->has('article.published_at')
+            );
+
+        $this->get(route('guides.show', $guide->slug))
+            ->assertStatus(200)
+            ->assertInertia(
+                fn(\Inertia\Testing\AssertableInertia $page) => $page
+                    ->component('Public/Guides/Show')
+                    ->where('guide.is_summary_duplicate', true)
+                    ->has('guide.published_at')
+            );
     }
 
     public function test_wind_point_api_computes_smoke_drift_direction_and_caches_result(): void
@@ -745,5 +924,227 @@ class PublicPagesTest extends TestCase
                 ->where('activeType', 'panduan')
                 ->where('guides.next_page_url', fn($url) => str_contains((string) $url, 'tipe=panduan'))
         );
+    }
+
+    public function test_air_quality_point_api_returns_composite_ispu_and_7d_history_from_model(): void
+    {
+        Cache::flush();
+
+        $prov = Province::create([
+            'name' => 'Kalimantan Selatan',
+            'slug' => 'kalimantan-selatan',
+            'code' => 'KALSEL',
+            'center_lat' => -3.32,
+            'center_lng' => 114.59,
+        ]);
+
+        $station = AirQualityStation::create([
+            'province_id' => $prov->id,
+            'name' => 'Banjarmasin Kayu Tangi',
+            'slug' => 'banjarmasin-kayu-tangi',
+            'source' => 'ispu',
+            'latitude' => -3.29,
+            'longitude' => 114.58,
+            'is_active' => true,
+        ]);
+
+        AirQualityReading::create([
+            'air_quality_station_id' => $station->id,
+            'pollutant' => 'pm25',
+            'value' => 11.5,
+            'unit' => 'µg/m³',
+            'aqi_value' => 38,
+            'aqi_category' => 'Baik',
+            'measured_at' => now()->subHour(),
+            'fetched_at' => now(),
+            'source' => 'ispu',
+        ]);
+
+        $nowUtc = now()->utc();
+        Http::fake([
+            'air-quality-api.open-meteo.com/*' => Http::response([
+                'current' => [
+                    'time' => $nowUtc->toIso8601String(),
+                    'pm2_5' => 18.0,
+                    'pm10' => 60.0,
+                    'ozone' => 250.0,
+                    'nitrogen_dioxide' => 40.0,
+                    'sulphur_dioxide' => 26.0,
+                    'carbon_monoxide' => 1200.0,
+                ],
+                'hourly' => [
+                    'time' => [
+                        $nowUtc->copy()->subDays(3)->format('Y-m-d\TH:00'),
+                        $nowUtc->copy()->subDays(2)->format('Y-m-d\TH:00'),
+                        $nowUtc->copy()->subDay()->format('Y-m-d\TH:00'),
+                        $nowUtc->copy()->subHour()->format('Y-m-d\TH:00'),
+                        $nowUtc->copy()->addHours(6)->format('Y-m-d\TH:00'),
+                    ],
+                    'pm2_5' => [10.0, 14.0, 16.0, 18.0, 22.0],
+                    'pm10' => [20.0, 30.0, 45.0, 60.0, 70.0],
+                    'ozone' => [80.0, 110.0, 150.0, 250.0, 260.0],
+                    'nitrogen_dioxide' => [20.0, 25.0, 30.0, 40.0, 42.0],
+                    'sulphur_dioxide' => [12.0, 18.0, 22.0, 26.0, 28.0],
+                    'carbon_monoxide' => [800.0, 900.0, 1000.0, 1200.0, 1300.0],
+                ],
+            ], 200),
+            'nominatim.openstreetmap.org/*' => Http::response([
+                'name' => 'Komet',
+                'display_name' => 'Komet, Banjarbaru, Kalimantan Selatan, Indonesia',
+                'address' => [
+                    'village' => 'Komet',
+                    'city' => 'Banjarbaru',
+                    'state' => 'Kalimantan Selatan',
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->getJson(route('air.quality.point', [
+            'lat' => -3.441,
+            'lng' => 114.832,
+        ]));
+
+        $response->assertStatus(200)
+            ->assertJsonPath('available', true)
+            ->assertJsonPath('latest.aqi_value', 109)
+            ->assertJsonPath('latest.critical_pollutant', 'O3')
+            ->assertJsonPath('latest.locality_name', 'Komet, Banjarbaru')
+            ->assertJsonPath('category.label', 'Tidak Sehat')
+            ->assertJsonPath('latest.is_official_ispu', false)
+            ->assertJsonPath('latest.provenance.type', 'model')
+            ->assertJsonPath('history.available', true)
+            ->assertJsonCount(4, 'history.points')
+            ->assertJsonPath('location.locality.short_name', 'Komet, Banjarbaru')
+            ->assertJsonPath('location.nearest_station.slug', 'banjarmasin-kayu-tangi')
+            ->assertJsonPath('location.nearest_province.slug', 'kalimantan-selatan');
+    }
+
+    public function test_air_quality_point_api_validates_coordinate_bounds(): void
+    {
+        $response = $this->getJson(route('air.quality.point', [
+            'lat' => 120,
+            'lng' => 200,
+        ]));
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['lat', 'lng']);
+    }
+
+    public function test_air_quality_point_api_uses_idw_fallback_when_open_meteo_fails(): void
+    {
+        Cache::flush();
+
+        $prov = Province::create([
+            'name' => 'Kalimantan Selatan',
+            'slug' => 'kalimantan-selatan',
+            'code' => 'KALSEL',
+            'center_lat' => -3.32,
+            'center_lng' => 114.59,
+        ]);
+
+        $nearStation = AirQualityStation::create([
+            'province_id' => $prov->id,
+            'name' => 'Banjarmasin Kota',
+            'slug' => 'banjarmasin-kota',
+            'source' => 'ispu',
+            'latitude' => -3.32,
+            'longitude' => 114.59,
+            'is_active' => true,
+        ]);
+        AirQualityReading::create([
+            'air_quality_station_id' => $nearStation->id,
+            'pollutant' => 'pm25',
+            'value' => 12.0,
+            'unit' => 'µg/m³',
+            'aqi_value' => 40,
+            'aqi_category' => 'Baik',
+            'measured_at' => now()->subHour(),
+            'fetched_at' => now(),
+            'source' => 'ispu',
+        ]);
+
+        $neighborStation = AirQualityStation::create([
+            'province_id' => $prov->id,
+            'name' => 'Banjarbaru Sekitar',
+            'slug' => 'banjarbaru-sekitar',
+            'source' => 'ispu',
+            'latitude' => -3.44,
+            'longitude' => 114.83,
+            'is_active' => true,
+        ]);
+        AirQualityReading::create([
+            'air_quality_station_id' => $neighborStation->id,
+            'pollutant' => 'pm25',
+            'value' => 35.0,
+            'unit' => 'µg/m³',
+            'aqi_value' => 80,
+            'aqi_category' => 'Sedang',
+            'measured_at' => now()->subHours(2),
+            'fetched_at' => now(),
+            'source' => 'ispu',
+        ]);
+
+        Http::fake([
+            'air-quality-api.open-meteo.com/*' => Http::response(['error' => 'upstream down'], 500),
+            'nominatim.openstreetmap.org/*' => Http::response([], 503),
+        ]);
+
+        $response = $this->getJson(route('air.quality.point', [
+            'lat' => -3.32,
+            'lng' => 114.59,
+        ]));
+
+        $response->assertStatus(200)
+            ->assertJsonPath('available', true)
+            ->assertJsonPath('meta.mode', 'idw_stations')
+            ->assertJsonPath('latest.provenance.type', 'idw_stations')
+            ->assertJsonPath('latest.aqi_value', 40)
+            ->assertJsonPath('history.available', false);
+    }
+
+    public function test_air_quality_point_api_returns_503_when_upstream_fails_and_no_nearby_station(): void
+    {
+        Cache::flush();
+
+        $prov = Province::create([
+            'name' => 'Aceh',
+            'slug' => 'aceh',
+            'code' => 'ACEH',
+        ]);
+        $farStation = AirQualityStation::create([
+            'province_id' => $prov->id,
+            'name' => 'Stasiun Banda Aceh',
+            'slug' => 'stasiun-banda-aceh',
+            'source' => 'ispu',
+            'latitude' => 5.55,
+            'longitude' => 95.32,
+            'is_active' => true,
+        ]);
+        AirQualityReading::create([
+            'air_quality_station_id' => $farStation->id,
+            'pollutant' => 'pm25',
+            'value' => 12.0,
+            'unit' => 'µg/m³',
+            'aqi_value' => 40,
+            'aqi_category' => 'Baik',
+            'measured_at' => now()->subHour(),
+            'fetched_at' => now(),
+            'source' => 'ispu',
+        ]);
+
+        Http::fake([
+            'air-quality-api.open-meteo.com/*' => Http::response([], 503),
+            'nominatim.openstreetmap.org/*' => Http::response([], 503),
+        ]);
+
+        $response = $this->getJson(route('air.quality.point', [
+            'lat' => -3.32,
+            'lng' => 114.59,
+        ]));
+
+        $response->assertStatus(503)
+            ->assertJsonPath('available', false)
+            ->assertJsonPath('meta.mode', 'unavailable')
+            ->assertJsonPath('latest', null);
     }
 }

@@ -341,6 +341,149 @@ class AirQualityCategory
     }
 
     /**
+     * Batas atas konsentrasi ambien (µg/m³) Lampiran I Permen LHK No. 14/2020
+     * pada batas indeks ISPU [50, 100, 200, 300, 500].
+     *
+     * @var array<string, array<int, array{ib:float,ia:float,xb:float,xa:float}>>
+     */
+    private const POLLUTANT_SEGMENTS = [
+        'PM10' => [
+            ['ib' => 0.0, 'ia' => 50.0, 'xb' => 0.0, 'xa' => 50.0],
+            ['ib' => 50.0, 'ia' => 100.0, 'xb' => 50.0, 'xa' => 150.0],
+            ['ib' => 100.0, 'ia' => 200.0, 'xb' => 150.0, 'xa' => 350.0],
+            ['ib' => 200.0, 'ia' => 300.0, 'xb' => 350.0, 'xa' => 420.0],
+            ['ib' => 300.0, 'ia' => 500.0, 'xb' => 420.0, 'xa' => 500.0],
+        ],
+        'SO2' => [
+            ['ib' => 0.0, 'ia' => 50.0, 'xb' => 0.0, 'xa' => 52.0],
+            ['ib' => 50.0, 'ia' => 100.0, 'xb' => 52.0, 'xa' => 180.0],
+            ['ib' => 100.0, 'ia' => 200.0, 'xb' => 180.0, 'xa' => 400.0],
+            ['ib' => 200.0, 'ia' => 300.0, 'xb' => 400.0, 'xa' => 800.0],
+            ['ib' => 300.0, 'ia' => 500.0, 'xb' => 800.0, 'xa' => 1200.0],
+        ],
+        'CO' => [
+            ['ib' => 0.0, 'ia' => 50.0, 'xb' => 0.0, 'xa' => 4000.0],
+            ['ib' => 50.0, 'ia' => 100.0, 'xb' => 4000.0, 'xa' => 8000.0],
+            ['ib' => 100.0, 'ia' => 200.0, 'xb' => 8000.0, 'xa' => 15000.0],
+            ['ib' => 200.0, 'ia' => 300.0, 'xb' => 15000.0, 'xa' => 30000.0],
+            ['ib' => 300.0, 'ia' => 500.0, 'xb' => 30000.0, 'xa' => 45000.0],
+        ],
+        'O3' => [
+            ['ib' => 0.0, 'ia' => 50.0, 'xb' => 0.0, 'xa' => 120.0],
+            ['ib' => 50.0, 'ia' => 100.0, 'xb' => 120.0, 'xa' => 235.0],
+            ['ib' => 100.0, 'ia' => 200.0, 'xb' => 235.0, 'xa' => 400.0],
+            ['ib' => 200.0, 'ia' => 300.0, 'xb' => 400.0, 'xa' => 800.0],
+            ['ib' => 300.0, 'ia' => 500.0, 'xb' => 800.0, 'xa' => 1000.0],
+        ],
+        'NO2' => [
+            ['ib' => 0.0, 'ia' => 50.0, 'xb' => 0.0, 'xa' => 80.0],
+            ['ib' => 50.0, 'ia' => 100.0, 'xb' => 80.0, 'xa' => 200.0],
+            ['ib' => 100.0, 'ia' => 200.0, 'xb' => 200.0, 'xa' => 1130.0],
+            ['ib' => 200.0, 'ia' => 300.0, 'xb' => 1130.0, 'xa' => 2260.0],
+            ['ib' => 300.0, 'ia' => 500.0, 'xb' => 2260.0, 'xa' => 3000.0],
+        ],
+    ];
+
+    /**
+     * Hitung sub-indeks ISPU untuk satu parameter pencemar (µg/m³).
+     */
+    public static function calculatePollutantIspu(string $pollutant, float $concentration): ?int
+    {
+        $key = self::normalizePollutant($pollutant);
+        if ($key === null || ! is_finite($concentration) || $concentration < 0) {
+            return null;
+        }
+
+        if ($key === 'PM2.5') {
+            return self::calculateIspu($concentration);
+        }
+
+        $segments = self::POLLUTANT_SEGMENTS[$key] ?? null;
+        if ($segments === null) {
+            return null;
+        }
+
+        if ($concentration <= 0.0) {
+            return 0;
+        }
+
+        foreach ($segments as $seg) {
+            if ($concentration <= $seg['xa']) {
+                $ispu = (($seg['ia'] - $seg['ib']) / ($seg['xa'] - $seg['xb'])) * ($concentration - $seg['xb']) + $seg['ib'];
+
+                return (int) max(0, min(500, round($ispu)));
+            }
+        }
+
+        return 500;
+    }
+
+    /**
+     * Hitung skor ISPU gabungan dari kumpulan konsentrasi polutan (µg/m³).
+     * Skor akhir diambil dari nilai sub-indeks tertinggi (parameter kritis).
+     *
+     * @param  array<string, float|int|null>  $pollutants
+     * @return array{
+     *     aqi_value:int,
+     *     critical_pollutant:string,
+     *     pm25:?float,
+     *     pm25_ispu:?int,
+     *     sub_indices:array<string,int>,
+     *     concentrations:array<string,float>,
+     *     category:array<string,mixed>
+     * }|null
+     */
+    public static function calculateCompositeIspu(array $pollutants): ?array
+    {
+        $subIndices = [];
+        $concentrations = [];
+
+        foreach ($pollutants as $rawKey => $rawValue) {
+            if ($rawValue === null || ! is_numeric($rawValue)) {
+                continue;
+            }
+
+            $val = (float) $rawValue;
+            $key = self::normalizePollutant((string) $rawKey);
+            if ($key === null) {
+                continue;
+            }
+
+            $sub = self::calculatePollutantIspu($key, $val);
+            if ($sub === null) {
+                continue;
+            }
+
+            $subIndices[$key] = $sub;
+            $concentrations[$key] = round($val, 2);
+        }
+
+        if ($subIndices === []) {
+            return null;
+        }
+
+        $maxIspu = -1;
+        $critical = null;
+
+        foreach ($subIndices as $key => $score) {
+            if ($score > $maxIspu) {
+                $maxIspu = $score;
+                $critical = $key;
+            }
+        }
+
+        return [
+            'aqi_value' => $maxIspu,
+            'critical_pollutant' => (string) $critical,
+            'pm25' => $concentrations['PM2.5'] ?? null,
+            'pm25_ispu' => $subIndices['PM2.5'] ?? null,
+            'sub_indices' => $subIndices,
+            'concentrations' => $concentrations,
+            'category' => self::forIspu($maxIspu),
+        ];
+    }
+
+    /**
      * Cari detail kategori berdasarkan label.
      *
      * @return array<string, mixed>|null

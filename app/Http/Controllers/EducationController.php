@@ -296,7 +296,7 @@ class EducationController extends Controller
     private function formatArticle(EducationArticle $article, bool $includeContent = false): array
     {
         $publishedAt = $article->published_at ?? $article->created_at ?? now();
-        $carbonDate = Carbon::parse($publishedAt)->setTimezone('Asia/Makassar');
+        $carbonDate = Carbon::parse($publishedAt)->setTimezone('Asia/Jakarta');
 
         $categoryMeta = EducationArticle::CATEGORIES[$article->category] ?? [
             'name' => ucfirst(str_replace('-', ' ', (string) $article->category)),
@@ -331,9 +331,9 @@ class EducationController extends Controller
             'thumbnail_alt' => $article->displayImageAlt(),
             'is_demo' => (bool) $article->is_demo,
             'published_timestamp' => $carbonDate->getTimestamp(),
-            'published_at' => $carbonDate->toIso8601String(),
+            'published_at' => $carbonDate->copy()->utc()->toIso8601String(),
             'published_date_formatted' => $carbonDate->locale('id')->translatedFormat('d F Y'),
-            'published_time_formatted' => $carbonDate->locale('id')->translatedFormat('H:i') . ' WITA',
+            'published_time_formatted' => $carbonDate->locale('id')->translatedFormat('H:i') . ' WIB',
             'published_relative' => $carbonDate->diffForHumans(),
             'read_cta' => 'Baca artikel',
             'featured_cta' => 'Baca artikel lengkap',
@@ -341,8 +341,18 @@ class EducationController extends Controller
         ];
 
         if ($includeContent) {
+            $paragraphs = $article->contentParagraphs();
+            $summaryNormalized = preg_replace('/\s+/', ' ', mb_strtolower(trim((string) $article->summary)));
+            $bodyWithoutLeadingHeadings = trim((string) preg_replace('/^(?:#{1,6}\s+[^\r\n]+\R*)+/u', '', ltrim((string) $article->content)));
+            $openingSegment = preg_split('/\R{2,}/u', $bodyWithoutLeadingHeadings)[0] ?? '';
+            $firstParagraphNormalized = preg_replace('/\s+/', ' ', mb_strtolower(trim($openingSegment)));
+            $isSummaryDuplicate = $summaryNormalized !== ''
+                && $firstParagraphNormalized !== ''
+                && ($summaryNormalized === $firstParagraphNormalized || str_starts_with($firstParagraphNormalized, $summaryNormalized));
+
             $data['content'] = $article->content;
-            $data['paragraphs'] = $article->contentParagraphs();
+            $data['paragraphs'] = $paragraphs;
+            $data['is_summary_duplicate'] = $isSummaryDuplicate;
 
             preg_match_all('/^###?\s+(.+)$/m', (string) $article->content, $matches);
             $headings = [];
@@ -366,7 +376,7 @@ class EducationController extends Controller
     private function formatGuide(Guide $guide): array
     {
         $effectiveDate = $guide->effectiveDate();
-        $carbonDate = Carbon::parse($effectiveDate)->setTimezone('Asia/Makassar');
+        $carbonDate = Carbon::parse($effectiveDate)->setTimezone('Asia/Jakarta');
         $sourceText = $guide->source_name ?: 'BPBD & Kementerian Kesehatan RI';
 
         return [
@@ -394,9 +404,9 @@ class EducationController extends Controller
             'thumbnail_alt' => $guide->thumbnailAlt(),
             'is_demo' => false,
             'published_timestamp' => $carbonDate->getTimestamp(),
-            'published_at' => $carbonDate->toIso8601String(),
+            'published_at' => $carbonDate->copy()->utc()->toIso8601String(),
             'published_date_formatted' => $carbonDate->locale('id')->translatedFormat('d F Y'),
-            'published_time_formatted' => $carbonDate->locale('id')->translatedFormat('H:i') . ' WITA',
+            'published_time_formatted' => $carbonDate->locale('id')->translatedFormat('H:i') . ' WIB',
             'published_relative' => $carbonDate->diffForHumans(),
             'read_cta' => 'Baca panduan',
             'featured_cta' => 'Baca panduan lengkap',

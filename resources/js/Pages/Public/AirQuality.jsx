@@ -34,11 +34,12 @@ import {
     formatIndonesiaDateTime,
 } from '@/Lib/ispu';
 import { fetchPointWind, seedPointWindCache } from '@/Lib/wind';
+import { fetchPointAirQuality } from '@/Lib/airQuality';
 import { WindTelemetryBlock } from '@/Components/WindTelemetryBlock';
 import { cn } from '@/Lib/utils';
 import ChartJS from 'chart.js/auto';
 
-const GPS_STORAGE_KEY = 'fireaware_aq_gps_v1';
+const GPS_STORAGE_KEY = 'fireaware_aq_gps_v2';
 
 // Hitung jarak permukaan bumi antar dua titik koordinat (km) menggunakan rumus Haversine.
 function haversineDistanceKm(lat1, lng1, lat2, lng2) {
@@ -106,7 +107,13 @@ function readStoredGpsState() {
         const raw = window.sessionStorage.getItem(GPS_STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.stationSlug && typeof parsed.distanceKm === 'number') {
+        if (
+            parsed &&
+            typeof parsed.userLat === 'number' &&
+            Number.isFinite(parsed.userLat) &&
+            typeof parsed.userLng === 'number' &&
+            Number.isFinite(parsed.userLng)
+        ) {
             return { status: 'located', ...parsed };
         }
     } catch {
@@ -251,8 +258,20 @@ export default function AirQuality({
     const [stationFilterQuery, setStationFilterQuery] = useState('');
     const [isNavigating, setIsNavigating] = useState(false);
 
-    // Status deteksi lokasi GPS pengguna (Pilihan A: otomatis saat dibuka tanpa parameter URL).
+    // Status deteksi lokasi GPS pengguna (disimpan di sessionStorage browser, tidak ke database).
     const [gpsState, setGpsState] = useState(() => readStoredGpsState() || { status: 'idle', message: null });
+    const [viewMode, setViewMode] = useState(() => {
+        if (typeof window === 'undefined') return 'station';
+        const params = new URLSearchParams(window.location.search);
+        const hasManualQuery = params.has('stasiun') || params.has('provinsi');
+        const stored = readStoredGpsState();
+        return !hasManualQuery && stored?.status === 'located' ? 'real_location' : 'station';
+    });
+
+    const [pointAqData, setPointAqData] = useState(null);
+    const [pointAqLoading, setPointAqLoading] = useState(false);
+    const [pointAqError, setPointAqError] = useState(null);
+    const [pointAqRetry, setPointAqRetry] = useState(0);
 
     // Filter & sort tabel ringkasan provinsi
     const [summarySearch, setSummarySearch] = useState('');
@@ -267,8 +286,17 @@ export default function AirQuality({
     const chartRef = useRef(null);
     const chartInstanceRef = useRef(null);
     const analysisSectionRef = useRef(null);
+    const realTabRef = useRef(null);
+    const stationTabRef = useRef(null);
     const autoGpsTriggeredRef = useRef(false);
     const activeStationSlugRef = useRef(activeStation?.slug || '');
+
+    const isRealLocationView = Boolean(
+        viewMode === 'real_location' &&
+        gpsState.status === 'located' &&
+        gpsState.userLat != null &&
+        gpsState.userLng != null
+    );
 
     useEffect(() => {
         activeStationSlugRef.current = activeStation?.slug || '';
@@ -276,17 +304,52 @@ export default function AirQuality({
         setSelectedStationSlug(activeStation?.slug || '');
     }, [activeProvince, activeStation]);
 
-    // Muat telemetri angin aktual stasiun aktif (pakai cache SSR bila tersedia, atau ambil asinkron tanpa memblokir SSR).
+    // Muat kualitas udara pada koordinat GPS riil pengguna saat mode lokasi aktif.
     useEffect(() => {
-        if (!activeStation || activeStation.latitude == null || activeStation.longitude == null) {
+        if (!isRealLocationView) {
+            return;
+        }
+
+        const controller = new AbortController();
+        setPointAqLoading(true);
+        setPointAqError(null);
+
+        fetchPointAirQuality(
+            gpsState.userLat,
+            gpsState.userLng,
+            controller.signal,
+            pointAqRetry > 0
+        )
+            .then((data) => {
+                setPointAqData(data);
+                setPointAqLoading(false);
+            })
+            .catch((err) => {
+                if (err?.name === 'AbortError') return;
+                setPointAqData(null);
+                setPointAqError(err?.message || 'Data kualitas udara di lokasi Anda sementara tidak tersedia.');
+                setPointAqLoading(false);
+            });
+
+        return () => controller.abort();
+    }, [isRealLocationView, gpsState.userLat, gpsState.userLng, pointAqRetry]);
+
+    // Muat telemetri angin aktual (koordinat GPS riil saat mode lokasi aktif, atau koordinat stasiun terpilih).
+    useEffect(() => {
+        const useRealWind = isRealLocationView;
+        const targetLat = useRealWind ? gpsState.userLat : activeStation?.latitude;
+        const targetLng = useRealWind ? gpsState.userLng : activeStation?.longitude;
+        const targetLabel = useRealWind ? 'Lokasi GPS Anda' : activeStation?.name;
+
+        if (targetLat == null || targetLng == null) {
             setStationWind(null);
             setStationWindLoading(false);
             setStationWindError(null);
             return;
         }
 
-        if (initialWind && stationWindRetry === 0) {
-            seedPointWindCache(activeStation.latitude, activeStation.longitude, initialWind);
+        if (!useRealWind && initialWind && stationWindRetry === 0) {
+            seedPointWindCache(targetLat, targetLng, initialWind);
             setStationWind(initialWind);
             setStationWindLoading(false);
             setStationWindError(null);
@@ -298,9 +361,9 @@ export default function AirQuality({
         setStationWindError(null);
 
         fetchPointWind(
-            activeStation.latitude,
-            activeStation.longitude,
-            activeStation.name,
+            targetLat,
+            targetLng,
+            targetLabel,
             controller.signal,
             stationWindRetry > 0
         )
@@ -311,12 +374,22 @@ export default function AirQuality({
             .catch((err) => {
                 if (err?.name === 'AbortError') return;
                 setStationWind(null);
-                setStationWindError(err?.message || 'Data angin stasiun ini sementara tidak tersedia.');
+                setStationWindError(err?.message || 'Data angin untuk titik ini sementara tidak tersedia.');
                 setStationWindLoading(false);
             });
 
         return () => controller.abort();
-    }, [activeStation?.id, activeStation?.latitude, activeStation?.longitude, activeStation?.name, initialWind, stationWindRetry]);
+    }, [
+        isRealLocationView,
+        gpsState.userLat,
+        gpsState.userLng,
+        activeStation?.id,
+        activeStation?.latitude,
+        activeStation?.longitude,
+        activeStation?.name,
+        initialWind,
+        stationWindRetry,
+    ]);
 
     const filteredStationsDropdown = useMemo(() => {
         const q = stationFilterQuery.trim().toLowerCase();
@@ -360,38 +433,25 @@ export default function AirQuality({
             return;
         }
 
-        if (!Array.isArray(mapStations) || mapStations.length === 0) {
-            setGpsState({
-                status: 'error',
-                message: 'Daftar koordinat stasiun pemantau belum tersedia untuk pencocokan GPS.',
-            });
-            return;
-        }
-
-        setGpsState({
+        setGpsState((prev) => ({
+            ...prev,
             status: 'locating',
-            message: 'Mendeteksi stasiun pemantau ISPU terdekat dari lokasi GPS Anda...',
-        });
+            message: 'Mendeteksi koordinat lokasi GPS Anda...',
+        }));
 
         navigator.geolocation.getCurrentPosition(
             (position) => {
                 const { latitude, longitude } = position.coords;
                 const nearest = findNearestStation(mapStations, latitude, longitude);
 
-                if (!nearest || !nearest.slug) {
-                    setGpsState({
-                        status: 'error',
-                        message: 'Tidak ditemukan stasiun dengan koordinat valid. Silakan pilih provinsi dan stasiun secara manual.',
-                    });
-                    return;
-                }
-
                 const locatedInfo = {
-                    stationSlug: nearest.slug,
-                    stationName: nearest.name,
-                    provinceSlug: nearest.province_slug || '',
-                    provinceName: nearest.province || 'Indonesia',
-                    distanceKm: nearest.distanceKm,
+                    userLat: latitude,
+                    userLng: longitude,
+                    stationSlug: nearest?.slug || '',
+                    stationName: nearest?.name || '',
+                    provinceSlug: nearest?.province_slug || '',
+                    provinceName: nearest?.province || 'Indonesia',
+                    distanceKm: nearest?.distanceKm ?? null,
                     detectedAt: new Date().toISOString(),
                 };
 
@@ -402,18 +462,11 @@ export default function AirQuality({
                 }
 
                 setGpsState({ status: 'located', ...locatedInfo });
+                setViewMode('real_location');
+                setPointAqRetry((c) => c + 1);
 
-                if (nearest.slug !== activeStationSlugRef.current) {
-                    const params = { stasiun: nearest.slug };
-                    if (nearest.province_slug) {
-                        params.provinsi = nearest.province_slug;
-                        setSelectedProvSlug(nearest.province_slug);
-                    } else {
-                        setSelectedProvSlug('');
-                    }
-                    setSelectedStationSlug(nearest.slug);
-                    setStationFilterQuery('');
-                    navigateAirQuality(params, false, { replace: isAuto });
+                if (!isAuto && analysisSectionRef.current) {
+                    analysisSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }
             },
             (err) => {
@@ -429,6 +482,7 @@ export default function AirQuality({
                     status: err?.code === 1 ? 'denied' : 'error',
                     message,
                 });
+                setViewMode('station');
             },
             {
                 enableHighAccuracy: false,
@@ -436,22 +490,40 @@ export default function AirQuality({
                 maximumAge: 300000,
             }
         );
-    }, [mapStations, navigateAirQuality]);
+    }, [mapStations]);
 
     // Otomatis deteksi lokasi GPS saat membuka /kualitas-udara tanpa parameter provinsi/stasiun di URL.
     useEffect(() => {
         if (autoGpsTriggeredRef.current || typeof window === 'undefined') return;
         const params = new URLSearchParams(window.location.search);
         const hasManualQuery = params.has('stasiun') || params.has('provinsi');
-        if (!hasManualQuery && mapStations.length > 0) {
+        if (!hasManualQuery) {
             autoGpsTriggeredRef.current = true;
             detectNearestStationByGps({ isAuto: true });
         }
-    }, [mapStations.length, detectNearestStationByGps]);
+    }, [detectNearestStationByGps]);
+
+    const handleSwitchToRealLocation = () => {
+        if (gpsState.status !== 'located' || gpsState.userLat == null || gpsState.userLng == null) {
+            detectNearestStationByGps({ isAuto: false });
+            return;
+        }
+        setViewMode('real_location');
+        if (analysisSectionRef.current) {
+            analysisSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    };
 
     const handleJumpToDetectedGpsStation = () => {
         if (gpsState.status !== 'located' || !gpsState.stationSlug) {
             detectNearestStationByGps({ isAuto: false });
+            return;
+        }
+        setViewMode('station');
+        if (gpsState.stationSlug === activeStationSlugRef.current && !stationNotFound) {
+            if (analysisSectionRef.current) {
+                analysisSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
             return;
         }
         const params = { stasiun: gpsState.stationSlug };
@@ -468,6 +540,7 @@ export default function AirQuality({
 
     const handleProvinceChange = (e) => {
         const slug = e.target.value;
+        setViewMode('station');
         setSelectedProvSlug(slug);
         setSelectedStationSlug('');
         setStationFilterQuery('');
@@ -476,6 +549,7 @@ export default function AirQuality({
 
     const handleStationChange = (e) => {
         const slug = e.target.value;
+        setViewMode('station');
         setSelectedStationSlug(slug);
         const params = {};
         if (selectedProvSlug) params.provinsi = selectedProvSlug;
@@ -484,6 +558,7 @@ export default function AirQuality({
     };
 
     const handleResetFilter = () => {
+        setViewMode('station');
         setSelectedProvSlug('');
         setSelectedStationSlug('');
         setStationFilterQuery('');
@@ -492,6 +567,7 @@ export default function AirQuality({
 
     const handleSelectProvinceSummary = (row) => {
         if (!row?.province_slug) return;
+        setViewMode('station');
         const params = { provinsi: row.province_slug };
         if (row.station_slug) {
             params.stasiun = row.station_slug;
@@ -535,7 +611,29 @@ export default function AirQuality({
         });
     }, [regionalSummary, summarySearch, summaryCategoryFilter, summarySort]);
 
-    // Render grafik tren 7 hari (menggunakan skor ISPU resmi)
+    const displayedLatest = useMemo(
+        () => (isRealLocationView ? (pointAqData?.latest ?? null) : latest),
+        [isRealLocationView, pointAqData, latest]
+    );
+
+    const displayedCategory = useMemo(
+        () => (isRealLocationView ? (pointAqData?.category ?? null) : category),
+        [isRealLocationView, pointAqData, category]
+    );
+
+    const displayedHistory = useMemo(
+        () => (isRealLocationView
+            ? (pointAqData?.history ?? { available: false, points: [], window_label: '7 Hari Terakhir (Estimasi Model)', is_archived_window: false, message: null })
+            : history),
+        [isRealLocationView, pointAqData, history]
+    );
+
+    const displayedHistoryStats = useMemo(
+        () => (isRealLocationView ? (pointAqData?.historyStats ?? null) : historyStats),
+        [isRealLocationView, pointAqData, historyStats]
+    );
+
+    // Render grafik tren 7 hari (menggunakan skor ISPU dari lokasi GPS riil atau stasiun terpilih)
     useEffect(() => {
         if (!chartRef.current) return;
 
@@ -544,7 +642,7 @@ export default function AirQuality({
             chartInstanceRef.current = null;
         }
 
-        if (!history?.available || !Array.isArray(history.points) || history.points.length < 3) {
+        if (!displayedHistory?.available || !Array.isArray(displayedHistory.points) || displayedHistory.points.length < 3) {
             return;
         }
 
@@ -559,7 +657,7 @@ export default function AirQuality({
         gradient.addColorStop(0, 'rgba(185, 63, 20, 0.22)');
         gradient.addColorStop(1, 'rgba(185, 63, 20, 0.0)');
 
-        const labels = history.points.map((pt) => {
+        const labels = displayedHistory.points.map((pt) => {
             if (!pt.t) return '-';
             try {
                 const d = new Date(pt.t);
@@ -574,8 +672,8 @@ export default function AirQuality({
             }
         });
 
-        const useIspuSeries = history.points.some((pt) => pt.ispu !== null && pt.ispu !== undefined);
-        const dataValues = history.points.map((pt) =>
+        const useIspuSeries = displayedHistory.points.some((pt) => pt.ispu !== null && pt.ispu !== undefined);
+        const dataValues = displayedHistory.points.map((pt) =>
             useIspuSeries ? (pt.ispu ?? 0) : (Number(pt.v) || 0)
         );
 
@@ -645,7 +743,7 @@ export default function AirQuality({
                         displayColors: false,
                         callbacks: {
                             label: (item) => {
-                                const pt = history.points[item.dataIndex];
+                                const pt = displayedHistory.points[item.dataIndex];
                                 const parts = [];
                                 if (pt?.ispu !== null && pt?.ispu !== undefined) {
                                     const c = getIspuCategory(pt.ispu);
@@ -697,19 +795,19 @@ export default function AirQuality({
                 chartInstanceRef.current = null;
             }
         };
-    }, [history]);
+    }, [displayedHistory]);
 
     const activeCategoryStyle = useMemo(() => {
-        if (!category?.label) return NO_DATA_STYLE;
-        return getIspuCategoryByLabel(category.label) || NO_DATA_STYLE;
-    }, [category]);
+        if (!displayedCategory?.label) return NO_DATA_STYLE;
+        return getIspuCategoryByLabel(displayedCategory.label) || NO_DATA_STYLE;
+    }, [displayedCategory]);
 
     const hasPm25Discrepancy = Boolean(
-        latest &&
-        latest.value !== null &&
-        latest.pm25_category_label &&
-        category?.label &&
-        latest.pm25_category_label !== category.label
+        displayedLatest &&
+        displayedLatest.value !== null &&
+        displayedLatest.pm25_category_label &&
+        displayedCategory?.label &&
+        displayedLatest.pm25_category_label !== displayedCategory.label
     );
 
     const statusToneClass = useMemo(() => {
@@ -720,11 +818,33 @@ export default function AirQuality({
     }, [syncHealth]);
 
     const isViewingGpsStation = Boolean(
+        !isRealLocationView &&
         gpsState.status === 'located' &&
         gpsState.stationSlug &&
         activeStation?.slug &&
         gpsState.stationSlug === activeStation.slug
     );
+
+    const activeTabId = isRealLocationView ? 'aq-mode-tab-real' : 'aq-mode-tab-station';
+
+    const handleTabListKeyDown = (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') {
+            return;
+        }
+        const tabs = [realTabRef.current, stationTabRef.current].filter(Boolean);
+        if (tabs.length < 2) return;
+        e.preventDefault();
+        const currentIndex = tabs.indexOf(document.activeElement);
+        let nextIndex = 0;
+        if (e.key === 'ArrowRight') {
+            nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % tabs.length;
+        } else if (e.key === 'ArrowLeft') {
+            nextIndex = currentIndex <= 0 ? tabs.length - 1 : currentIndex - 1;
+        } else if (e.key === 'End') {
+            nextIndex = tabs.length - 1;
+        }
+        tabs[nextIndex]?.focus();
+    };
 
     return (
         <PublicLayout title="Kualitas Udara Indonesia">
@@ -833,16 +953,28 @@ export default function AirQuality({
                                     </span>
                                 </button>
 
-                                {gpsState.status === 'located' && !isViewingGpsStation && (
+                                {gpsState.status === 'located' && !isRealLocationView && (
+                                    <button
+                                        type="button"
+                                        onClick={handleSwitchToRealLocation}
+                                        disabled={isNavigating}
+                                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#166534] border border-[#86EFAC] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                    >
+                                        <LocateFixed className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <span>Kembali ke Lokasi GPS Saya</span>
+                                    </button>
+                                )}
+
+                                {gpsState.status === 'located' && gpsState.stationSlug && (isRealLocationView || !isViewingGpsStation) && (
                                     <button
                                         type="button"
                                         onClick={handleJumpToDetectedGpsStation}
                                         disabled={isNavigating}
-                                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#166534] border border-[#86EFAC] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#1E242B] border border-[#D1D5DB] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                                     >
-                                        <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <MapPin className="w-3.5 h-3.5 shrink-0 text-[#B93F14]" aria-hidden="true" />
                                         <span>
-                                            Ke Terdekat: {gpsState.stationName} (~{formatDistanceKm(gpsState.distanceKm)})
+                                            Ke Stasiun Terdekat: {gpsState.stationName} (~{formatDistanceKm(gpsState.distanceKm)})
                                         </span>
                                     </button>
                                 )}
@@ -967,11 +1099,72 @@ export default function AirQuality({
                     <div
                         className={cn(
                             'bg-white rounded-xl border border-[#D1D5DB] overflow-hidden transition-opacity',
-                            isNavigating && 'opacity-70'
+                            (isNavigating || (isRealLocationView && pointAqLoading)) && 'opacity-85'
                         )}
-                        aria-busy={isNavigating}
+                        aria-busy={isNavigating || (isRealLocationView && pointAqLoading)}
                     >
-                        {stationNotFound ? (
+                        {gpsState.status === 'located' && (
+                            <div
+                                role="tablist"
+                                aria-label="Pilih sumber pembacaan lokasi kualitas udara"
+                                onKeyDown={handleTabListKeyDown}
+                                className="flex flex-nowrap overflow-x-auto bg-[#F8F9FA] border-b border-[#E5E7EB] px-2 sm:px-4 gap-1"
+                            >
+                                <button
+                                    ref={realTabRef}
+                                    id="aq-mode-tab-real"
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={isRealLocationView}
+                                    tabIndex={isRealLocationView ? 0 : -1}
+                                    onClick={handleSwitchToRealLocation}
+                                    className={cn(
+                                        'inline-flex items-center gap-2 min-h-[44px] px-4 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer border-b-[3px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1E242B]',
+                                        isRealLocationView
+                                            ? 'border-[#1B4332] bg-white text-[#1B4332]'
+                                            : 'border-transparent text-[#374151] hover:bg-white/70 hover:text-[#1E242B]'
+                                    )}
+                                >
+                                    <LocateFixed className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                    <span>Lokasi GPS Anda (Riil)</span>
+                                </button>
+
+                                {(gpsState.stationSlug || activeStation) && (
+                                    <button
+                                        ref={stationTabRef}
+                                        id="aq-mode-tab-station"
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={!isRealLocationView}
+                                        tabIndex={!isRealLocationView ? 0 : -1}
+                                        onClick={() => {
+                                            if (gpsState.stationSlug && (isRealLocationView || activeStation?.slug !== gpsState.stationSlug)) {
+                                                handleJumpToDetectedGpsStation();
+                                            } else {
+                                                setViewMode('station');
+                                            }
+                                        }}
+                                        className={cn(
+                                            'inline-flex items-center gap-2 min-h-[44px] px-4 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer border-b-[3px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1E242B]',
+                                            !isRealLocationView
+                                                ? 'border-[#B93F14] bg-white text-[#1E242B]'
+                                                : 'border-transparent text-[#374151] hover:bg-white/70 hover:text-[#1E242B]'
+                                        )}
+                                    >
+                                        <MapPin className="w-4 h-4 shrink-0 text-[#B93F14]" aria-hidden="true" />
+                                        <span>
+                                            {!isRealLocationView && activeStation?.slug && activeStation.slug !== gpsState.stationSlug
+                                                ? `Stasiun KLHK: ${activeStation.name}`
+                                                : gpsState.stationSlug
+                                                    ? `Stasiun Terdekat KLHK (~${formatDistanceKm(gpsState.distanceKm)})`
+                                                    : 'Stasiun Resmi KLHK'}
+                                        </span>
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
+                        {stationNotFound && !isRealLocationView ? (
                             <div className="p-6 sm:p-10">
                                 <EmptyState
                                     icon={MapPin}
@@ -989,7 +1182,11 @@ export default function AirQuality({
                                 />
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#E5E7EB]">
+                            <div
+                                role={gpsState.status === 'located' ? 'tabpanel' : undefined}
+                                aria-labelledby={gpsState.status === 'located' ? activeTabId : undefined}
+                                className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#E5E7EB]"
+                            >
                                 {/* Sisi Kiri: Skor ISPU & Saran Tindakan (7 Kolom) */}
                                 <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
                                     <div>
@@ -997,8 +1194,37 @@ export default function AirQuality({
                                             <div>
                                                 <div className="flex flex-wrap items-center gap-2 mb-1">
                                                     <span className="text-xs font-bold text-[#B93F14] uppercase tracking-wider">
-                                                        {isViewingGpsStation ? 'Stasiun Terdekat Lokasi Anda' : 'Stasiun Pemantau Terpilih'}
+                                                        {isRealLocationView
+                                                            ? 'Kualitas Udara Lokasi GPS Anda'
+                                                            : isViewingGpsStation
+                                                                ? 'Stasiun Terdekat Lokasi Anda'
+                                                                : 'Stasiun Pemantau Terpilih'}
                                                     </span>
+
+                                                    {isRealLocationView && (
+                                                        <>
+                                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] text-[11px] font-bold">
+                                                                <LocateFixed className="w-3 h-3" aria-hidden="true" />
+                                                                <span>
+                                                                    GPS: {Number(gpsState.userLat).toFixed(3)}, {Number(gpsState.userLng).toFixed(3)}
+                                                                </span>
+                                                            </span>
+                                                            {displayedLatest?.provenance?.badge_label && (
+                                                                <span
+                                                                    className={cn(
+                                                                        'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold',
+                                                                        displayedLatest.provenance.type === 'idw_stations'
+                                                                            ? 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
+                                                                            : 'bg-[#DBEAFE] text-[#1E40AF] border-[#93C5FD]'
+                                                                    )}
+                                                                >
+                                                                    <Radio className="w-3 h-3" aria-hidden="true" />
+                                                                    <span>{displayedLatest.provenance.badge_label}</span>
+                                                                </span>
+                                                            )}
+                                                        </>
+                                                    )}
+
                                                     {isViewingGpsStation && (
                                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] text-[11px] font-bold">
                                                             <LocateFixed className="w-3 h-3" aria-hidden="true" />
@@ -1006,26 +1232,61 @@ export default function AirQuality({
                                                         </span>
                                                     )}
                                                 </div>
+
                                                 <h2 id="analysis-station-title" className="text-xl sm:text-2xl font-bold font-display text-[#1E242B]">
-                                                    {activeStation ? activeStation.name : 'Belum Ada Stasiun Aktif'}
+                                                    {isRealLocationView
+                                                        ? (pointAqLoading
+                                                            ? 'Lokasi GPS Anda (Mencari Daerah...)'
+                                                            : (displayedLatest?.locality_name || pointAqData?.location?.locality?.short_name)
+                                                                ? `Lokasi GPS Anda (${displayedLatest?.locality_name || pointAqData?.location?.locality?.short_name})`
+                                                                : (displayedLatest?.province_name
+                                                                    ? `Lokasi GPS Anda (${displayedLatest.province_name})`
+                                                                    : 'Lokasi GPS Anda'))
+                                                        : (activeStation ? activeStation.name : 'Belum Ada Stasiun Aktif')}
                                                 </h2>
-                                                {activeStation && (
+
+                                                {isRealLocationView ? (
                                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#525866] mt-1.5">
                                                         <span className="flex items-center gap-1">
                                                             <MapPin className="w-3.5 h-3.5 text-[#B93F14]" aria-hidden="true" />
-                                                            <span>{activeStation.province?.name || 'Indonesia'}</span>
+                                                            <span>
+                                                                {(displayedLatest?.locality_name || pointAqData?.location?.locality?.short_name)
+                                                                    ? (pointAqData?.location?.locality?.province || displayedLatest?.province_name || 'Indonesia')
+                                                                    : pointAqData?.location?.nearest_province?.name
+                                                                        ? `Wilayah terdekat: ${pointAqData.location.nearest_province.name}`
+                                                                        : (displayedLatest?.province_name || 'Indonesia')}
+                                                            </span>
                                                         </span>
-                                                        <span>Sumber: {dataSourceName}</span>
-                                                        {latest?.averaging_period && (
+                                                        {displayedLatest?.averaging_period && (
                                                             <span className="text-[#166534] font-semibold">
-                                                                {latest.averaging_period}
+                                                                {displayedLatest.averaging_period}
+                                                            </span>
+                                                        )}
+                                                        {gpsState.stationName && (
+                                                            <span>
+                                                                Stasiun KLHK terdekat: <strong>{gpsState.stationName}</strong> (~{formatDistanceKm(gpsState.distanceKm)})
                                                             </span>
                                                         )}
                                                     </div>
+                                                ) : (
+                                                    activeStation && (
+                                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#525866] mt-1.5">
+                                                            <span className="flex items-center gap-1">
+                                                                <MapPin className="w-3.5 h-3.5 text-[#B93F14]" aria-hidden="true" />
+                                                                <span>{activeStation.province?.name || 'Indonesia'}</span>
+                                                            </span>
+                                                            <span>Sumber: {dataSourceName}</span>
+                                                            {latest?.averaging_period && (
+                                                                <span className="text-[#166534] font-semibold">
+                                                                    {latest.averaging_period}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )
                                                 )}
                                             </div>
 
-                                            {latest && category ? (
+                                            {displayedLatest && displayedCategory ? (
                                                 <div className="flex flex-col sm:items-end gap-1 shrink-0">
                                                     <span
                                                         className="px-3 py-1.5 rounded-md text-xs font-bold border self-start sm:self-auto"
@@ -1035,32 +1296,79 @@ export default function AirQuality({
                                                             borderColor: activeCategoryStyle.borderHex,
                                                         }}
                                                     >
-                                                        Kategori: {category.label}
+                                                        Kategori: {displayedCategory.label}
                                                     </span>
                                                     <span className="text-[11px] text-[#525866]">
-                                                        Warna Resmi ISPU: {category.official_color || activeCategoryStyle.officialColor}
+                                                        Warna Resmi ISPU: {displayedCategory.official_color || activeCategoryStyle.officialColor}
                                                     </span>
                                                 </div>
                                             ) : (
                                                 <span className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#F3F4F6] text-[#374151] border border-[#D1D5DB] self-start sm:self-auto">
-                                                    Belum Ada Data
+                                                    {isRealLocationView && pointAqLoading ? 'Memuat Data...' : 'Belum Ada Data'}
                                                 </span>
                                             )}
                                         </div>
 
-                                        {latest ? (
+                                        {isRealLocationView && pointAqLoading ? (
+                                            <div
+                                                role="status"
+                                                aria-live="polite"
+                                                className="my-6 py-12 px-4 text-center flex flex-col items-center justify-center bg-[#F8F9FA] rounded-lg border border-[#E5E7EB]"
+                                            >
+                                                <Loader2 className="w-8 h-8 text-[#1B4332] animate-spin mb-3" aria-hidden="true" />
+                                                <h3 className="text-sm font-bold text-[#1E242B] mb-1">
+                                                    Mengambil Data Kualitas Udara di Koordinat Anda
+                                                </h3>
+                                                <p className="text-xs text-[#525866] max-w-sm leading-relaxed">
+                                                    Menghitung skor ISPU dan riwayat 7 hari dari polutan di lokasi GPS Anda.
+                                                </p>
+                                            </div>
+                                        ) : isRealLocationView && pointAqError && !displayedLatest ? (
+                                            <div
+                                                role="alert"
+                                                className="my-6 py-8 px-5 text-center flex flex-col items-center justify-center bg-[#FEF2F2] rounded-lg border border-[#FECACA]"
+                                            >
+                                                <AlertTriangle className="w-8 h-8 text-[#991B1B] mb-2" aria-hidden="true" />
+                                                <h3 className="text-sm font-bold text-[#7F1D1D] mb-1">
+                                                    Data Kualitas Udara Koordinat Tidak Tersedia
+                                                </h3>
+                                                <p className="text-xs text-[#991B1B] max-w-md leading-relaxed mb-4">
+                                                    {pointAqError}
+                                                </p>
+                                                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setPointAqRetry((c) => c + 1)}
+                                                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-lg text-xs font-bold bg-[#991B1B] text-white hover:bg-[#7F1D1D] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                    >
+                                                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                                        <span>Coba Muat Ulang</span>
+                                                    </button>
+                                                    {gpsState.stationSlug && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={handleJumpToDetectedGpsStation}
+                                                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-lg text-xs font-bold bg-white text-[#1E242B] border border-[#D1D5DB] hover:bg-[#F3F4F6] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                        >
+                                                            <MapPin className="w-3.5 h-3.5 text-[#B93F14]" aria-hidden="true" />
+                                                            <span>Lihat Stasiun Terdekat ({gpsState.stationName})</span>
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ) : displayedLatest ? (
                                             <div className="my-4 flex flex-col items-center">
                                                 <IspuSemiCircularGauge
-                                                    ispuValue={latest.aqi_value}
-                                                    categoryLabel={category?.label}
+                                                    ispuValue={displayedLatest.aqi_value}
+                                                    categoryLabel={displayedCategory?.label}
                                                 />
 
                                                 <div className="mt-3 text-center max-w-lg">
                                                     <p className="text-xs sm:text-sm font-semibold text-[#1E242B] mb-1">
-                                                        {category?.simple_desc}
+                                                        {displayedCategory?.simple_desc}
                                                     </p>
                                                     <p className="text-xs sm:text-sm text-[#374151] leading-relaxed">
-                                                        {category?.advice || activeCategoryStyle.advice}
+                                                        {displayedCategory?.advice || activeCategoryStyle.advice}
                                                     </p>
                                                 </div>
 
@@ -1068,8 +1376,48 @@ export default function AirQuality({
                                                     <div className="mt-4 w-full p-3 rounded-lg bg-[#F3F4F6] border border-[#D1D5DB] text-xs text-[#374151] flex items-start gap-2.5 text-left">
                                                         <Info className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
                                                         <p className="leading-relaxed">
-                                                            <strong>Catatan Parameter Kritis:</strong> Kategori <strong>{category.label}</strong> (ISPU {latest.aqi_value}) ditentukan oleh parameter pencemar tertinggi pada stasiun ini
-                                                            {latest.critical_pollutant ? ` (${latest.critical_pollutant})` : ' (seperti PM10, O3, SO2, CO, atau NO2)'}, sementara konsentrasi PM2.5 berada pada {Number(latest.value).toFixed(2)} µg/m³ ({latest.pm25_category_label}).
+                                                            <strong>Catatan Parameter Kritis:</strong> Kategori <strong>{displayedCategory.label}</strong> (ISPU {displayedLatest.aqi_value}) ditentukan oleh parameter pencemar tertinggi pada lokasi ini
+                                                            {displayedLatest.critical_pollutant ? ` (${displayedLatest.critical_pollutant})` : ' (seperti PM10, O3, SO2, CO, atau NO2)'}, sementara konsentrasi PM2.5 berada pada {Number(displayedLatest.value).toFixed(2)} µg/m³ ({displayedLatest.pm25_category_label}).
+                                                        </p>
+                                                    </div>
+                                                )}
+
+                                                {isRealLocationView && Array.isArray(displayedLatest.pollutants) && displayedLatest.pollutants.length > 0 && (
+                                                    <div className="mt-4 w-full">
+                                                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#525866] mb-2">
+                                                            Rincian Polutan Model di Koordinat Anda (µg/m³)
+                                                        </div>
+                                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                                            {displayedLatest.pollutants.map((pol) => (
+                                                                <div
+                                                                    key={pol.code}
+                                                                    className="px-3 py-2 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB] flex items-center justify-between gap-2 text-xs"
+                                                                >
+                                                                    <div>
+                                                                        <span className="font-bold text-[#1E242B] block">{pol.code}</span>
+                                                                        <span className="font-mono text-[#374151]">
+                                                                            {Number(pol.value).toFixed(1)} {pol.unit}
+                                                                        </span>
+                                                                    </div>
+                                                                    {pol.sub_ispu != null && (
+                                                                        <span className="px-1.5 py-0.5 rounded bg-white border border-[#D1D5DB] font-mono text-[11px] font-bold text-[#1E242B]">
+                                                                            ISPU {pol.sub_ispu}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {isRealLocationView && displayedLatest.provenance?.disclaimer && (
+                                                    <div
+                                                        role="note"
+                                                        className="mt-4 w-full p-3 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#1E3A8A] flex items-start gap-2.5 text-left"
+                                                    >
+                                                        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#1D4ED8]" aria-hidden="true" />
+                                                        <p className="leading-relaxed">
+                                                            <strong>Keterangan Sumber Data Lokasi Riil:</strong> {displayedLatest.provenance.disclaimer}
                                                         </p>
                                                     </div>
                                                 )}
@@ -1099,25 +1447,25 @@ export default function AirQuality({
                                         <div>
                                             <span className="text-[11px] text-[#525866] font-semibold uppercase block">Skor ISPU</span>
                                             <span className="font-bold text-[#1E242B] text-base mt-0.5 block font-mono">
-                                                {latest?.aqi_value != null ? latest.aqi_value : '-'}
+                                                {displayedLatest?.aqi_value != null ? displayedLatest.aqi_value : '-'}
                                             </span>
                                         </div>
                                         <div>
                                             <span className="text-[11px] text-[#525866] font-semibold uppercase block">Kadar PM2.5</span>
                                             <span className="font-bold text-[#1E242B] text-base mt-0.5 block font-mono">
-                                                {latest && latest.value !== null ? `${Number(latest.value).toFixed(1)} µg/m³` : '-'}
+                                                {displayedLatest && displayedLatest.value !== null ? `${Number(displayedLatest.value).toFixed(1)} µg/m³` : '-'}
                                             </span>
                                         </div>
                                         <div>
                                             <span className="text-[11px] text-[#525866] font-semibold uppercase block">Parameter Kritis</span>
                                             <span className="font-bold text-[#1E242B] text-sm mt-0.5 block">
-                                                {latest ? (latest.critical_pollutant || 'ISPU Gabungan') : '-'}
+                                                {displayedLatest ? (displayedLatest.critical_pollutant || 'ISPU Gabungan') : '-'}
                                             </span>
                                         </div>
                                         <div>
                                             <span className="text-[11px] text-[#525866] font-semibold uppercase block">Waktu Observasi</span>
                                             <span className="font-bold text-[#1E242B] text-xs mt-1 block leading-snug">
-                                                {latest?.measured_at ? formatIndonesiaDateTime(latest.measured_at) : '-'}
+                                                {displayedLatest?.measured_at ? formatIndonesiaDateTime(displayedLatest.measured_at) : '-'}
                                             </span>
                                         </div>
                                     </div>
@@ -1130,65 +1478,70 @@ export default function AirQuality({
                                             <div className="flex items-center gap-2">
                                                 <Activity className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
                                                 <h3 className="text-sm font-bold text-[#1E242B]">
-                                                    Tren ISPU ({history?.window_label || '7 Hari Terakhir'})
+                                                    Tren ISPU ({displayedHistory?.window_label || '7 Hari Terakhir'})
                                                 </h3>
                                             </div>
-                                            {history?.is_archived_window && (
+                                            {displayedHistory?.is_archived_window && (
                                                 <span className="px-2 py-0.5 rounded bg-[#FEF9C3] text-[#854D0E] text-[11px] font-bold">
                                                     Data Arsip
                                                 </span>
                                             )}
                                         </div>
 
-                                        {historyStats && history?.available && (
+                                        {displayedHistoryStats && displayedHistory?.available && (
                                             <div className="grid grid-cols-3 gap-2 mb-3 text-center">
                                                 <div className="p-2 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB]">
                                                     <span className="text-[11px] text-[#525866] block">Minimum</span>
                                                     <strong className="text-xs font-mono text-[#1E242B]">
-                                                        {historyStats.ispu_min ?? historyStats.min ?? '-'}
+                                                        {displayedHistoryStats.ispu_min ?? displayedHistoryStats.min ?? '-'}
                                                     </strong>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB]">
                                                     <span className="text-[11px] text-[#525866] block">Rata-rata</span>
                                                     <strong className="text-xs font-mono text-[#1E242B]">
-                                                        {historyStats.ispu_avg ?? historyStats.avg ?? '-'}
+                                                        {displayedHistoryStats.ispu_avg ?? displayedHistoryStats.avg ?? '-'}
                                                     </strong>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-[#F8F9FA] border border-[#E5E7EB]">
                                                     <span className="text-[11px] text-[#525866] block">Maksimum</span>
                                                     <strong className="text-xs font-mono text-[#1E242B]">
-                                                        {historyStats.ispu_max ?? historyStats.max ?? '-'}
+                                                        {displayedHistoryStats.ispu_max ?? displayedHistoryStats.max ?? '-'}
                                                     </strong>
                                                 </div>
                                             </div>
                                         )}
 
-                                        {history?.available && history.points?.length >= 3 ? (
+                                        {displayedHistory?.available && displayedHistory.points?.length >= 3 ? (
                                             <figure>
                                                 <div className="h-48 w-full relative">
                                                     <canvas
                                                         ref={chartRef}
                                                         id="aqTrendChart"
-                                                        aria-label={`Grafik tren ISPU ${activeStation?.name || ''}`}
+                                                        aria-label={isRealLocationView ? 'Grafik tren ISPU di lokasi GPS Anda' : `Grafik tren ISPU ${activeStation?.name || ''}`}
                                                     />
                                                 </div>
                                                 <figcaption className="mt-2 text-[11px] text-[#525866]">
-                                                    Berdasarkan {historyStats?.count || history.points.length} titik observasi berkala pada stasiun terpilih.
+                                                    {isRealLocationView
+                                                        ? `Berdasarkan ${displayedHistoryStats?.count || displayedHistory.points.length} titik model atmosfer berkala di sekitar koordinat GPS Anda.`
+                                                        : `Berdasarkan ${displayedHistoryStats?.count || displayedHistory.points.length} titik observasi berkala pada stasiun terpilih.`}
                                                 </figcaption>
                                             </figure>
                                         ) : (
                                             <div className="h-48 flex flex-col items-center justify-center p-5 text-center bg-[#F8F9FA] rounded-lg border border-[#E5E7EB] text-xs text-[#374151]">
                                                 <Activity className="w-6 h-6 text-[#525866] mb-2" aria-hidden="true" />
-                                                <p className="font-semibold text-[#1E242B] mb-1">Grafik Tren Belum Tersedia</p>
+                                                <p className="font-semibold text-[#1E242B] mb-1">
+                                                    {isRealLocationView && pointAqLoading ? 'Memuat Grafik Tren 7 Hari...' : 'Grafik Tren Belum Tersedia'}
+                                                </p>
                                                 <p className="text-[#525866] max-w-xs leading-relaxed">
-                                                    {history?.message || 'Diperlukan minimal 3 pembacaan berkala untuk membentuk grafik tren.'}
+                                                    {displayedHistory?.message || 'Diperlukan minimal 3 pembacaan berkala untuk membentuk grafik tren.'}
                                                 </p>
                                             </div>
                                         )}
                                     </div>
 
-                                    {/* Telemetri Kecepatan & Arah Angin Stasiun */}
-                                    {activeStation && activeStation.latitude != null && activeStation.longitude != null && (
+                                    {/* Telemetri Kecepatan & Arah Angin (Titik GPS Riil atau Stasiun Aktif) */}
+                                    {((isRealLocationView && gpsState.userLat != null && gpsState.userLng != null) ||
+                                        (activeStation && activeStation.latitude != null && activeStation.longitude != null)) && (
                                         <div>
                                             <WindTelemetryBlock
                                                 wind={stationWind}
@@ -1211,29 +1564,52 @@ export default function AirQuality({
 
                                         <dl className="space-y-2 text-xs divide-y divide-[#F3F4F6]">
                                             <div className="flex items-center justify-between pb-1.5 gap-2">
-                                                <dt className="text-[#525866]">Penyedia Jaringan</dt>
-                                                <dd>
+                                                <dt className="text-[#525866]">
+                                                    {isRealLocationView ? 'Penyedia Model / Sumber' : 'Penyedia Jaringan'}
+                                                </dt>
+                                                <dd className="text-right">
                                                     <a
-                                                        href={dataSourceUrl}
+                                                        href={isRealLocationView
+                                                            ? (displayedLatest?.provenance?.source_url || dataSourceUrl)
+                                                            : dataSourceUrl}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className="font-bold text-[#B93F14] hover:underline inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#1E242B] rounded"
                                                     >
-                                                        <span>{dataSourceName}</span>
-                                                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                                        <span>
+                                                            {isRealLocationView
+                                                                ? (displayedLatest?.provenance?.source_name || 'Open-Meteo Air Quality')
+                                                                : dataSourceName}
+                                                        </span>
+                                                        <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
                                                     </a>
                                                 </dd>
                                             </div>
                                             <div className="flex items-center justify-between py-1.5 gap-2">
-                                                <dt className="text-[#525866]">Status Sinkronisasi</dt>
-                                                <dd className={cn('font-bold', statusToneClass)}>
-                                                    {syncHealth?.connection_label || (isConfigured ? 'Terhubung' : 'Belum Dikonfigurasi')}
+                                                <dt className="text-[#525866]">
+                                                    {isRealLocationView ? 'Metode Perhitungan' : 'Status Sinkronisasi'}
+                                                </dt>
+                                                <dd className={cn(
+                                                    'font-bold text-right',
+                                                    isRealLocationView
+                                                        ? (displayedLatest?.provenance?.type === 'idw_stations' ? 'text-[#92400E]' : 'text-[#166534]')
+                                                        : statusToneClass
+                                                )}>
+                                                    {isRealLocationView
+                                                        ? (displayedLatest?.provenance?.type === 'idw_stations'
+                                                            ? 'Interpolasi IDW (Cadangan)'
+                                                            : (pointAqLoading ? 'Memuat...' : 'Model Atmosfer Real-Time'))
+                                                        : (syncHealth?.connection_label || (isConfigured ? 'Terhubung' : 'Belum Dikonfigurasi'))}
                                                 </dd>
                                             </div>
                                             <div className="flex items-center justify-between pt-1.5 gap-2">
-                                                <dt className="text-[#525866]">Pembaruan Sistem</dt>
-                                                <dd className="font-semibold text-[#1E242B]">
-                                                    {lastSyncedAt ? formatIndonesiaDateTime(lastSyncedAt) : '-'}
+                                                <dt className="text-[#525866]">
+                                                    {isRealLocationView ? 'Pembaruan Titik' : 'Pembaruan Sistem'}
+                                                </dt>
+                                                <dd className="font-semibold text-[#1E242B] text-right">
+                                                    {isRealLocationView
+                                                        ? (displayedLatest?.measured_at ? formatIndonesiaDateTime(displayedLatest.measured_at) : '-')
+                                                        : (lastSyncedAt ? formatIndonesiaDateTime(lastSyncedAt) : '-')}
                                                 </dd>
                                             </div>
                                         </dl>
@@ -1451,7 +1827,7 @@ export default function AirQuality({
                         <div className="divide-y divide-[#E5E7EB] border-t border-b border-[#E5E7EB]">
                             {allCategories.map((cat) => {
                                 const style = getIspuCategoryByLabel(cat.label) || NO_DATA_STYLE;
-                                const isCurrent = category?.label === cat.label;
+                                const isCurrent = displayedCategory?.label === cat.label;
 
                                 return (
                                     <div
@@ -1643,10 +2019,13 @@ export default function AirQuality({
                             <h2 id="transparency-heading">Transparansi &amp; Sumber Data FireAware Indonesia</h2>
                         </div>
                         <p className="mb-2 text-[#E5E7EB] leading-relaxed">
-                            Seluruh angka kualitas udara pada halaman ini bersumber dari jaringan stasiun resmi <strong>{dataSourceName}</strong> dan diklasifikasikan menggunakan standar <strong>Indeks Standar Pencemar Udara (ISPU)</strong> berdasarkan Permen LHK Nomor 14 Tahun 2020.
+                            Data stasiun pemantau pada halaman ini bersumber dari jaringan sensor darat resmi <strong>{dataSourceName}</strong> (rata-rata 24 jam) yang diklasifikasikan menggunakan standar <strong>Indeks Standar Pencemar Udara (ISPU)</strong> Permen LHK Nomor 14 Tahun 2020.
+                        </p>
+                        <p className="mb-2 text-[#E5E7EB] leading-relaxed">
+                            Saat Anda menggunakan mode <strong>Lokasi GPS Anda (Riil)</strong>, sistem mengambil estimasi konsentrasi polutan per jam untuk koordinat GPS Anda dari <strong>Open-Meteo Air Quality API</strong> (atau melakukan interpolasi spasial IDW dari stasiun KLHK terdekat dalam radius 150 km jika model sedang tidak terjangkau), lalu mengonversinya ke skala ISPU.
                         </p>
                         <p className="text-[#D1D5DB] text-xs leading-relaxed">
-                            FireAware hanya menampilkan hasil pengukuran yang tercatat di basis data tanpa angka rekaan atau simulasi. Bila stasiun belum mengirim data baru atau sinkronisasi mengalami kendala, sistem menampilkannya secara terbuka.
+                            Koordinat GPS hanya diproses sementara di browser Anda dan tidak pernah disimpan ke basis data. FireAware selalu membedakan label estimasi koordinat dari pengukuran sensor darat KLHK tanpa angka rekaan.
                         </p>
                     </div>
                 </section>

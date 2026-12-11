@@ -76,8 +76,8 @@ class AnnouncementController extends Controller
         // Format waktu pembaruan terakhir
         $lastUpdatedFormatted = null;
         if ($stats['last_updated_at']) {
-            $dt = Carbon::parse($stats['last_updated_at'])->setTimezone('Asia/Makassar');
-            $lastUpdatedFormatted = $dt->translatedFormat('d M Y, H:i') . ' WITA';
+            $dt = Carbon::parse($stats['last_updated_at'])->setTimezone('Asia/Jakarta');
+            $lastUpdatedFormatted = $dt->translatedFormat('d M Y, H:i') . ' WIB';
         }
 
         // Peringatan unggulan (Featured Alert): ambil yang paling darurat atau paling baru sesuai filter aktif
@@ -93,35 +93,35 @@ class AnnouncementController extends Controller
 
         $featured = $featuredItem ? $this->formatAnnouncement($featuredItem) : null;
 
-        // Panel Status Kewaspadaan per Provinsi (5 Provinsi Kalimantan)
-        $regionalStatus = $provinces->map(function ($prov) {
-            $latest = Announcement::query()
-                ->published()
-                ->where('province_id', $prov->id)
-                ->orderByDesc('published_at')
-                ->first();
+        // Panel Status Kewaspadaan per Provinsi (agregasi tunggal untuk seluruh provinsi aktif tanpa N+1 query)
+        $provinceAggregates = Announcement::query()
+            ->published()
+            ->whereNotNull('province_id')
+            ->selectRaw('province_id, MAX(level) as highest_level, MAX(published_at) as latest_published_at, COUNT(*) as total_count')
+            ->groupBy('province_id')
+            ->get()
+            ->keyBy('province_id');
 
-            $highestLevel = Announcement::query()
-                ->published()
-                ->where('province_id', $prov->id)
-                ->max('level');
+        $regionalStatus = $provinces->map(function ($prov) use ($provinceAggregates) {
+            $agg = $provinceAggregates->get($prov->id);
+            $highestLevel = $agg?->highest_level !== null ? (int) $agg->highest_level : 0;
 
             $statusLabel = 'Kondusif';
-            $statusBadge = 'bg-[#2A9D8F]/15 text-[#2A9D8F] border-[#2A9D8F]/30';
-            $statusDot = 'bg-[#2A9D8F]';
+            $statusBadge = 'bg-[#F3F4F6] text-[#374151] border-[#D1D5DB]';
+            $statusDot = 'bg-[#6B7280]';
 
             if ($highestLevel === Announcement::LEVEL_DARURAT) {
                 $statusLabel = 'Siaga Darurat';
-                $statusBadge = 'bg-[#E63946]/15 text-[#E63946] border-[#E63946]/30';
-                $statusDot = 'bg-[#E63946]';
+                $statusBadge = 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]';
+                $statusDot = 'bg-[#B91C1C]';
             } elseif ($highestLevel === Announcement::LEVEL_WASPADA) {
                 $statusLabel = 'Waspada';
-                $statusBadge = 'bg-[#F4A261]/15 text-[#F4A261] border-[#F4A261]/30';
-                $statusDot = 'bg-[#F4A261]';
+                $statusBadge = 'bg-[#FEF9C3] text-[#854D0E] border-[#FDE047]';
+                $statusDot = 'bg-[#CA8A04]';
             } elseif ($highestLevel === Announcement::LEVEL_INFO) {
-                $statusLabel = 'Informasi Aktif';
-                $statusBadge = 'bg-[#2563EB]/15 text-[#2563EB] border-[#2563EB]/30';
-                $statusDot = 'bg-[#2563EB]';
+                $statusLabel = 'Informasi';
+                $statusBadge = 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]';
+                $statusDot = 'bg-[#15803D]';
             }
 
             return [
@@ -129,16 +129,21 @@ class AnnouncementController extends Controller
                 'name' => $prov->name,
                 'slug' => $prov->slug,
                 'code' => $prov->code,
+                'highest_level' => $highestLevel,
+                'announcement_count' => (int) ($agg->total_count ?? 0),
                 'status_label' => $statusLabel,
                 'status_badge' => $statusBadge,
                 'status_dot' => $statusDot,
-                'latest_updated_at' => $latest?->published_at
-                    ? Carbon::parse($latest->published_at)->setTimezone('Asia/Makassar')->translatedFormat('d M, H:i') . ' WITA'
+                'latest_published_iso' => $agg?->latest_published_at
+                    ? Carbon::parse($agg->latest_published_at)->toIso8601String()
+                    : null,
+                'latest_updated_at' => $agg?->latest_published_at
+                    ? Carbon::parse($agg->latest_published_at)->setTimezone('Asia/Jakarta')->translatedFormat('d M, H:i') . ' WIB'
                     : null,
             ];
-        });
+        })->values();
 
-        // Kategori navigasi segmented
+        // Kategori navigasi & panduan level yang konsisten
         $categories = [
             [
                 'key' => 'semua',
@@ -157,7 +162,34 @@ class AnnouncementController extends Controller
             ],
             [
                 'key' => 'info',
-                'label' => 'Informasi & Imbauan',
+                'label' => 'Informasi',
+                'count' => $stats['info'],
+            ],
+        ];
+
+        $levelGuides = [
+            [
+                'key' => 'darurat',
+                'level' => Announcement::LEVEL_DARURAT,
+                'label' => Announcement::LEVELS[Announcement::LEVEL_DARURAT]['label'],
+                'description' => Announcement::LEVELS[Announcement::LEVEL_DARURAT]['description'],
+                'citizen_action' => 'Batasi keluar rumah, wajib masker N95/KN95, dan ikuti arahan posko atau hubungi 112.',
+                'count' => $stats['darurat'],
+            ],
+            [
+                'key' => 'waspada',
+                'level' => Announcement::LEVEL_WASPADA,
+                'label' => Announcement::LEVELS[Announcement::LEVEL_WASPADA]['label'],
+                'description' => Announcement::LEVELS[Announcement::LEVEL_WASPADA]['description'],
+                'citizen_action' => 'Pantau kualitas udara berkala dan siapkan masker respirator bagi kelompok sensitif.',
+                'count' => $stats['waspada'],
+            ],
+            [
+                'key' => 'info',
+                'level' => Announcement::LEVEL_INFO,
+                'label' => Announcement::LEVELS[Announcement::LEVEL_INFO]['label'],
+                'description' => Announcement::LEVELS[Announcement::LEVEL_INFO]['description'],
+                'citizen_action' => 'Cegah pembakaran lahan terbuka dan ikuti pembaruan resmi otoritas daerah.',
                 'count' => $stats['info'],
             ],
         ];
@@ -178,8 +210,12 @@ class AnnouncementController extends Controller
             'search' => $search,
             'sort' => $sort,
             'stats' => $stats,
+            'lastUpdatedIso' => $stats['last_updated_at']
+                ? Carbon::parse($stats['last_updated_at'])->toIso8601String()
+                : null,
             'lastUpdatedFormatted' => $lastUpdatedFormatted,
             'categories' => $categories,
+            'levelGuides' => $levelGuides,
             'levels' => Announcement::LEVELS,
         ]);
     }
@@ -213,52 +249,57 @@ class AnnouncementController extends Controller
 
     /**
      * Memformat objek Announcement dengan metadata terstandarisasi untuk frontend.
+     *
+     * @return array<string, mixed>
      */
     private function formatAnnouncement(Announcement $item, bool $includeBody = false): array
     {
         $publishedAt = $item->published_at ?? $item->created_at ?? now();
-        $carbonDate = Carbon::parse($publishedAt)->setTimezone('Asia/Makassar');
+        $carbonDate = Carbon::parse($publishedAt);
+        $displayDate = $carbonDate->copy()->setTimezone('Asia/Jakarta');
+        $levelInt = (int) $item->level;
 
         $levelMap = [
             Announcement::LEVEL_DARURAT => [
                 'label' => 'Siaga Darurat',
-                'color' => '#E63946',
-                'badge_class' => 'bg-[#E63946]/15 text-[#E63946] border-[#E63946]/30',
-                'dot_class' => 'bg-[#E63946]',
+                'color' => '#991B1B',
+                'badge_class' => 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]',
+                'dot_class' => 'bg-[#B91C1C]',
                 'icon' => 'ShieldAlert',
             ],
             Announcement::LEVEL_WASPADA => [
                 'label' => 'Waspada',
-                'color' => '#F4A261',
-                'badge_class' => 'bg-[#F4A261]/15 text-[#F4A261] border-[#F4A261]/30',
-                'dot_class' => 'bg-[#F4A261]',
+                'color' => '#854D0E',
+                'badge_class' => 'bg-[#FEF9C3] text-[#854D0E] border-[#FDE047]',
+                'dot_class' => 'bg-[#CA8A04]',
                 'icon' => 'AlertTriangle',
             ],
             Announcement::LEVEL_INFO => [
                 'label' => 'Informasi',
-                'color' => '#2A9D8F',
-                'badge_class' => 'bg-[#2A9D8F]/15 text-[#2A9D8F] border-[#2A9D8F]/30',
-                'dot_class' => 'bg-[#2A9D8F]',
+                'color' => '#166534',
+                'badge_class' => 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]',
+                'dot_class' => 'bg-[#15803D]',
                 'icon' => 'Info',
             ],
         ];
 
-        $levelMeta = $levelMap[$item->level] ?? $levelMap[Announcement::LEVEL_INFO];
+        $levelMeta = $levelMap[$levelInt] ?? $levelMap[Announcement::LEVEL_INFO];
+        $levelDef = Announcement::LEVELS[$levelInt] ?? Announcement::LEVELS[Announcement::LEVEL_INFO];
 
         // Pilih aset fotografi yang sesuai konteks artikel
         $textToCheck = Str::lower($item->title . ' ' . $item->summary . ' ' . $item->body);
         $imageUrl = '/images/forest-canopy.jpg';
-        $imageCaption = 'Kondisi kanopi hutan tropis Kalimantan';
+        $imageCaption = 'Kondisi kanopi hutan tropis Indonesia';
 
         if (Str::contains($textToCheck, ['gambut', 'rawa', 'sekat kanal', 'sumur bor'])) {
             $imageUrl = '/images/peatland-gambut.jpg';
-            $imageCaption = 'Lahan gambut rawan kekeringan di Kalimantan';
+            $imageCaption = 'Lahan gambut rawan kekeringan di Indonesia';
         } elseif (Str::contains($textToCheck, ['padam', 'manggala agni', 'water bombing', 'patroli', 'pemadaman', 'api'])) {
             $imageUrl = '/images/wildfire-firefighter.jpg';
             $imageCaption = 'Petugas Manggala Agni dan posko siaga pemadaman';
         } elseif (Str::contains($textToCheck, ['asap', 'hujan', 'kering', 'hth', 'cuaca', 'bmkg', 'udara', 'klimatologi'])) {
             $imageUrl = '/images/smoke-haze.jpg';
-            $imageCaption = 'Kondisi kabut asap dan cuaca kering di Kalimantan';
+            $imageCaption = 'Kondisi kabut asap dan cuaca kering';
         } elseif (Str::contains($textToCheck, ['sosialisasi', 'mpa', 'masyarakat', 'pelatihan', 'relawan', 'warga'])) {
             $imageUrl = '/images/conservation-action.jpg';
             $imageCaption = 'Partisipasi Masyarakat Peduli Api dan pencegahan';
@@ -268,13 +309,20 @@ class AnnouncementController extends Controller
         $wordCount = str_word_count(strip_tags((string) ($item->body ?: $item->summary ?: '')));
         $readingMinutes = max(1, (int) ceil($wordCount / 200));
 
+        $cleanBody = trim(strip_tags((string) $item->body));
+        $summaryText = filled($item->summary)
+            ? trim((string) $item->summary)
+            : Str::limit($cleanBody, 180);
+
         $data = [
             'id' => $item->id,
             'title' => $item->title,
             'slug' => $item->slug,
-            'summary' => $item->summary ?: Str::limit(strip_tags((string) $item->body), 180),
-            'level' => (int) $item->level,
+            'summary' => $summaryText,
+            'level' => $levelInt,
             'level_label' => $levelMeta['label'],
+            'level_description' => $levelDef['description'] ?? '',
+            'action_steps' => $this->actionStepsForLevel($levelInt),
             'level_color' => $levelMeta['color'],
             'level_badge' => $levelMeta['badge_class'],
             'level_dot' => $levelMeta['dot_class'],
@@ -291,17 +339,56 @@ class AnnouncementController extends Controller
             'image_url' => $imageUrl,
             'image_caption' => $imageCaption,
             'reading_time' => $readingMinutes,
-            'published_at' => $carbonDate->toIso8601String(),
-            'published_date_formatted' => $carbonDate->translatedFormat('d F Y'),
-            'published_time_formatted' => $carbonDate->translatedFormat('H:i') . ' WITA',
+            'published_at' => $carbonDate->utc()->toIso8601String(),
+            'published_date_formatted' => $displayDate->translatedFormat('d F Y'),
+            'published_time_formatted' => $displayDate->translatedFormat('H:i') . ' WIB',
             'published_relative' => $carbonDate->diffForHumans(),
         ];
 
         if ($includeBody) {
+            $paragraphs = $item->bodyParagraphs();
+            $normalizedSummary = Str::lower(rtrim($summaryText, ". \t\n\r"));
+            $normalizedFirstPara = isset($paragraphs[0]) ? Str::lower(trim($paragraphs[0])) : '';
+            $normalizedBody = Str::lower($cleanBody);
+
             $data['body'] = $item->body;
-            $data['paragraphs'] = $item->bodyParagraphs();
+            $data['paragraphs'] = $paragraphs;
+            $data['is_summary_duplicate'] = $normalizedSummary !== '' && (
+                $normalizedSummary === $normalizedFirstPara ||
+                Str::startsWith($normalizedBody, $normalizedSummary)
+            );
         }
 
         return $data;
+    }
+
+    /**
+     * Langkah praktis bagi warga sesuai tingkat peringatan dini.
+     *
+     * @return list<string>
+     */
+    private function actionStepsForLevel(int $level): array
+    {
+        if ($level === Announcement::LEVEL_DARURAT) {
+            return [
+                'Kurangi aktivitas di luar ruangan dan tutup rapat pintu serta jendela rumah bila kabut asap mulai masuk.',
+                'Gunakan masker respirator (N95, KN95, atau KF94) saat harus beraktivitas di luar ruangan.',
+                'Ikuti arahan evakuasi BPBD atau satgas setempat dan hubungi layanan darurat 112 bila terjadi sesak napas akut atau api mendekati permukiman.',
+            ];
+        }
+
+        if ($level === Announcement::LEVEL_WASPADA) {
+            return [
+                'Pantau kondisi kualitas udara (ISPU) dan sebaran titik panas di wilayah Anda secara berkala.',
+                'Siapkan masker respirator N95/KN95, terutama untuk anak-anak, lansia, ibu hamil, dan penderita asma.',
+                'Jangan membuka atau membersihkan lahan dengan cara membakar di tengah kondisi cuaca kering atau berangin.',
+            ];
+        }
+
+        return [
+            'Cegah potensi kebakaran dengan tidak membakar sampah, semak kering, atau membuang puntung rokok sembarangan.',
+            'Pelajari panduan kesiapsiagaan keluarga dan pantau pembaruan informasi cuaca serta titik panas daerah.',
+            'Segera laporkan ke posko BPBD atau aparat setempat bila melihat kepulan asap mencurigakan di lahan sekitar.',
+        ];
     }
 }

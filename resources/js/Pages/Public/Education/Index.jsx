@@ -1,18 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
-    Search,
     ArrowRight,
-    RotateCcw,
-    ChevronRight,
     BookOpen,
-    ShieldCheck,
+    ChevronRight,
     Layers,
+    RotateCcw,
+    Search,
+    ShieldCheck,
 } from 'lucide-react';
 import { PublicLayout } from '@/Layouts/PublicLayout';
 import { VisualEducationSection } from '@/Components/Education/VisualEducationSection';
 import { SafetyInteractiveSection } from '@/Components/Guides/SafetyInteractiveSection';
 import { ImageWithFallback } from '@/Components/ImageWithFallback';
+import { EmptyState } from '@/Components/EmptyState';
 
 export default function EducationIndex({
     articles,
@@ -50,7 +51,7 @@ export default function EducationIndex({
         activeCatRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }, [activeCategoryKey]);
 
-    const applyFilters = (overrides = {}) => {
+    const applyFilters = (overrides = {}, onDone = null) => {
         setIsSearching(true);
         const nextType = overrides.tipe !== undefined ? overrides.tipe : selectedType;
         const nextCat = overrides.kategori !== undefined ? overrides.kategori : activeCategoryKey;
@@ -66,14 +67,27 @@ export default function EducationIndex({
         router.get('/edukasi', params, {
             preserveState: true,
             preserveScroll: true,
-            onFinish: () => setIsSearching(false),
+            onFinish: () => {
+                setIsSearching(false);
+                if (typeof onDone === 'function') {
+                    onDone();
+                }
+            },
         });
     };
 
-    const handleTypeChange = (typeKey) => {
+    const handleTypeChange = (typeKey, scrollToInteractive = false) => {
         setSelectedType(typeKey);
         setActiveCategoryKey('semua');
-        applyFilters({ tipe: typeKey, kategori: 'semua' });
+        applyFilters({ tipe: typeKey, kategori: 'semua' }, () => {
+            if (!scrollToInteractive) return;
+            window.requestAnimationFrame(() => {
+                const target = document.getElementById('interactive-module');
+                if (!target) return;
+                const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+            });
+        });
     };
 
     const handleSearchSubmit = (e) => {
@@ -114,6 +128,14 @@ export default function EducationIndex({
     );
 
     const items = articles?.data || [];
+    const currentPage = articles?.current_page || 1;
+    const totalResults = articles?.total ?? items.length;
+    const showFeaturedBlock = Boolean(featuredArticle && !hasActiveFilters && currentPage === 1);
+
+    // Hindari duplikasi item unggulan di daftar tepat di bawahnya saat halaman 1 tanpa filter aktif.
+    const visibleItems = showFeaturedBlock
+        ? items.filter((item) => item.uid !== featuredArticle.uid)
+        : items;
 
     const resolvedTypeTabs = typeTabs.length > 0 ? typeTabs : [
         { key: 'semua', label: 'Semua Materi', count: totalCount },
@@ -135,25 +157,25 @@ export default function EducationIndex({
             description:
                 'Pusat informasi terpadu untuk memahami karakteristik ekosistem gambut, penyebab kebakaran hutan dan lahan, serta protokol praktis keselamatan diri dan keluarga saat terjadi paparan kabut asap.',
             image: '/images/forest-canopy.jpg',
-            imageCaption: 'Perlindungan ekosistem gambut & kesiapsiagaan masyarakat Indonesia',
+            imageCaption: 'Perlindungan ekosistem hutan, lahan gambut, dan kesiapsiagaan masyarakat Indonesia',
         },
         edukasi: {
             eyebrow: 'Platform Literasi Lingkungan',
-            eyebrowColor: 'text-[#52B788]',
+            eyebrowColor: 'text-[#1B4332]',
             title: 'Edukasi & Literasi Karhutla',
             description:
-                'Memahami penyebab kebakaran hutan dan lahan, karakteristik ekosistem gambut Kalimantan, dampak ekologis, serta langkah nyata pencegahan dan pemulihan lingkungan.',
+                'Memahami penyebab kebakaran hutan dan lahan, karakteristik ekosistem gambut Indonesia, dampak ekologis, serta langkah nyata pencegahan dan pemulihan lingkungan.',
             image: '/images/forest-canopy.jpg',
-            imageCaption: 'Kanopi hutan hujan tropis & lahan gambut Kalimantan',
+            imageCaption: 'Kanopi hutan tropis dan ekosistem lahan gambut Indonesia',
         },
         panduan: {
             eyebrow: 'Protokol Mitigasi & Kesiapsiagaan',
-            eyebrowColor: 'text-[#E05A2B]',
+            eyebrowColor: 'text-[#B93F14]',
             title: 'Panduan Keselamatan Karhutla',
             description:
                 'Langkah perlindungan diri, keluarga, dan lingkungan dari risiko kebakaran hutan, lahan gambut, serta paparan kabut asap berbahaya berdasarkan rujukan resmi.',
             image: '/images/smoke-haze.jpg',
-            imageCaption: 'Protokol perlindungan pernapasan & kesiapsiagaan darurat asap',
+            imageCaption: 'Protokol perlindungan pernapasan dan kesiapsiagaan darurat asap',
         },
     }[selectedType] || {
         eyebrow: 'Pusat Literasi & Kesiapsiagaan Masyarakat',
@@ -162,382 +184,457 @@ export default function EducationIndex({
         description:
             'Pusat informasi terpadu untuk memahami ekosistem gambut dan protokol keselamatan masyarakat.',
         image: '/images/forest-canopy.jpg',
-        imageCaption: 'Edukasi & Panduan Keselamatan FireAware',
+        imageCaption: 'Edukasi dan Panduan Keselamatan FireAware Indonesia',
     };
 
     const isGuideItem = (item) => item?.content_type === 'panduan';
 
     return (
         <PublicLayout title="Edukasi & Panduan Karhutla - FireAware Indonesia">
-            <div className="min-h-screen bg-[#F8F9FA] text-[#1E242B] pt-28 sm:pt-32 pb-24 selection:bg-[#52B788]/20 selection:text-[#1B4332]">
-                {/* A. HERO EDUKASI & PANDUAN TERPADU */}
-                <header className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-                    <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-xs text-stone-500 font-medium">
-                        <Link href="/" className="hover:text-[#1E242B] transition-colors">
+            <div className="min-h-screen bg-[#F8F9FA] text-[#1E242B] pt-28 sm:pt-32 pb-20 selection:bg-[#1B4332]/15 selection:text-[#1B4332]">
+                {/* A. HEADER HALAMAN & KONTEKS */}
+                <header className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-6">
+                    <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-[#4B5563] font-medium">
+                        <Link
+                            href="/"
+                            className="min-h-[44px] inline-flex items-center px-1 -ml-1 hover:text-[#1E242B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] rounded transition-colors"
+                        >
                             Beranda
                         </Link>
-                        <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
+                        <ChevronRight className="w-3.5 h-3.5 text-[#6B7280]" aria-hidden="true" />
                         <span className="text-[#1E242B] font-semibold">Edukasi &amp; Panduan</span>
                     </nav>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pb-8 border-b border-stone-200">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center pb-6 border-b border-[#D1D5DB]">
                         <div className="lg:col-span-7">
-                            <p className={`text-xs font-semibold tracking-wider uppercase mb-2 ${heroMeta.eyebrowColor}`}>
+                            <p className={`text-xs font-bold tracking-wider uppercase mb-2 ${heroMeta.eyebrowColor}`}>
                                 {heroMeta.eyebrow}
                             </p>
-                            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-[#1E242B] tracking-tight leading-tight mb-4">
+                            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1E242B] tracking-tight leading-tight mb-3">
                                 {heroMeta.title}
                             </h1>
-                            <p className="text-base sm:text-lg text-stone-600 font-normal leading-relaxed">
+                            <p className="text-sm sm:text-base text-[#374151] leading-relaxed max-w-prose">
                                 {heroMeta.description}
                             </p>
                         </div>
 
                         <div className="lg:col-span-5">
-                            <div className="relative rounded-2xl overflow-hidden aspect-[16/10] bg-stone-100 border border-stone-200">
+                            <figure className="relative rounded-2xl overflow-hidden aspect-[16/10] bg-stone-200 border border-[#D1D5DB]">
                                 <ImageWithFallback
                                     src={heroMeta.image}
                                     alt={heroMeta.title}
                                     className="w-full h-full object-cover"
                                 />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
-                                <p className="absolute bottom-2.5 left-3 text-[11px] text-white/90 font-medium">
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                                <figcaption className="absolute bottom-3 left-3.5 right-3.5 text-xs text-white font-medium leading-snug">
                                     {heroMeta.imageCaption}
-                                </p>
-                            </div>
+                                </figcaption>
+                            </figure>
                         </div>
                     </div>
                 </header>
 
-                {/* B. SEGMENTED TAB PILAR UTAMA (SEMUA MATERI / EDUKASI KARHUTLA / PANDUAN KESELAMATAN) */}
-                <section aria-label="Pilar Materi Utama" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-                    <div className="bg-[#F6F5F2] p-1.5 rounded-2xl border border-stone-200/80 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap scrollbar-none">
-                        {resolvedTypeTabs.map((tab) => {
-                            const isSelected = selectedType === tab.key;
-                            const IconComponent = pillarIcon(tab.key);
+                {/* B. NAVIGASI PILAR, SUB-KATEGORI, DAN PENCARIAN SATU PINTU (DI ATAS MATERI UNGGULAN) */}
+                <section aria-label="Navigasi dan Filter Materi" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
+                    <div className="bg-white rounded-2xl border border-[#D1D5DB] p-4 sm:p-5 shadow-xs space-y-4">
+                        {/* Tab Pilar Utama */}
+                        <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E7EB] pb-4" role="group" aria-label="Pilih pilar materi">
+                            {resolvedTypeTabs.map((tab) => {
+                                const isSelected = selectedType === tab.key;
+                                const IconComponent = pillarIcon(tab.key);
 
-                            const activeClasses =
-                                tab.key === 'panduan'
-                                    ? 'bg-[#E05A2B] text-white border-b-2 border-[#1E242B] shadow-xs'
-                                    : tab.key === 'edukasi'
-                                        ? 'bg-[#1B4332] text-white border-b-2 border-[#52B788] shadow-xs'
-                                        : 'bg-[#1E242B] text-white border-b-2 border-[#E05A2B] shadow-xs';
+                                const activeClasses =
+                                    tab.key === 'panduan'
+                                        ? 'bg-[#B93F14] text-white border-[#B93F14]'
+                                        : tab.key === 'edukasi'
+                                            ? 'bg-[#1B4332] text-white border-[#1B4332]'
+                                            : 'bg-[#1E242B] text-white border-[#1E242B]';
 
-                            return (
-                                <button
-                                    key={tab.key}
-                                    ref={isSelected ? activePillarRef : null}
-                                    type="button"
-                                    aria-pressed={isSelected}
-                                    onClick={() => handleTypeChange(tab.key)}
-                                    className={`flex-none sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                                        isSelected
-                                            ? activeClasses
-                                            : 'text-stone-600 hover:text-[#1E242B] hover:bg-white/70 border-b-2 border-transparent'
-                                    }`}
-                                >
-                                    <IconComponent className="w-4 h-4 shrink-0" />
-                                    <span>{tab.label}</span>
-                                    <span
-                                        className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
-                                            isSelected ? 'bg-white/20 text-white' : 'bg-stone-200/80 text-stone-700'
+                                return (
+                                    <button
+                                        key={tab.key}
+                                        ref={isSelected ? activePillarRef : null}
+                                        type="button"
+                                        aria-pressed={isSelected}
+                                        onClick={() => handleTypeChange(tab.key)}
+                                        className={`min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
+                                            isSelected
+                                                ? activeClasses
+                                                : 'bg-[#F8F9FA] text-[#374151] border-[#D1D5DB] hover:bg-stone-100 hover:text-[#1E242B]'
                                         }`}
                                     >
-                                        {tab.count}
-                                    </span>
-                                </button>
-                            );
-                        })}
+                                        <IconComponent className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                        <span>{tab.label}</span>
+                                        <span
+                                            className={`text-[11px] px-2 py-0.5 rounded-full font-bold tabular-nums ${
+                                                isSelected ? 'bg-white/20 text-white' : 'bg-stone-200 text-[#1E242B]'
+                                            }`}
+                                        >
+                                            {tab.count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {/* Toolbar Search & Sort */}
+                        <search className="space-y-3">
+                            <form
+                                action="/edukasi"
+                                method="GET"
+                                onSubmit={handleSearchSubmit}
+                                className="grid grid-cols-1 lg:grid-cols-12 gap-3"
+                            >
+                                {selectedType && selectedType !== 'semua' && (
+                                    <input type="hidden" name="tipe" value={selectedType} />
+                                )}
+                                {activeCategoryKey && activeCategoryKey !== 'semua' && (
+                                    <input type="hidden" name="kategori" value={activeCategoryKey} />
+                                )}
+
+                                <div className="lg:col-span-7 flex flex-col sm:flex-row gap-2">
+                                    <div className="relative flex-1">
+                                        <label htmlFor="unified-search-q" className="sr-only">
+                                            Cari artikel edukasi atau panduan keselamatan
+                                        </label>
+                                        <Search className="w-4 h-4 text-[#4B5563] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                                        <input
+                                            id="unified-search-q"
+                                            name="q"
+                                            type="search"
+                                            autoComplete="off"
+                                            autoCorrect="off"
+                                            autoCapitalize="none"
+                                            spellCheck={false}
+                                            enterKeyHint="search"
+                                            placeholder="Cari topik gambut, masker N95, hukum, atau kata kunci..."
+                                            value={searchQuery}
+                                            onChange={(e) => setSearchQuery(e.target.value)}
+                                            className="w-full min-h-[44px] pl-10 pr-3 py-2 text-sm rounded-xl bg-white border border-[#6B7280] text-[#1E242B] placeholder:text-[#525866] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B4332]"
+                                        />
+                                    </div>
+                                    <button
+                                        type="submit"
+                                        disabled={isSearching}
+                                        className="min-h-[44px] px-5 py-2 rounded-xl bg-[#1B4332] hover:bg-[#143326] text-white text-sm font-semibold transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                    >
+                                        {isSearching ? 'Mencari...' : 'Cari'}
+                                    </button>
+                                </div>
+
+                                <div className="lg:col-span-5 flex flex-wrap sm:flex-nowrap items-center gap-2">
+                                    <div className="flex-1 min-w-[160px]">
+                                        <label htmlFor="unified-sort" className="sr-only">
+                                            Urutkan materi
+                                        </label>
+                                        <select
+                                            id="unified-sort"
+                                            name="sort"
+                                            value={selectedSort}
+                                            onChange={handleSortChange}
+                                            className="w-full min-h-[44px] text-sm py-2 px-3 rounded-xl bg-white border border-[#6B7280] text-[#1E242B] font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B4332]"
+                                        >
+                                            <option value="terbaru">Urutkan: Terbaru</option>
+                                            <option value="populer">Urutkan: Waktu Baca Terpanjang</option>
+                                            <option value="terlama">Urutkan: Terlama</option>
+                                        </select>
+                                    </div>
+
+                                    {hasActiveFilters && (
+                                        <button
+                                            type="button"
+                                            onClick={handleResetFilter}
+                                            disabled={isSearching}
+                                            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-[#1E242B] bg-white border border-[#6B7280] hover:bg-stone-100 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                        >
+                                            <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                                            <span>Reset</span>
+                                        </button>
+                                    )}
+                                </div>
+                            </form>
+
+                            {/* Sub-kategori (Single-row scrollable desktop & mobile friendly) */}
+                            {categories.length > 0 && (
+                                <div className="pt-1">
+                                    <p className="text-xs font-semibold text-[#4B5563] mb-2">
+                                        Filter Topik Pembahasan:
+                                    </p>
+                                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                                        {categories.map((cat) => {
+                                            const isActive = activeCategoryKey === cat.key;
+                                            const isPanduanCat = selectedType === 'panduan' || cat.content_type === 'panduan';
+                                            const activeSubClass = isPanduanCat
+                                                ? 'bg-[#B93F14] text-white border-[#B93F14]'
+                                                : 'bg-[#1B4332] text-white border-[#1B4332]';
+
+                                            return (
+                                                <button
+                                                    key={cat.key}
+                                                    ref={isActive ? activeCatRef : null}
+                                                    type="button"
+                                                    aria-pressed={isActive}
+                                                    onClick={() => handleCategoryClick(cat.key)}
+                                                    className={`min-h-[44px] flex-none inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
+                                                        isActive
+                                                            ? activeSubClass
+                                                            : 'bg-[#F8F9FA] text-[#374151] border-[#D1D5DB] hover:bg-stone-100 hover:text-[#1E242B]'
+                                                    }`}
+                                                >
+                                                    <span>{cat.name}</span>
+                                                    <span
+                                                        className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
+                                                            isActive ? 'bg-white/20 text-white' : 'bg-stone-200 text-[#1E242B]'
+                                                        }`}
+                                                    >
+                                                        {cat.count}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B5563] pt-1" aria-live="polite">
+                                <span>
+                                    Menampilkan <strong className="text-[#1E242B]">{totalResults}</strong> materi
+                                    {hasActiveFilters ? ' sesuai filter aktif' : ''}.
+                                </span>
+                                {selectedType === 'semua' && (
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleTypeChange('edukasi', true)}
+                                            className="min-h-[44px] inline-flex items-center gap-1 font-semibold text-[#1B4332] hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] rounded"
+                                        >
+                                            <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                                            <span>Buka Kuis &amp; Mitos Karhutla</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleTypeChange('panduan', true)}
+                                            className="min-h-[44px] inline-flex items-center gap-1 font-semibold text-[#B93F14] hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] rounded"
+                                        >
+                                            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                                            <span>Buka Checklist Keselamatan &amp; FAQ</span>
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </search>
                     </div>
                 </section>
 
                 {/* C. MATERI UNGGULAN (EDITORIAL LEAD) */}
-                {featuredArticle && !hasActiveFilters && (
-                    <section aria-labelledby="featured-item-heading" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 bg-[#F6F5F2] rounded-2xl p-6 sm:p-8 items-center border border-stone-200/70">
-                            <div className="md:col-span-5 overflow-hidden rounded-xl aspect-[16/10] bg-stone-200">
-                                <ImageWithFallback
-                                    src={featuredArticle.image_url || featuredArticle.thumbnail_image}
-                                    alt={featuredArticle.image_caption || featuredArticle.title}
-                                    className="w-full h-full object-cover"
-                                />
-                            </div>
-
-                            <div className="md:col-span-7 flex flex-col justify-between">
-                                <div>
-                                    <div className="flex flex-wrap items-center gap-2 text-xs mb-2.5">
-                                        <span
-                                            className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider text-white ${
-                                                isGuideItem(featuredArticle) ? 'bg-[#E05A2B]' : 'bg-[#1B4332]'
-                                            }`}
-                                        >
-                                            {featuredArticle.featured_badge || (isGuideItem(featuredArticle) ? 'Panduan Utama' : 'Artikel Pilihan')}
-                                        </span>
-                                        <span
-                                            className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                                                isGuideItem(featuredArticle)
-                                                    ? 'bg-[#E05A2B]/10 text-[#E05A2B] border-[#E05A2B]/25'
-                                                    : 'bg-[#1B4332]/10 text-[#1B4332] border-[#1B4332]/20'
-                                            }`}
-                                        >
-                                            {featuredArticle.content_type_label || (isGuideItem(featuredArticle) ? 'Panduan Keselamatan' : 'Edukasi Lingkungan')}
-                                        </span>
-                                        <span className="text-[#1E242B] font-semibold">
-                                            {featuredArticle.category_label}
-                                        </span>
-                                        <span className="text-stone-300">•</span>
-                                        <span className="text-stone-500 font-medium">
-                                            {featuredArticle.reading_time_minutes} mnt baca
-                                        </span>
-                                    </div>
-
-                                    <h2 id="featured-item-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1E242B] tracking-tight leading-snug mb-3">
-                                        <Link
-                                            href={featuredArticle.url || `/edukasi/${featuredArticle.slug}`}
-                                            className={isGuideItem(featuredArticle) ? 'hover:text-[#E05A2B] transition-colors' : 'hover:text-[#1B4332] transition-colors'}
-                                        >
-                                            {featuredArticle.title}
-                                        </Link>
-                                    </h2>
-
-                                    <p className="text-sm text-stone-600 leading-relaxed mb-4 line-clamp-3">
-                                        {featuredArticle.summary}
-                                    </p>
+                {showFeaturedBlock && (
+                    <section aria-labelledby="featured-item-heading" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+                        <div className="bg-white rounded-2xl border border-[#D1D5DB] overflow-hidden shadow-xs">
+                            <div className="grid grid-cols-1 md:grid-cols-12">
+                                <div className="md:col-span-5 bg-stone-200 aspect-[16/10] md:aspect-auto">
+                                    <ImageWithFallback
+                                        src={featuredArticle.image_url || featuredArticle.thumbnail_image}
+                                        alt={featuredArticle.image_caption || featuredArticle.title}
+                                        className="w-full h-full object-cover"
+                                    />
                                 </div>
 
-                                <div className="pt-3 border-t border-stone-200 flex items-center justify-between text-xs">
-                                    <span className="text-stone-500">
-                                        {featuredArticle.meta_label || 'Penulis'}:{' '}
-                                        <strong className="text-stone-700 font-medium">
-                                            {featuredArticle.meta_value || featuredArticle.author || featuredArticle.source_name}
-                                        </strong>
-                                    </span>
-                                    <Link
-                                        href={featuredArticle.url || `/edukasi/${featuredArticle.slug}`}
-                                        className={`inline-flex items-center gap-1 font-bold hover:underline ${
-                                            isGuideItem(featuredArticle) ? 'text-[#E05A2B]' : 'text-[#1B4332]'
-                                        }`}
-                                    >
-                                        <span>{featuredArticle.featured_cta || 'Baca selengkapnya'}</span>
-                                        <ArrowRight className="w-3.5 h-3.5" />
-                                    </Link>
+                                <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
+                                    <div>
+                                        <div className="flex flex-wrap items-center gap-2 text-xs mb-3">
+                                            <span
+                                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider text-white ${
+                                                    isGuideItem(featuredArticle) ? 'bg-[#B93F14]' : 'bg-[#1B4332]'
+                                                }`}
+                                            >
+                                                {featuredArticle.featured_badge || (isGuideItem(featuredArticle) ? 'Panduan Utama' : 'Artikel Pilihan')}
+                                            </span>
+                                            <span
+                                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold border ${
+                                                    isGuideItem(featuredArticle)
+                                                        ? 'bg-[#FFEDD5] text-[#9A3412] border-[#FDBA74]'
+                                                        : 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
+                                                }`}
+                                            >
+                                                {isGuideItem(featuredArticle) ? (
+                                                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                ) : (
+                                                    <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                )}
+                                                <span>
+                                                    {featuredArticle.content_type_label || (isGuideItem(featuredArticle) ? 'Panduan Keselamatan' : 'Edukasi Lingkungan')}
+                                                </span>
+                                            </span>
+                                            <span className="text-[#374151] font-semibold">
+                                                {featuredArticle.category_label}
+                                            </span>
+                                            <span className="text-[#4B5563]">
+                                                • {featuredArticle.reading_time_minutes} mnt baca
+                                            </span>
+                                        </div>
+
+                                        <h2 id="featured-item-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1E242B] tracking-tight leading-snug mb-3">
+                                            <Link
+                                                href={featuredArticle.url || `/edukasi/${featuredArticle.slug}`}
+                                                className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] rounded"
+                                            >
+                                                {featuredArticle.title}
+                                            </Link>
+                                        </h2>
+
+                                        <p className="text-sm text-[#374151] leading-relaxed max-w-prose line-clamp-3">
+                                            {featuredArticle.summary}
+                                        </p>
+                                    </div>
+
+                                    <div className="pt-4 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+                                        <span className="text-xs text-[#4B5563]">
+                                            {featuredArticle.meta_label || 'Penulis'}:{' '}
+                                            <strong className="text-[#1E242B] font-semibold">
+                                                {featuredArticle.meta_value || featuredArticle.author || featuredArticle.source_name}
+                                            </strong>
+                                        </span>
+                                        <Link
+                                            href={featuredArticle.url || `/edukasi/${featuredArticle.slug}`}
+                                            className={`min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
+                                                isGuideItem(featuredArticle)
+                                                    ? 'bg-[#B93F14] hover:bg-[#99320F]'
+                                                    : 'bg-[#1B4332] hover:bg-[#143326]'
+                                            }`}
+                                        >
+                                            <span>{featuredArticle.featured_cta || 'Baca selengkapnya'}</span>
+                                            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                                        </Link>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </section>
                 )}
 
-                {/* D. PENCARIAN SATU PINTU & FILTER SUB-KATEGORI */}
-                <section aria-label="Filter dan Pencarian Materi" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-                    <search className="flex flex-col gap-3 pb-4 border-b border-stone-200">
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                            {/* Sub-kategori (Single-row scrollable) */}
-                            <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1 scrollbar-none">
-                                {categories.map((cat) => {
-                                    const isActive = activeCategoryKey === cat.key;
-                                    const activeSubClass =
-                                        selectedType === 'panduan' || cat.content_type === 'panduan'
-                                            ? isActive
-                                                ? 'bg-[#E05A2B] text-white border-b-2 border-[#1E242B]'
-                                                : 'text-stone-600 hover:text-[#1E242B] hover:bg-stone-200/60 border-b-2 border-transparent'
-                                            : isActive
-                                                ? 'bg-[#1B4332] text-white border-b-2 border-[#52B788]'
-                                                : 'text-stone-600 hover:text-[#1E242B] hover:bg-stone-200/60 border-b-2 border-transparent';
-
-                                    return (
-                                        <button
-                                            key={cat.key}
-                                            ref={isActive ? activeCatRef : null}
-                                            type="button"
-                                            aria-pressed={isActive}
-                                            onClick={() => handleCategoryClick(cat.key)}
-                                            className={`flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${activeSubClass}`}
-                                        >
-                                            <span>{cat.name}</span>
-                                            <span
-                                                className={`ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full ${
-                                                    isActive ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-600'
-                                                }`}
-                                            >
-                                                {cat.count}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            {/* Kotak Pencarian Terpadu & Urutan */}
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                <form action="/edukasi" method="GET" onSubmit={handleSearchSubmit} className="relative flex-1 sm:w-64">
-                                    <label htmlFor="unified-search-q" className="sr-only">
-                                        Cari artikel edukasi atau panduan keselamatan
-                                    </label>
-                                    <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                                    <input
-                                        id="unified-search-q"
-                                        name="q"
-                                        type="search"
-                                        autoComplete="off"
-                                        autoCorrect="off"
-                                        autoCapitalize="none"
-                                        spellCheck={false}
-                                        enterKeyHint="search"
-                                        placeholder="Cari edukasi atau panduan..."
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-white border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332] text-[#1E242B]"
-                                    />
-                                </form>
-
-                                <div>
-                                    <label htmlFor="unified-sort" className="sr-only">
-                                        Urutkan materi
-                                    </label>
-                                    <select
-                                        id="unified-sort"
-                                        name="sort"
-                                        value={selectedSort}
-                                        onChange={handleSortChange}
-                                        className="text-xs py-1.5 pl-3 pr-7 rounded-lg bg-white border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332] text-stone-700 font-medium cursor-pointer"
-                                    >
-                                        <option value="terbaru">Terbaru</option>
-                                        <option value="populer">Waktu Baca</option>
-                                        <option value="terlama">Terlama</option>
-                                    </select>
-                                </div>
-
-                                {hasActiveFilters && (
-                                    <button
-                                        type="button"
-                                        onClick={handleResetFilter}
-                                        disabled={isSearching}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-stone-600 bg-stone-200/70 hover:bg-stone-300 transition-colors cursor-pointer"
-                                        title="Reset filter pencarian"
-                                    >
-                                        <RotateCcw className="w-3 h-3" />
-                                        <span>Reset</span>
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    </search>
-                </section>
-
-                {/* E. DAFTAR KATALOG TERPADU (DENGAN BADGE PEMBEDA TIPE MATERI) */}
-                <section aria-label="Katalog Edukasi dan Panduan" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
+                {/* D. DAFTAR KATALOG TERPADU */}
+                <section aria-labelledby="catalog-list-heading" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
                     {items.length === 0 ? (
-                        <div className="py-16 text-center max-w-md mx-auto">
-                            <p className="text-sm font-semibold text-[#1E242B] mb-1">
-                                {empty_message}
-                            </p>
-                            <p className="text-xs text-stone-500 mb-4 leading-relaxed">
-                                Tidak ditemukan artikel edukasi maupun panduan keselamatan dengan kriteria pencarian tersebut.
-                            </p>
-                            <button
-                                type="button"
-                                onClick={handleResetFilter}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1E242B] text-white text-xs font-semibold hover:bg-[#1B4332] transition-colors cursor-pointer"
-                            >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span>Tampilkan Semua Materi</span>
-                            </button>
-                        </div>
+                        <EmptyState
+                            title={empty_message}
+                            description="Tidak ditemukan artikel edukasi maupun panduan keselamatan dengan kata kunci atau topik tersebut."
+                            action={
+                                <button
+                                    type="button"
+                                    onClick={handleResetFilter}
+                                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1E242B] text-white text-sm font-semibold hover:bg-[#1B4332] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                >
+                                    <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                                    <span>Tampilkan Semua Materi</span>
+                                </button>
+                            }
+                        />
                     ) : (
                         <div>
-                            <div className="divide-y divide-stone-200">
-                                {items.map((item) => {
-                                    const isGuide = isGuideItem(item);
-                                    const itemUrl = item.url || (isGuide ? `/panduan/${item.slug}` : `/edukasi/${item.slug}`);
+                            {visibleItems.length > 0 && (
+                                <>
+                                    <div className="flex items-center justify-between gap-2 mb-4">
+                                        <h2 id="catalog-list-heading" className="font-display text-lg sm:text-xl font-bold text-[#1E242B]">
+                                            {showFeaturedBlock ? 'Materi Lainnya' : 'Daftar Materi'}
+                                        </h2>
+                                    </div>
 
-                                    return (
-                                        <article
-                                            key={item.uid || `${item.content_type || 'edu'}-${item.id}`}
-                                            className="py-6 first:pt-2 transition-colors hover:bg-stone-100/50 -mx-4 px-4 rounded-xl group"
-                                        >
-                                            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 mb-2.5">
-                                                <div className="flex flex-wrap items-center gap-2 text-xs">
-                                                    {/* Badge Pembeda: Edukasi Lingkungan vs Panduan Keselamatan */}
-                                                    <span
-                                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border ${
-                                                            isGuide
-                                                                ? 'bg-[#E05A2B]/10 text-[#E05A2B] border-[#E05A2B]/25'
-                                                                : 'bg-[#1B4332]/10 text-[#1B4332] border-[#1B4332]/20'
-                                                        }`}
-                                                    >
-                                                        {isGuide ? (
-                                                            <ShieldCheck className="w-3 h-3 shrink-0" />
-                                                        ) : (
-                                                            <BookOpen className="w-3 h-3 shrink-0" />
-                                                        )}
-                                                        <span>
-                                                            {item.content_type_label || (isGuide ? 'Panduan Keselamatan' : 'Edukasi Lingkungan')}
-                                                        </span>
-                                                    </span>
+                                    <div className="space-y-4">
+                                        {visibleItems.map((item) => {
+                                            const isGuide = isGuideItem(item);
+                                            const itemUrl = item.url || (isGuide ? `/panduan/${item.slug}` : `/edukasi/${item.slug}`);
 
-                                                    <span className={`font-semibold ${isGuide ? 'text-[#E05A2B]' : 'text-[#1B4332]'}`}>
-                                                        {item.category_label}
-                                                    </span>
-                                                    <span className="text-stone-300">•</span>
-                                                    <span className="text-stone-500 font-medium">
-                                                        {item.published_date_formatted}
-                                                    </span>
-                                                    <span className="text-stone-300">•</span>
-                                                    <span className="text-stone-500 font-medium">
-                                                        {item.reading_time_minutes} mnt baca
-                                                    </span>
-                                                </div>
-
-                                                <span className="text-xs text-stone-500">
-                                                    {item.meta_label || (isGuide ? 'Rujukan' : 'Penulis')}:{' '}
-                                                    <span className="text-stone-700 font-medium">
-                                                        {item.meta_value || item.author || item.source_name}
-                                                    </span>
-                                                </span>
-                                            </div>
-
-                                            <h2
-                                                className={`font-display text-lg sm:text-xl font-bold text-[#1E242B] transition-colors leading-snug mb-2 ${
-                                                    isGuide ? 'group-hover:text-[#E05A2B]' : 'group-hover:text-[#1B4332]'
-                                                }`}
-                                            >
-                                                <Link href={itemUrl}>
-                                                    {item.title}
-                                                </Link>
-                                            </h2>
-
-                                            <p className="text-sm text-stone-600 leading-relaxed max-w-4xl mb-3 line-clamp-2">
-                                                {item.summary}
-                                            </p>
-
-                                            <div>
-                                                <Link
-                                                    href={itemUrl}
-                                                    className={`inline-flex items-center gap-1 text-xs font-bold hover:underline ${
-                                                        isGuide ? 'text-[#E05A2B]' : 'text-[#1B4332]'
+                                            return (
+                                                <article
+                                                    key={item.uid || `${item.content_type || 'edu'}-${item.id}`}
+                                                    className={`bg-white rounded-xl border border-[#D1D5DB] border-l-4 p-5 sm:p-6 hover:border-[#9CA3AF] transition-colors ${
+                                                        isGuide ? 'border-l-[#B93F14]' : 'border-l-[#1B4332]'
                                                     }`}
                                                 >
-                                                    <span>{item.read_cta || (isGuide ? 'Baca panduan' : 'Baca artikel')}</span>
-                                                    <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                                                </Link>
-                                            </div>
-                                        </article>
-                                    );
-                                })}
-                            </div>
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-xs">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span
+                                                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md font-bold border ${
+                                                                    isGuide
+                                                                        ? 'bg-[#FFEDD5] text-[#9A3412] border-[#FDBA74]'
+                                                                        : 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
+                                                                }`}
+                                                            >
+                                                                {isGuide ? (
+                                                                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                                ) : (
+                                                                    <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                                )}
+                                                                <span>
+                                                                    {item.content_type_label || (isGuide ? 'Panduan Keselamatan' : 'Edukasi Lingkungan')}
+                                                                </span>
+                                                            </span>
+
+                                                            <span className="font-semibold text-[#1E242B]">
+                                                                {item.category_label}
+                                                            </span>
+                                                            <span className="text-[#4B5563]">
+                                                                • {item.published_date_formatted}
+                                                            </span>
+                                                            <span className="text-[#4B5563]">
+                                                                • {item.reading_time_minutes} mnt baca
+                                                            </span>
+                                                        </div>
+
+                                                        <span className="text-[#4B5563]">
+                                                            {item.meta_label || (isGuide ? 'Rujukan' : 'Penulis')}:{' '}
+                                                            <strong className="text-[#1E242B] font-semibold">
+                                                                {item.meta_value || item.author || item.source_name}
+                                                            </strong>
+                                                        </span>
+                                                    </div>
+
+                                                    <h3 className="font-display text-lg sm:text-xl font-bold text-[#1E242B] leading-snug mb-2">
+                                                        <Link
+                                                            href={itemUrl}
+                                                            className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] rounded"
+                                                        >
+                                                            {item.title}
+                                                        </Link>
+                                                    </h3>
+
+                                                    <p className="text-sm text-[#374151] leading-relaxed max-w-prose mb-4 line-clamp-2">
+                                                        {item.summary}
+                                                    </p>
+
+                                                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5E7EB]">
+                                                        <Link
+                                                            href={itemUrl}
+                                                            className={`min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
+                                                                isGuide
+                                                                    ? 'bg-[#FFEDD5] text-[#9A3412] hover:bg-[#B93F14] hover:text-white'
+                                                                    : 'bg-[#DCFCE7] text-[#166534] hover:bg-[#1B4332] hover:text-white'
+                                                            }`}
+                                                        >
+                                                            <span>{item.read_cta || (isGuide ? 'Baca panduan' : 'Baca artikel')}</span>
+                                                            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                                                        </Link>
+                                                    </div>
+                                                </article>
+                                            );
+                                        })}
+                                    </div>
+                                </>
+                            )}
 
                             {/* Pagination */}
                             {articles?.links && articles.links.length > 3 && (
-                                <nav aria-label="Navigasi Halaman" className="pt-10 flex items-center justify-center gap-1.5 border-t border-stone-200 mt-6">
+                                <nav aria-label="Navigasi Halaman" className="pt-8 flex flex-wrap items-center justify-center gap-1.5 mt-6 border-t border-[#D1D5DB]">
                                     {articles.links.map((link, idx) => {
                                         const cleanLabel = link.label
-                                            .replace('&laquo; Previous', '← Sebelumnya')
-                                            .replace('Next &raquo;', 'Selanjutnya →');
+                                            .replace('&laquo; Previous', 'Sebelumnya')
+                                            .replace('Next &raquo;', 'Selanjutnya');
 
                                         if (!link.url) {
                                             return (
                                                 <span
                                                     key={idx}
-                                                    className="px-3 py-1.5 rounded-lg text-xs text-stone-400 bg-stone-100 select-none cursor-not-allowed"
+                                                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-medium text-[#525866] bg-stone-100 border border-[#E5E7EB] select-none cursor-not-allowed"
                                                 >
                                                     {cleanLabel}
                                                 </span>
@@ -550,10 +647,11 @@ export default function EducationIndex({
                                                 href={link.url}
                                                 preserveScroll
                                                 preserveState
-                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                                aria-current={link.active ? 'page' : undefined}
+                                                className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
                                                     link.active
                                                         ? 'bg-[#1E242B] text-white'
-                                                        : 'bg-white text-stone-700 hover:bg-stone-100 border border-stone-300'
+                                                        : 'bg-white text-[#1E242B] hover:bg-stone-100 border border-[#6B7280]'
                                                 }`}
                                             >
                                                 {cleanLabel}
@@ -566,72 +664,16 @@ export default function EducationIndex({
                     )}
                 </section>
 
-                {/* F. MODUL INTERAKTIF SESUAI PILAR AKTIF */}
+                {/* E. MODUL INTERAKTIF SESUAI PILAR AKTIF */}
                 {selectedType === 'edukasi' && (
-                    <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 border-t border-stone-200">
+                    <section id="interactive-module" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 border-t border-[#D1D5DB]">
                         <VisualEducationSection />
                     </section>
                 )}
 
                 {selectedType === 'panduan' && (
-                    <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 border-t border-stone-200">
+                    <section id="interactive-module" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 border-t border-[#D1D5DB]">
                         <SafetyInteractiveSection />
-                    </section>
-                )}
-
-                {selectedType === 'semua' && (
-                    <section aria-label="Modul Interaktif" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 border-t border-stone-200">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                            <div className="p-6 rounded-2xl bg-[#F6F5F2] border border-stone-200/80 flex flex-col justify-between">
-                                <div>
-                                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#1B4332] mb-2">
-                                        <BookOpen className="w-3.5 h-3.5" />
-                                        <span>Modul Interaktif Edukasi</span>
-                                    </span>
-                                    <h3 className="font-display text-lg font-bold text-[#1E242B] mb-2">
-                                        Mitos vs Fakta &amp; Kuis Literasi Gambut
-                                    </h3>
-                                    <p className="text-xs sm:text-sm text-stone-600 leading-relaxed mb-4">
-                                        Uji pemahaman mengenai karakteristik kebakaran bawah tanah lahan gambut, fungsi sekat kanal, dan dampak ekologis karhutla.
-                                    </p>
-                                </div>
-                                <div>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleTypeChange('edukasi')}
-                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1B4332] text-white text-xs font-semibold hover:bg-[#2D6A4F] transition-colors cursor-pointer"
-                                    >
-                                        <span>Buka Tab Edukasi Karhutla</span>
-                                        <ArrowRight className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="p-6 rounded-2xl bg-[#F6F5F2] border border-stone-200/80 flex flex-col justify-between">
-                                <div>
-                                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#E05A2B] mb-2">
-                                        <ShieldCheck className="w-3.5 h-3.5" />
-                                        <span>Simulasi &amp; Daftar Periksa Darurat</span>
-                                    </span>
-                                    <h3 className="font-display text-lg font-bold text-[#1E242B] mb-2">
-                                        Protokol Masker N95, Checklist Siaga &amp; Kontak Darurat
-                                    </h3>
-                                    <p className="text-xs sm:text-sm text-stone-600 leading-relaxed mb-4">
-                                        Panduan langkah perlindungan napas keluarga, daftar perlengkapan siaga asap di rumah, serta tanya-jawab darurat karhutla.
-                                    </p>
-                                </div>
-                                <div>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleTypeChange('panduan')}
-                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E05A2B] text-white text-xs font-semibold hover:bg-[#c94d22] transition-colors cursor-pointer"
-                                    >
-                                        <span>Buka Tab Panduan Keselamatan</span>
-                                        <ArrowRight className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
                     </section>
                 )}
             </div>

@@ -1,14 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useEffect, useState } from 'react';
 import {
-    CheckCircle2,
-    RotateCcw,
-    ChevronDown,
-    Check,
     AlertOctagon,
+    Check,
+    ChevronDown,
     PhoneCall,
-    Shield,
-    HeartPulse,
+    RotateCcw,
 } from 'lucide-react';
 
 export function SafetyInteractiveSection() {
@@ -25,7 +21,7 @@ export function SafetyInteractiveSection() {
         {
             id: 'stok_masker',
             title: 'Persediaan Masker Standar N95 / KN95',
-            desc: 'Memiliki persediaan respirator N95/KN95/KF94 minimal untuk kebutuhan 7–14 hari bagi seluruh anggota keluarga.',
+            desc: 'Memiliki persediaan respirator N95/KN95/KF94 minimal untuk kebutuhan 7-14 hari bagi seluruh anggota keluarga.',
         },
         {
             id: 'obat_rutin',
@@ -57,7 +53,7 @@ export function SafetyInteractiveSection() {
             if (saved) {
                 setCheckedItems(JSON.parse(saved));
             }
-        } catch (e) {
+        } catch {
             // Local storage access error fallback
         }
     }, []);
@@ -70,7 +66,7 @@ export function SafetyInteractiveSection() {
         setCheckedItems(updated);
         try {
             localStorage.setItem('fireaware_safety_checklist', JSON.stringify(updated));
-        } catch (e) {
+        } catch {
             // fallback
         }
     };
@@ -79,7 +75,7 @@ export function SafetyInteractiveSection() {
         setCheckedItems({});
         try {
             localStorage.removeItem('fireaware_safety_checklist');
-        } catch (e) {
+        } catch {
             // fallback
         }
     };
@@ -87,38 +83,34 @@ export function SafetyInteractiveSection() {
     const checkedCount = Object.values(checkedItems).filter(Boolean).length;
     const progressPercent = Math.round((checkedCount / initialChecklist.length) * 100);
 
-    // 3. STATE FAQ ACCORDION
-    const [openFaq, setOpenFaq] = useState(0);
-
     const faqs = [
         {
             question: 'Apa tindakan pertama yang harus diambil jika melihat indikasi kebakaran di dekat permukiman?',
             answer: 'Amankan keselamatan diri dan keluarga terlebih dahulu ke lokasi yang tidak terpapar arah angin asap. Jangan mendekati titik api atau mencoba memadamkan kebakaran gambut secara mandiri karena tanah gambut berpori dapat runtuh membara di bawahnya. Segera catat patokan lokasi aman dan hubungi layanan darurat 112 atau posko BPBD terdekat.',
-            source: 'Prosedur Tetap BPBD & Balai PPIKHL KLHK Kalimantan',
+            source: 'Prosedur Tetap BPBD & Ditjen PPI KLHK',
         },
         {
             question: 'Mengapa masker kain atau masker bedah biasa kurang efektif untuk kabut asap karhutla?',
-            answer: 'Asap karhutla didominasi oleh partikel mikroskopis PM2.5 (≤ 2.5 µm). Masker kain dan masker bedah longgar hanya menahan debu kasar dan memiliki celah samping. Gunakan respirator bersertifikasi N95, KN95, atau KF94 dengan segel rapat pada wajah agar partikel berbahaya tidak menembus paru-paru.',
-            source: 'Kementerian Kesehatan RI & World Health Organization (WHO)',
+            answer: 'Partikel kabut asap karhutla didominasi oleh PM2.5 (<= 2,5 mikrometer) yang dapat menembus pori masker kain dan celah masker bedah. Respirator standar N95, KN95, atau KF94 dengan segel wajah rapat menyaring setidaknya 95% partikel asap halus tersebut.',
+            source: 'WHO & Perhimpunan Dokter Paru Indonesia (PDPI)',
         },
         {
-            question: 'Bagaimana cara membuat Ruang Bersih (Clean Air Room) sederhana di rumah?',
-            answer: 'Pilih satu ruangan tengah dengan ventilasi atau jendela paling sedikit. Tutup rapat celah kusen jendela dan bagian bawah pintu menggunakan kain basah atau lakban tebal. Hindari menyalakan lilin, obat nyamuk bakar, atau memasak di dalam ruangan tersebut, serta bersihkan lantai dengan kain pel lembap.',
-            source: 'Pedoman Sanitasi Bencana Asap Kemenkes RI',
+            question: 'Bagaimana menjaga kualitas udara di dalam rumah saat ISPU berada di kategori Tidak Sehat atau Berbahaya?',
+            answer: 'Tutup seluruh jendela, ventilasi, dan lubang angin. Gunakan kain lembap untuk menyumbat celah bawah pintu, jalankan AC pada mode resirkulasi internal (tidak menarik udara luar), dan hidrasi cukup menggunakan air putih agar saluran tenggorokan tidak iritasi.',
+            source: 'Kementerian Kesehatan RI (Ditjen P2P)',
         },
         {
-            question: 'Siapakah kelompok yang paling rentan terhadap paparan asap karhutla?',
-            answer: 'Kelompok rentan meliputi bayi, anak balita, lansia di atas 60 tahun, ibu hamil, serta individu dengan riwayat asma, bronkitis kronis, atau penyakit jantung. Kelompok ini harus membatasi aktivitas luar ruang sepenuhnya ketika kualitas udara berada pada kategori Tidak Sehat.',
-            source: 'Perhimpunan Dokter Paru Indonesia (PDPI)',
+            question: 'Bagaimana cara menyikapi anak-anak, lansia, dan penderita asma saat paparan asap pekat?',
+            answer: 'Kelompok rentan tidak diperkenankan beraktivitas di luar ruangan sama sekali ketika ISPU melewati angka 100. Pastikan penderita asma membawa inhaler pelega napas setiap saat. Segera kunjungi posko layanan kesehatan atau puskesmas apabila muncul sesak napas atau mengi.',
+            source: 'Ikatan Dokter Anak Indonesia (IDAI) & Kemenkes RI',
         },
         {
-            question: 'Kapan warga harus segera mencari pertolongan medis ke Puskesmas atau IGD?',
-            answer: 'Segera periksakan diri bila timbul sesak napas berat yang tidak membaik dalam 30 menit, nyeri dada saat bernapas, bibir atau kuku kebiruan, pusing berlebihan, atau penderita asma yang tidak membaik setelah menggunakan inhaler darurat.',
-            source: 'Protokol Kesehatan Darurat Kabut Asap Kemenkes RI',
+            question: 'Ke mana masyarakat bisa melaporkan adanya pembukaan lahan dengan cara membakar?',
+            answer: 'Masyarakat dapat menghubungi layanan panggilan darurat nasional 112 (bebas pulsa) atau 113 (Pemadam Kebakaran), melapor ke kantor desa/kelurahan terdekat, atau melalui posko siaga darurat karhutla BPBD Provinsi maupun Kabupaten/Kota.',
+            source: 'Badan Nasional Penanggulangan Bencana (BNPB)',
         },
     ];
 
-    // Data Langkah Keselamatan per Fase
     const phaseSteps = {
         sebelum: [
             {
@@ -189,67 +181,70 @@ export function SafetyInteractiveSection() {
     };
 
     return (
-        <div className="space-y-16">
+        <div className="space-y-12">
             {/* D. LANGKAH KESELAMATAN BERURUTAN */}
-            <section aria-labelledby="langkah-heading">
+            <section aria-labelledby="langkah-heading" className="bg-white border border-[#D1D5DB] rounded-2xl p-6 sm:p-8">
                 <div className="mb-6">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#1B4332] mb-1">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#9A3412] mb-1">
                         Instruksi Tindakan Berurutan
                     </p>
-                    <h2 id="langkah-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1C2526] tracking-tight">
+                    <h2 id="langkah-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1E242B] tracking-tight">
                         Langkah Keselamatan Karhutla &amp; Paparan Asap
                     </h2>
-                    <p className="text-xs sm:text-sm text-stone-600 mt-1 max-w-2xl leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#4B5563] mt-1 max-w-prose leading-relaxed">
                         Tindakan berurutan yang perlu dilakukan sebelum ancaman karhutla muncul, saat terjadi kabut asap, dan setelah situasi mereda.
                     </p>
                 </div>
 
                 {/* Tabs Fase Tindakan */}
-                <div className="flex items-center gap-1 border-b border-stone-200 pb-2 mb-6">
+                <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E7EB] pb-4 mb-6" role="group" aria-label="Pilih fase kejadian kebakaran">
                     <button
                         type="button"
+                        aria-pressed={activePhase === 'sebelum'}
                         onClick={() => setActivePhase('sebelum')}
-                        className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
                             activePhase === 'sebelum'
-                                ? 'bg-[#1B4332] text-white'
-                                : 'text-stone-600 hover:text-[#1C2526] hover:bg-stone-100'
+                                ? 'bg-[#1B4332] border-[#1B4332] text-white'
+                                : 'bg-[#F8F9FA] border-[#D1D5DB] text-[#374151] hover:bg-stone-100 hover:text-[#1E242B]'
                         }`}
                     >
                         Sebelum Terjadi Kebakaran
                     </button>
                     <button
                         type="button"
+                        aria-pressed={activePhase === 'saat'}
                         onClick={() => setActivePhase('saat')}
-                        className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
                             activePhase === 'saat'
-                                ? 'bg-[#E05A2B] text-white'
-                                : 'text-stone-600 hover:text-[#1C2526] hover:bg-stone-100'
+                                ? 'bg-[#B93F14] border-[#B93F14] text-white'
+                                : 'bg-[#F8F9FA] border-[#D1D5DB] text-[#374151] hover:bg-stone-100 hover:text-[#1E242B]'
                         }`}
                     >
                         Saat Terjadi Kebakaran
                     </button>
                     <button
                         type="button"
+                        aria-pressed={activePhase === 'setelah'}
                         onClick={() => setActivePhase('setelah')}
-                        className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
                             activePhase === 'setelah'
-                                ? 'bg-[#2A9D8F] text-white'
-                                : 'text-stone-600 hover:text-[#1C2526] hover:bg-stone-100'
+                                ? 'bg-[#1E242B] border-[#1E242B] text-white'
+                                : 'bg-[#F8F9FA] border-[#D1D5DB] text-[#374151] hover:bg-stone-100 hover:text-[#1E242B]'
                         }`}
                     >
                         Setelah Kebakaran Mereda
                     </button>
                 </div>
 
-                {/* Peringatan Bahaya Titik Api (hanya saat fase saat kebakaran) */}
+                {/* Peringatan Bahaya Titik Api */}
                 {activePhase === 'saat' && (
-                    <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs sm:text-sm text-stone-800">
-                        <AlertOctagon className="w-5 h-5 text-[#E05A2B] flex-shrink-0 mt-0.5" />
+                    <div className="mb-6 p-4 rounded-xl bg-[#FEF9C3] border border-[#FDE047] flex items-start gap-3 text-xs sm:text-sm text-[#1E242B]">
+                        <AlertOctagon className="w-5 h-5 text-[#854D0E] shrink-0 mt-0.5" aria-hidden="true" />
                         <div>
-                            <strong className="block font-bold text-[#1C2526] mb-0.5">
+                            <strong className="block font-bold text-[#854D0E] mb-0.5">
                                 Peringatan: Jangan Mendekati Lokasi Kebakaran Lahan
                             </strong>
-                            <p className="leading-relaxed text-stone-700">
+                            <p className="leading-relaxed text-[#1E242B]">
                                 Dilarang mendekati titik api untuk menonton atau mendokumentasikan. Kebakaran gambut merambat di bawah permukaan tanah yang rapuh dan menghasilkan gas beracun. Utamakan evakuasi dan segera hubungi posko darurat.
                             </p>
                         </div>
@@ -261,16 +256,16 @@ export function SafetyInteractiveSection() {
                     {phaseSteps[activePhase]?.map((step) => (
                         <div
                             key={step.num}
-                            className="p-4 sm:p-5 rounded-xl bg-white border border-stone-200 flex items-start gap-3.5"
+                            className="p-4 sm:p-5 rounded-xl bg-[#F8F9FA] border border-[#D1D5DB] flex items-start gap-3.5"
                         >
-                            <span className="w-7 h-7 rounded-lg bg-stone-100 text-[#1C2526] flex items-center justify-center font-bold text-xs flex-shrink-0">
+                            <span className="w-8 h-8 rounded-lg bg-white border border-[#D1D5DB] text-[#1E242B] flex items-center justify-center font-bold text-xs shrink-0 tabular-nums">
                                 {step.num}
                             </span>
                             <div>
-                                <h3 className="font-bold text-sm text-[#1C2526] mb-1">
+                                <h3 className="font-bold text-sm text-[#1E242B] mb-1">
                                     {step.title}
                                 </h3>
-                                <p className="text-xs text-stone-600 leading-relaxed">
+                                <p className="text-xs sm:text-sm text-[#374151] leading-relaxed">
                                     {step.desc}
                                 </p>
                             </div>
@@ -279,15 +274,15 @@ export function SafetyInteractiveSection() {
                 </div>
 
                 {/* Nomor Kontak Darurat Resmi */}
-                <div className="mt-8 p-4 rounded-xl bg-[#F6F5F2] border border-stone-200">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                        <div className="flex items-center gap-2 text-stone-700">
-                            <PhoneCall className="w-4 h-4 text-[#E05A2B] flex-shrink-0" />
+                <div className="mt-6 p-4 rounded-xl bg-[#F8F9FA] border border-[#D1D5DB]">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+                        <div className="flex items-center gap-2 text-[#1E242B]">
+                            <PhoneCall className="w-4 h-4 text-[#991B1B] shrink-0" aria-hidden="true" />
                             <span>
                                 <strong>Kanal Darurat Resmi:</strong> Hubungi <strong>112</strong> (Bebas Pulsa Nasional), <strong>113</strong> (Damkar), atau Posko Siaga BPBD terdekat.
                             </span>
                         </div>
-                        <span className="text-[11px] text-stone-500 italic">
+                        <span className="text-xs text-[#4B5563]">
                             Catat patokan lokasi aman saat melapor
                         </span>
                     </div>
@@ -295,36 +290,36 @@ export function SafetyInteractiveSection() {
             </section>
 
             {/* E. CHECKLIST KESELAMATAN KELUARGA */}
-            <section aria-labelledby="checklist-heading" className="bg-white border border-stone-200 rounded-2xl p-6 sm:p-8">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-stone-200">
+            <section aria-labelledby="checklist-heading" className="bg-white border border-[#D1D5DB] rounded-2xl p-6 sm:p-8">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-[#E5E7EB]">
                     <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#52B788] mb-1">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#1B4332] mb-1">
                             Kesiapsiagaan Mandiri
                         </p>
-                        <h2 id="checklist-heading" className="font-display text-lg sm:text-xl font-bold text-[#1C2526]">
+                        <h2 id="checklist-heading" className="font-display text-lg sm:text-xl font-bold text-[#1E242B]">
                             Checklist Kesiapsiagaan Keluarga
                         </h2>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                        <span className="text-xs text-stone-500 font-medium">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-xs sm:text-sm text-[#374151] font-medium tabular-nums" aria-live="polite">
                             {checkedCount} dari {initialChecklist.length} terpenuhi ({progressPercent}%)
                         </span>
                         <button
                             type="button"
                             onClick={handleResetChecklist}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-stone-600 bg-stone-100 hover:bg-stone-200 rounded-md transition-colors cursor-pointer"
+                            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#1E242B] bg-white border border-[#6B7280] hover:bg-stone-100 rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                         >
-                            <RotateCcw className="w-3 h-3" />
+                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Atur Ulang</span>
                         </button>
                     </div>
                 </div>
 
                 {/* Progress Bar Ramping */}
-                <div className="w-full bg-stone-100 h-2 rounded-full overflow-hidden mb-6">
+                <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden mb-6" aria-hidden="true">
                     <div
-                        className="h-full bg-[#1B4332] transition-all duration-300"
+                        className="h-full bg-[#1B4332] transition-all duration-300 motion-reduce:transition-none"
                         style={{ width: `${progressPercent}%` }}
                     />
                 </div>
@@ -334,94 +329,79 @@ export function SafetyInteractiveSection() {
                     {initialChecklist.map((item) => {
                         const isChecked = Boolean(checkedItems[item.id]);
                         return (
-                            <div
+                            <button
                                 key={item.id}
+                                type="button"
+                                role="checkbox"
+                                aria-checked={isChecked}
                                 onClick={() => handleToggleCheck(item.id)}
-                                className={`p-3.5 rounded-xl border text-xs transition-colors cursor-pointer flex items-start gap-3 select-none ${
+                                className={`min-h-[44px] text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
                                     isChecked
-                                        ? 'bg-[#52B788]/10 border-[#52B788]/40 text-[#1B4332]'
-                                        : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100'
+                                        ? 'bg-[#DCFCE7] border-[#166534] text-[#1E242B]'
+                                        : 'bg-[#F8F9FA] border-[#D1D5DB] text-[#1E242B] hover:bg-stone-100'
                                 }`}
                             >
-                                <span className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center border flex-shrink-0 transition-colors ${
-                                    isChecked
-                                        ? 'bg-[#1B4332] border-[#1B4332] text-white'
-                                        : 'bg-white border-stone-300'
-                                }`}>
-                                    {isChecked && <Check className="w-3 h-3" />}
+                                <span
+                                    className={`w-5 h-5 rounded mt-0.5 flex items-center justify-center border shrink-0 transition-colors ${
+                                        isChecked
+                                            ? 'bg-[#1B4332] border-[#1B4332] text-white'
+                                            : 'bg-white border-[#6B7280]'
+                                    }`}
+                                    aria-hidden="true"
+                                >
+                                    {isChecked && <Check className="w-3.5 h-3.5" />}
                                 </span>
-                                <div className="flex-1">
-                                    <strong className="block font-bold text-[#1C2526] mb-0.5">
+                                <span className="flex-1">
+                                    <strong className="block font-bold text-sm text-[#1E242B] mb-0.5">
                                         {item.title}
                                     </strong>
-                                    <span className="text-stone-600 leading-relaxed block text-[11px]">
+                                    <span className="text-xs text-[#374151] leading-relaxed block">
                                         {item.desc}
                                     </span>
-                                </div>
-                            </div>
+                                </span>
+                            </button>
                         );
                     })}
                 </div>
             </section>
 
-            {/* F. FAQ ACCORDION SEDERHANA */}
-            <section aria-labelledby="faq-heading">
+            {/* F. FAQ ACCORDION */}
+            <section aria-labelledby="faq-heading" className="bg-white border border-[#D1D5DB] rounded-2xl p-6 sm:p-8">
                 <div className="mb-6">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#1B4332] mb-1">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#1B4332] mb-1">
                         Tanya Jawab Singkat
                     </p>
-                    <h2 id="faq-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1C2526] tracking-tight">
+                    <h2 id="faq-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1E242B] tracking-tight">
                         Pertanyaan Umum Keselamatan (FAQ)
                     </h2>
-                    <p className="text-xs sm:text-sm text-stone-600 mt-1 max-w-2xl leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#4B5563] mt-1 max-w-prose leading-relaxed">
                         Jawaban praktis berbasis pedoman resmi Kementerian Kesehatan RI, WHO, dan Badan Nasional Penanggulangan Bencana.
                     </p>
                 </div>
 
-                <div className="divide-y divide-stone-200 border-y border-stone-200">
-                    {faqs.map((faq, index) => {
-                        const isOpen = openFaq === index;
-                        return (
-                            <div key={index} className="py-4">
-                                <button
-                                    type="button"
-                                    onClick={() => setOpenFaq(isOpen ? null : index)}
-                                    className="w-full text-left flex items-start justify-between gap-4 group cursor-pointer"
-                                    aria-expanded={isOpen}
-                                >
-                                    <h3 className="text-sm sm:text-base font-semibold text-[#1C2526] group-hover:text-[#1B4332] transition-colors leading-snug">
-                                        {faq.question}
-                                    </h3>
-                                    <ChevronDown
-                                        className={`w-4 h-4 text-stone-400 group-hover:text-[#1C2526] transition-transform duration-200 flex-shrink-0 mt-1 ${
-                                            isOpen ? 'rotate-180 text-[#1B4332]' : ''
-                                        }`}
-                                    />
-                                </button>
+                <div className="divide-y divide-[#E5E7EB] border-y border-[#E5E7EB]">
+                    {faqs.map((faq, index) => (
+                        <details key={index} open={index === 0} className="group py-2">
+                            <summary className="list-none [&::-webkit-details-marker]:hidden min-h-[44px] py-2 flex items-start gap-3 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]">
+                                <ChevronDown
+                                    className="w-4 h-4 text-[#4B5563] transition-transform duration-200 motion-reduce:transition-none group-open:rotate-180 shrink-0 mt-1"
+                                    aria-hidden="true"
+                                />
+                                <span className="text-sm sm:text-base font-semibold text-[#1E242B] group-hover:text-[#1B4332] leading-snug">
+                                    {faq.question}
+                                </span>
+                            </summary>
 
-                                <AnimatePresence initial={false}>
-                                    {isOpen && (
-                                        <motion.div
-                                            initial={{ height: 0, opacity: 0 }}
-                                            animate={{ height: 'auto', opacity: 1 }}
-                                            exit={{ height: 0, opacity: 0 }}
-                                            transition={{ duration: 0.2 }}
-                                            className="overflow-hidden"
-                                        >
-                                            <div className="pt-2 text-xs sm:text-sm text-stone-700 leading-relaxed pr-6">
-                                                <p className="mb-2 text-stone-700 leading-relaxed">
-                                                    {faq.answer}
-                                                </p>
-                                                <p className="text-[11px] text-stone-500">
-                                                    Sumber: {faq.source}
-                                                </p>
-                                            </div>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
+                            <div className="pb-3 pt-1 pl-7 pr-2 text-xs sm:text-sm text-[#374151] leading-relaxed max-w-prose">
+                                <p className="mb-2 leading-relaxed">
+                                    {faq.answer}
+                                </p>
+                                <p className="text-xs text-[#4B5563]">
+                                    Sumber: {faq.source}
+                                </p>
                             </div>
-                        );
-                    })}
+                        </details>
+                    ))}
                 </div>
             </section>
         </div>

@@ -29,12 +29,12 @@ class EducationArticle extends Model
         ],
         'ekosistem-gambut' => [
             'name' => 'Ekosistem Lahan Gambut',
-            'description' => 'Mengenal karakteristik unik lahan gambut tropis Kalimantan dan dinamika kebakaran bawah tanah (ground fire).',
+            'description' => 'Mengenal karakteristik unik lahan gambut tropis Indonesia dan dinamika kebakaran bawah tanah (ground fire).',
             'icon' => 'bi-moisture',
         ],
         'dampak-lingkungan' => [
             'name' => 'Dampak Lingkungan & Keanekaragaman',
-            'description' => 'Konsekuensi emisi karbon, hilangnya keanekaragaman flora-fauna khas Kalimantan, dan dampak ekologis jangka panjang.',
+            'description' => 'Konsekuensi emisi karbon, hilangnya keanekaragaman flora-fauna hutan Indonesia, dan dampak ekologis jangka panjang.',
             'icon' => 'bi-tree',
         ],
         'teknik-pencegahan' => [
@@ -217,11 +217,11 @@ class EducationArticle extends Model
 
         return match ($this->category) {
             'faktor-penyebab' => 'Ilustrasi kabut asap dan faktor penyebab kebakaran hutan dan lahan',
-            'ekosistem-gambut' => 'Ilustrasi bentang alam ekosistem lahan gambut tropis Kalimantan',
-            'dampak-lingkungan' => 'Ilustrasi keanekaragaman hayati dan kanopi hutan Kalimantan',
+            'ekosistem-gambut' => 'Ilustrasi bentang alam ekosistem lahan gambut tropis Indonesia',
+            'dampak-lingkungan' => 'Ilustrasi keanekaragaman hayati dan kanopi hutan Indonesia',
             'teknik-pencegahan' => 'Ilustrasi aksi restorasi dan pencegahan kebakaran lahan',
             'hukum-kebijakan' => 'Ilustrasi perlindungan kawasan hutan dan regulasi lingkungan',
-            default => 'Ilustrasi edukasi pelestarian lingkungan Kalimantan',
+            default => 'Ilustrasi edukasi pelestarian lingkungan Indonesia',
         };
     }
 

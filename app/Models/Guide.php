@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
- * Model Guide — Panduan Keselamatan Masyarakat Kalimantan.
+ * Model Guide - Panduan Keselamatan Masyarakat Indonesia.
  *
  * Digunakan untuk menyajikan artikel edukasi langkah aman mitigasi asap
  * dan peringatan dini kebakaran hutan/lahan dengan rujukan terpercaya.
@@ -22,7 +22,7 @@ class Guide extends Model
     public const STATUS_DRAFT = 'draft';
 
     /**
-     * Lima kategori resmi sesuai kebutuhan mitigasi karhutla di Kalimantan.
+     * Lima kategori resmi sesuai kebutuhan mitigasi karhutla di Indonesia.
      *
      * @var array<string, array{name: string, description: string, icon: string}>
      */
@@ -189,8 +189,8 @@ class Guide extends Model
             'menghadapi-asap', 'mengurangi-paparan-asap' => 'Ilustrasi kondisi kabut asap karhutla dan mitigasi kesehatan pernapasan',
             'persiapan-saat-kualitas-udara-memburuk' => 'Ilustrasi kawasan lahan gambut dan kesiapsiagaan penurunan kualitas udara',
             'tindakan-ketika-melihat-indikasi-kebakaran' => 'Ilustrasi patroli satgas darat dan pelaporan titik panas karhutla',
-            'cara-memperoleh-informasi-resmi' => 'Ilustrasi kawasan hutan Kalimantan dan rujukan informasi resmi terpercaya',
-            default => 'Ilustrasi tutupan kanopi hutan hujan Kalimantan',
+            'cara-memperoleh-informasi-resmi' => 'Ilustrasi kawasan hutan Indonesia dan rujukan informasi resmi terpercaya',
+            default => 'Ilustrasi tutupan kanopi hutan hujan tropis Indonesia',
         };
     }
 

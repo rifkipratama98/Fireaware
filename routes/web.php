@@ -38,10 +38,11 @@ Route::get('/api/ringkasan', [HomeController::class, 'summary'])->name('home.sum
 // Endpoint data titik panas untuk peta Leaflet
 Route::get('/api/hotspot-map/data', [HotspotMapController::class, 'data'])->name('hotspot.map.data');
 
-// Endpoint telemetri kecepatan & arah angin (Open-Meteo dengan cache server 30 menit)
+// Endpoint telemetri angin & kualitas udara berbasis titik koordinat (dengan rate limit dan cache server)
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/api/wind/indonesia', [WindController::class, 'indonesia'])->name('wind.indonesia');
     Route::get('/api/wind/point', [WindController::class, 'point'])->name('wind.point');
+    Route::get('/api/air-quality/point', [AirQualityController::class, 'point'])->name('air.quality.point');
 });
 
 // Halaman Panduan Keselamatan

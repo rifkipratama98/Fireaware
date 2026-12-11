@@ -1,25 +1,23 @@
 import React, { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import {
-    ChevronRight,
     ArrowLeft,
-    Calendar,
-    Clock,
-    User,
-    Share2,
-    Copy,
-    Check,
     ArrowRight,
-    ExternalLink,
     BookOpen,
+    Check,
+    Copy,
+    ExternalLink,
+    List,
+    Share2,
+    User,
 } from 'lucide-react';
 import { PublicLayout } from '@/Layouts/PublicLayout';
 import { ImageWithFallback } from '@/Components/ImageWithFallback';
+import { formatIndonesiaDateTime } from '@/Lib/ispu';
 
 export default function EducationShow({
     article,
     relatedArticles = [],
-    categoryMeta,
     back_label = 'Kembali ke Edukasi & Panduan',
 }) {
     const [copied, setCopied] = useState(false);
@@ -40,8 +38,8 @@ export default function EducationShow({
                     text: article.summary,
                     url: window.location.href,
                 });
-            } catch (err) {
-                // User cancelled
+            } catch {
+                // User cancelled share sheet
             }
         } else {
             handleCopyLink();
@@ -49,18 +47,25 @@ export default function EducationShow({
     };
 
     const paragraphs = article.paragraphs || (article.content ? article.content.split(/\n\s*\n/) : []);
+    const headings = Array.isArray(article.headings) ? article.headings : [];
+    const showSummary = Boolean(article.summary && !article.is_summary_duplicate);
+    const formattedDateTime = article.published_at
+        ? formatIndonesiaDateTime(article.published_at)
+        : article.published_date_formatted;
+
+    let headingCounter = 0;
 
     return (
-        <PublicLayout title={`${article.title} — Edukasi FireAware`}>
-            <div className="min-h-screen bg-[#F8F9FA] text-[#1C2526] pt-28 sm:pt-32 pb-24 selection:bg-[#52B788]/20 selection:text-[#1B4332]">
-                {/* 1. TOP NAV / BREADCRUMBS */}
-                <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-                    <div className="flex items-center justify-between pb-4 border-b border-stone-200">
+        <PublicLayout title={`${article.title} - Edukasi FireAware Indonesia`}>
+            <div className="min-h-screen bg-[#F8F9FA] text-[#1E242B] pt-28 sm:pt-32 pb-20 selection:bg-[#1B4332]/15 selection:text-[#1B4332]">
+                {/* 1. TOP BAR NAVIGASI & AKSI */}
+                <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#D1D5DB]">
                         <Link
                             href="/edukasi"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-[#1C2526] transition-colors"
+                            className="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#D1D5DB] text-xs sm:text-sm font-semibold text-[#1E242B] hover:bg-stone-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                         >
-                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                             <span>{back_label}</span>
                         </Link>
 
@@ -68,18 +73,18 @@ export default function EducationShow({
                             <button
                                 type="button"
                                 onClick={handleCopyLink}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-stone-600 bg-stone-200/60 hover:bg-stone-200 rounded-md transition-colors cursor-pointer"
+                                className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#1E242B] bg-white border border-[#6B7280] hover:bg-stone-100 rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                                 title="Salin tautan artikel"
                             >
                                 {copied ? (
                                     <>
-                                        <Check className="w-3 h-3 text-[#2A9D8F]" />
-                                        <span className="text-[#2A9D8F]">Tersalin</span>
+                                        <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+                                        <span className="text-[#166534]">Tersalin</span>
                                     </>
                                 ) : (
                                     <>
-                                        <Copy className="w-3 h-3" />
-                                        <span>Salin</span>
+                                        <Copy className="w-4 h-4" aria-hidden="true" />
+                                        <span>Salin Tautan</span>
                                     </>
                                 )}
                             </button>
@@ -87,150 +92,196 @@ export default function EducationShow({
                             <button
                                 type="button"
                                 onClick={handleShare}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-[#1B4332] hover:bg-[#2D6A4F] rounded-md transition-colors cursor-pointer"
-                                title="Bagikan materi"
+                                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#1B4332] hover:bg-[#143326] rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                title="Bagikan artikel edukasi"
                             >
-                                <Share2 className="w-3 h-3" />
+                                <Share2 className="w-4 h-4" aria-hidden="true" />
                                 <span>Bagikan</span>
                             </button>
                         </div>
                     </div>
+                    <span className="sr-only" aria-live="polite">
+                        {copied ? 'Tautan artikel berhasil disalin ke papan klip.' : ''}
+                    </span>
                 </div>
 
                 {/* 2. ARTIKEL DETAIL */}
                 <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
                     <header className="mb-8">
                         <div className="flex flex-wrap items-center gap-2 mb-3 text-xs">
-                            <span className="px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-[#1B4332] text-white">
-                                {article.category_label}
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-bold bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]">
+                                <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>{article.category_label}</span>
                             </span>
-                            <span className="text-stone-300">•</span>
-                            <span className="text-stone-500 font-medium">
-                                {article.published_date_formatted}
+                            <span className="text-[#4B5563] font-medium">
+                                {formattedDateTime}
                             </span>
-                            <span className="text-stone-300">•</span>
-                            <span className="text-stone-500 font-medium">
-                                {article.reading_time_minutes} menit baca
+                            <span className="text-[#4B5563] font-medium">
+                                • {article.reading_time_minutes} menit baca
                             </span>
                         </div>
 
-                        <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-black text-[#1C2526] tracking-tight leading-tight mb-4">
+                        <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1E242B] tracking-tight leading-tight mb-4">
                             {article.title}
                         </h1>
 
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-stone-500 py-3 border-y border-stone-200">
-                            <span className="flex items-center gap-1.5 font-medium text-stone-700">
-                                <User className="w-3.5 h-3.5 text-[#52B788]" />
-                                Ditulis oleh {article.author}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm text-[#4B5563] py-3.5 border-y border-[#D1D5DB]">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-[#1E242B]">
+                                <User className="w-4 h-4 text-[#1B4332]" aria-hidden="true" />
+                                <span>Ditulis oleh {article.author}</span>
                             </span>
                             {article.source_name && (
-                                <>
-                                    <span className="text-stone-300">•</span>
-                                    <span>
-                                        Rujukan: <strong className="text-stone-700 font-medium">{article.source_name}</strong>
-                                    </span>
-                                </>
+                                <span>
+                                    Rujukan: <strong className="text-[#1E242B] font-semibold">{article.source_name}</strong>
+                                </span>
                             )}
                         </div>
                     </header>
 
                     {/* Gambar Pendukung */}
                     {article.image_url && (
-                        <div className="mb-8 rounded-2xl overflow-hidden aspect-[16/9] bg-stone-100 border border-stone-200">
-                            <ImageWithFallback
-                                src={article.image_url}
-                                alt={article.title}
-                                className="w-full h-full object-cover"
-                            />
+                        <figure className="mb-8 rounded-2xl overflow-hidden bg-stone-100 border border-[#D1D5DB]">
+                            <div className="aspect-[16/9]">
+                                <ImageWithFallback
+                                    src={article.image_url}
+                                    alt={article.title}
+                                    className="w-full h-full object-cover"
+                                />
+                            </div>
                             {article.image_caption && (
-                                <p className="p-2.5 text-xs text-stone-500 bg-stone-50 border-t border-stone-200">
+                                <figcaption className="px-4 py-2.5 text-xs text-[#4B5563] bg-white border-t border-[#E5E7EB]">
                                     {article.image_caption}
-                                </p>
+                                </figcaption>
                             )}
+                        </figure>
+                    )}
+
+                    {/* Daftar Isi bila terdapat >= 2 subjudul */}
+                    {headings.length >= 2 && (
+                        <nav
+                            aria-label="Daftar Bagian Artikel"
+                            className="mb-8 p-4 sm:p-5 rounded-2xl bg-white border border-[#D1D5DB]"
+                        >
+                            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1B4332] mb-3">
+                                <List className="w-4 h-4" aria-hidden="true" />
+                                <span>Daftar Pembahasan</span>
+                            </div>
+                            <ol className="space-y-1 text-sm">
+                                {headings.map((heading, idx) => (
+                                    <li key={heading.id || idx}>
+                                        <a
+                                            href={`#${heading.id}`}
+                                            className="min-h-[44px] inline-flex items-center gap-2 text-[#1E242B] hover:text-[#1B4332] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] rounded px-1"
+                                        >
+                                            <span className="text-xs font-bold text-[#1B4332] tabular-nums">
+                                                {idx + 1}.
+                                            </span>
+                                            <span>{heading.text}</span>
+                                        </a>
+                                    </li>
+                                ))}
+                            </ol>
+                        </nav>
+                    )}
+
+                    {/* Ringkasan Pembuka (hanya jika tidak duplikat dengan paragraf pertama) */}
+                    {showSummary && (
+                        <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] border-l-4 border-l-[#1B4332] mb-8">
+                            <p className="text-xs font-bold uppercase tracking-wider text-[#1B4332] mb-1.5">
+                                Inti Pembahasan
+                            </p>
+                            <p className="text-base sm:text-lg text-[#1E242B] font-medium leading-relaxed max-w-prose text-pretty break-words">
+                                {article.summary}
+                            </p>
                         </div>
                     )}
 
-                    {/* Ringkasan Pembuka */}
-                    {article.summary && (
-                        <div className="text-base sm:text-lg text-stone-700 font-medium leading-relaxed mb-8 pb-6 border-b border-stone-200">
-                            {article.summary}
-                        </div>
-                    )}
+                    {/* Isi Artikel */}
+                    <div className="bg-white rounded-2xl border border-[#D1D5DB] p-6 sm:p-8 mb-8">
+                        <div className="space-y-5 text-base text-[#374151] leading-relaxed max-w-prose text-pretty break-words">
+                            {paragraphs.map((p, idx) => {
+                                if (p.startsWith('### ') || p.startsWith('## ')) {
+                                    headingCounter += 1;
+                                    const headingId = `section-${headingCounter}`;
+                                    const lines = p.split(/\r?\n/);
+                                    const cleanHeading = lines[0].replace(/^###?\s+/, '');
+                                    const bodyAfterHeading = lines.slice(1).join('\n').trim();
+                                    return (
+                                        <React.Fragment key={idx}>
+                                            <h2
+                                                id={headingId}
+                                                className="font-display text-lg sm:text-xl font-bold text-[#1E242B] pt-4 pb-1.5 border-b border-[#E5E7EB] tracking-tight scroll-mt-28"
+                                            >
+                                                {cleanHeading}
+                                            </h2>
+                                            {bodyAfterHeading && (
+                                                <p className="leading-relaxed">
+                                                    {bodyAfterHeading}
+                                                </p>
+                                            )}
+                                        </React.Fragment>
+                                    );
+                                }
 
-                    {/* Isi Artikel dengan Subjudul & Paragraf Pendek */}
-                    <div className="space-y-5 text-sm sm:text-base text-stone-700 leading-relaxed font-normal mb-12">
-                        {paragraphs.map((p, idx) => {
-                            // Cek jika baris merupakan subjudul (dimulai dengan ## atau ###)
-                            if (p.startsWith('### ') || p.startsWith('## ')) {
-                                const cleanHeading = p.replace(/^###?\s+/, '');
                                 return (
-                                    <h2
-                                        key={idx}
-                                        className="font-display text-lg sm:text-xl font-bold text-[#1C2526] pt-4 pb-1 border-b border-stone-200 tracking-tight"
-                                    >
-                                        {cleanHeading}
-                                    </h2>
+                                    <p key={idx} className="leading-relaxed">
+                                        {p}
+                                    </p>
                                 );
-                            }
-
-                            return (
-                                <p key={idx} className="leading-relaxed">
-                                    {p}
-                                </p>
-                            );
-                        })}
+                            })}
+                        </div>
                     </div>
 
                     {/* Sumber & Rujukan Ilmiah */}
-                    <div className="p-4 sm:p-5 rounded-xl bg-[#F6F5F2] border border-stone-200 mb-12 text-xs">
-                        <span className="text-stone-500 font-medium block mb-0.5">
-                            Sumber Referensi Ilmiah
-                        </span>
-                        <p className="font-semibold text-[#1C2526] mb-1">
-                            {article.source_name || 'Tim Riset Ekologi FireAware'}
-                        </p>
+                    <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] mb-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span className="text-xs font-bold uppercase tracking-wider text-[#4B5563] block mb-1">
+                                Sumber Referensi Ilmiah
+                            </span>
+                            <p className="text-sm font-bold text-[#1E242B]">
+                                {article.source_name || 'Tim Riset Ekologi FireAware'}
+                            </p>
+                        </div>
                         {article.source_url && (
                             <a
                                 href={article.source_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-[#1B4332] hover:underline"
+                                className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] hover:bg-[#1B4332] hover:text-white text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                             >
                                 <span>Lihat publikasi rujukan</span>
-                                <ExternalLink className="w-3.5 h-3.5" />
+                                <ExternalLink className="w-4 h-4" aria-hidden="true" />
                             </a>
                         )}
                     </div>
 
-                    {/* Artikel Terkait Sederhana (Horizontal List) */}
+                    {/* Artikel Terkait */}
                     {relatedArticles && relatedArticles.length > 0 && (
-                        <section aria-labelledby="related-heading" className="pt-8 border-t border-stone-200">
-                            <h2 id="related-heading" className="text-base font-bold text-[#1C2526] mb-4">
+                        <section aria-labelledby="related-heading" className="pt-8 border-t border-[#D1D5DB]">
+                            <h2 id="related-heading" className="font-display text-lg font-bold text-[#1E242B] mb-4">
                                 Modul Edukasi Terkait
                             </h2>
 
-                            <div className="divide-y divide-stone-200">
+                            <div className="space-y-3">
                                 {relatedArticles.map((item) => (
-                                    <div key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 group">
-                                        <div className="flex-1">
-                                            <span className="text-[11px] text-stone-500 font-medium mr-2">
+                                    <Link
+                                        key={item.id}
+                                        href={`/edukasi/${item.slug}`}
+                                        className="min-h-[44px] flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 rounded-xl bg-white border border-[#D1D5DB] hover:border-[#1B4332] transition-colors group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                    >
+                                        <div>
+                                            <span className="text-xs font-semibold text-[#1B4332] block mb-0.5">
                                                 {item.category_label}
                                             </span>
-                                            <Link
-                                                href={`/edukasi/${item.slug}`}
-                                                className="text-xs sm:text-sm font-semibold text-[#1C2526] group-hover:text-[#1B4332] transition-colors"
-                                            >
+                                            <span className="text-sm font-bold text-[#1E242B] group-hover:underline">
                                                 {item.title}
-                                            </Link>
+                                            </span>
                                         </div>
-                                        <Link
-                                            href={`/edukasi/${item.slug}`}
-                                            className="text-xs font-semibold text-[#1B4332] hover:underline inline-flex items-center gap-1 self-start sm:self-auto"
-                                        >
-                                            <span>Baca</span>
-                                            <ArrowRight className="w-3 h-3" />
-                                        </Link>
-                                    </div>
+                                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1B4332] shrink-0">
+                                            <span>Baca artikel</span>
+                                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                        </span>
+                                    </Link>
                                 ))}
                             </div>
                         </section>

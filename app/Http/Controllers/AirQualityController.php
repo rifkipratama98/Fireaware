@@ -7,7 +7,9 @@ use App\Models\AirQualityStation;
 use App\Models\Province;
 use App\Services\AirQuality\AirQualityCategory;
 use App\Services\AirQuality\AirQualityService;
+use App\Services\AirQuality\PointAirQualityService;
 use App\Services\Weather\WindDataService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -17,7 +19,8 @@ class AirQualityController extends Controller
 {
     public function __construct(
         private AirQualityService $airQuality,
-        private WindDataService $windService
+        private WindDataService $windService,
+        private PointAirQualityService $pointAirQuality
     ) {
     }
 
@@ -232,5 +235,25 @@ class AirQualityController extends Controller
             'dataSourceUrl' => 'https://ispu.kemenlh.go.id/app/#/peta',
             'lastSyncedAt' => $lastSyncedAt ? Carbon::parse($lastSyncedAt)->toIso8601String() : null,
         ]);
+    }
+
+    /**
+     * Endpoint JSON estimasi kualitas udara berbasis koordinat GPS pengguna.
+     */
+    public function point(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        $result = $this->pointAirQuality->getPointAirQuality(
+            (float) $validated['lat'],
+            (float) $validated['lng']
+        );
+
+        $status = ($result['available'] ?? false) === true ? 200 : 503;
+
+        return response()->json($result, $status);
     }
 }

@@ -1,27 +1,25 @@
 import React, { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import {
-    ChevronRight,
-    ArrowLeft,
-    Calendar,
-    Clock,
-    Shield,
-    ExternalLink,
-    Share2,
-    Copy,
-    Check,
-    ArrowRight,
     AlertOctagon,
+    ArrowLeft,
+    ArrowRight,
+    Check,
+    Copy,
+    ExternalLink,
+    List,
     PhoneCall,
+    Share2,
+    ShieldCheck,
 } from 'lucide-react';
 import { PublicLayout } from '@/Layouts/PublicLayout';
 import { ImageWithFallback } from '@/Components/ImageWithFallback';
+import { formatIndonesiaDateTime } from '@/Lib/ispu';
 
 export default function GuideShow({
     guide,
     relatedGuides = [],
-    categoryMeta,
-    back_label = 'Kembali ke Edukasi & Panduan',
+    back_label = 'Kembali ke Panduan & Edukasi',
 }) {
     const [copied, setCopied] = useState(false);
 
@@ -41,8 +39,8 @@ export default function GuideShow({
                     text: guide.summary,
                     url: window.location.href,
                 });
-            } catch (err) {
-                // User cancelled
+            } catch {
+                // User cancelled share sheet
             }
         } else {
             handleCopyLink();
@@ -50,6 +48,11 @@ export default function GuideShow({
     };
 
     const paragraphs = guide.paragraphs || (guide.content ? guide.content.split(/\n\s*\n/) : []);
+    const headings = Array.isArray(guide.headings) ? guide.headings : [];
+    const showSummary = Boolean(guide.summary && !guide.is_summary_duplicate);
+    const formattedDateTime = guide.published_at
+        ? formatIndonesiaDateTime(guide.published_at)
+        : guide.published_date_formatted;
 
     const isFireReportingCategory =
         guide.category === 'tindakan-ketika-melihat-indikasi-kebakaran' ||
@@ -57,16 +60,16 @@ export default function GuideShow({
         guide.title.toLowerCase().includes('titik api');
 
     return (
-        <PublicLayout title={`${guide.title} — Panduan Keselamatan FireAware`}>
-            <div className="min-h-screen bg-[#F8F9FA] text-[#1C2526] pt-28 sm:pt-32 pb-24 selection:bg-[#E05A2B]/20 selection:text-[#E05A2B]">
-                {/* 1. TOP NAV / BREADCRUMBS */}
-                <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-                    <div className="flex items-center justify-between pb-4 border-b border-stone-200">
+        <PublicLayout title={`${guide.title} - Panduan Keselamatan FireAware Indonesia`}>
+            <div className="min-h-screen bg-[#F8F9FA] text-[#1E242B] pt-28 sm:pt-32 pb-20 selection:bg-[#B93F14]/15 selection:text-[#9A3412]">
+                {/* 1. TOP BAR NAVIGASI & AKSI */}
+                <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#D1D5DB]">
                         <Link
-                            href="/edukasi?tipe=panduan"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-[#1C2526] transition-colors"
+                            href="/panduan"
+                            className="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#D1D5DB] text-xs sm:text-sm font-semibold text-[#1E242B] hover:bg-stone-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                         >
-                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                             <span>{back_label}</span>
                         </Link>
 
@@ -74,18 +77,18 @@ export default function GuideShow({
                             <button
                                 type="button"
                                 onClick={handleCopyLink}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-stone-600 bg-stone-200/60 hover:bg-stone-200 rounded-md transition-colors cursor-pointer"
+                                className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#1E242B] bg-white border border-[#6B7280] hover:bg-stone-100 rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                                 title="Salin tautan panduan"
                             >
                                 {copied ? (
                                     <>
-                                        <Check className="w-3 h-3 text-[#2A9D8F]" />
-                                        <span className="text-[#2A9D8F]">Tersalin</span>
+                                        <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+                                        <span className="text-[#166534]">Tersalin</span>
                                     </>
                                 ) : (
                                     <>
-                                        <Copy className="w-3 h-3" />
-                                        <span>Salin</span>
+                                        <Copy className="w-4 h-4" aria-hidden="true" />
+                                        <span>Salin Tautan</span>
                                     </>
                                 )}
                             </button>
@@ -93,67 +96,65 @@ export default function GuideShow({
                             <button
                                 type="button"
                                 onClick={handleShare}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-[#1C2526] hover:bg-[#E05A2B] rounded-md transition-colors cursor-pointer"
-                                title="Bagikan panduan"
+                                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#B93F14] hover:bg-[#99320F] rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                title="Bagikan panduan keselamatan"
                             >
-                                <Share2 className="w-3 h-3" />
+                                <Share2 className="w-4 h-4" aria-hidden="true" />
                                 <span>Bagikan</span>
                             </button>
                         </div>
                     </div>
+                    <span className="sr-only" aria-live="polite">
+                        {copied ? 'Tautan panduan berhasil disalin ke papan klip.' : ''}
+                    </span>
                 </div>
 
                 {/* 2. ARTIKEL PANDUAN */}
                 <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
                     <header className="mb-8">
                         <div className="flex flex-wrap items-center gap-2 mb-3 text-xs">
-                            <span className="px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-[#E05A2B] text-white">
-                                {guide.category_label}
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-bold bg-[#FFEDD5] text-[#9A3412] border border-[#FDBA74]">
+                                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>{guide.category_label}</span>
                             </span>
-                            <span className="text-stone-300">•</span>
-                            <span className="text-stone-500 font-medium">
-                                {guide.published_date_formatted}
+                            <span className="text-[#4B5563] font-medium">
+                                {formattedDateTime}
                             </span>
                             {guide.updated_date_formatted && (
-                                <>
-                                    <span className="text-stone-300">•</span>
-                                    <span className="text-stone-500 font-medium">
-                                        Diperbarui: {guide.updated_date_formatted}
-                                    </span>
-                                </>
+                                <span className="text-[#4B5563] font-medium">
+                                    • Diperbarui: {guide.updated_date_formatted}
+                                </span>
                             )}
-                            <span className="text-stone-300">•</span>
-                            <span className="text-stone-500 font-medium">
-                                {guide.reading_time_minutes} menit baca
+                            <span className="text-[#4B5563] font-medium">
+                                • {guide.reading_time_minutes} menit baca
                             </span>
                         </div>
 
-                        <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-black text-[#1C2526] tracking-tight leading-tight mb-4">
+                        <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1E242B] tracking-tight leading-tight mb-4">
                             {guide.title}
                         </h1>
 
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-stone-500 py-3 border-y border-stone-200">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm text-[#4B5563] py-3.5 border-y border-[#D1D5DB]">
                             <span>
-                                Sumber Referensi: <strong className="text-stone-700 font-medium">{guide.source_name}</strong>
+                                Sumber Referensi: <strong className="text-[#1E242B] font-semibold">{guide.source_name}</strong>
                             </span>
                             {guide.source_notes && (
-                                <>
-                                    <span className="text-stone-300">•</span>
-                                    <span className="italic text-stone-500">{guide.source_notes}</span>
-                                </>
+                                <span className="italic text-[#4B5563]">
+                                    {guide.source_notes}
+                                </span>
                             )}
                         </div>
                     </header>
 
-                    {/* Peringatan Keamanan Jiwa Khusus (Bila Relevan dengan Api) */}
+                    {/* Peringatan Keamanan Jiwa Khusus */}
                     {isFireReportingCategory && (
-                        <div className="mb-8 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs sm:text-sm text-stone-800">
-                            <AlertOctagon className="w-5 h-5 text-[#E05A2B] flex-shrink-0 mt-0.5" />
+                        <div className="mb-8 p-4 sm:p-5 rounded-2xl bg-[#FEF9C3] border border-[#FDE047] flex items-start gap-3 text-sm text-[#1E242B]">
+                            <AlertOctagon className="w-5 h-5 text-[#854D0E] shrink-0 mt-0.5" aria-hidden="true" />
                             <div>
-                                <strong className="block font-bold text-[#1C2526] mb-0.5">
+                                <strong className="block font-bold text-[#854D0E] mb-1">
                                     Peringatan Keselamatan: Dilarang Mendekati Titik Api
                                 </strong>
-                                <p className="leading-relaxed text-stone-700">
+                                <p className="leading-relaxed text-[#1E242B] max-w-prose">
                                     Masyarakat dilarang mendekati api atau mencoba memadamkan kebakaran gambut secara mandiri. Tanah gambut dapat runtuh membara di kedalaman. Catat patokan lokasi aman dan segera hubungi <strong>112</strong> atau posko BPBD.
                                 </p>
                             </div>
@@ -162,96 +163,167 @@ export default function GuideShow({
 
                     {/* Gambar Pendukung Bila Tersedia */}
                     {guide.thumbnail_image && (
-                        <div className="mb-8 rounded-2xl overflow-hidden aspect-[16/9] bg-stone-100 border border-stone-200">
-                            <ImageWithFallback
-                                src={guide.thumbnail_image}
-                                alt={guide.thumbnail_alt || guide.title}
-                                className="w-full h-full object-cover"
-                            />
-                        </div>
+                        <figure className="mb-8 rounded-2xl overflow-hidden bg-stone-100 border border-[#D1D5DB]">
+                            <div className="aspect-[16/9]">
+                                <ImageWithFallback
+                                    src={guide.thumbnail_image}
+                                    alt={guide.thumbnail_alt || guide.title}
+                                    className="w-full h-full object-cover"
+                                />
+                            </div>
+                        </figure>
                     )}
 
-                    {/* Ringkasan Pembuka */}
-                    {guide.summary && (
-                        <div className="text-base sm:text-lg text-stone-700 font-medium leading-relaxed mb-8 pb-6 border-b border-stone-200">
-                            {guide.summary}
+                    {/* Daftar Isi bila terdapat >= 2 bagian */}
+                    {headings.length >= 2 && (
+                        <nav
+                            aria-label="Daftar Bagian Panduan"
+                            className="mb-8 p-4 sm:p-5 rounded-2xl bg-white border border-[#D1D5DB]"
+                        >
+                            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#9A3412] mb-3">
+                                <List className="w-4 h-4" aria-hidden="true" />
+                                <span>Daftar Langkah &amp; Bagian</span>
+                            </div>
+                            <ol className="space-y-1 text-sm">
+                                {headings.map((heading, idx) => (
+                                    <li key={heading.id || idx}>
+                                        <a
+                                            href={`#${heading.id}`}
+                                            className="min-h-[44px] inline-flex items-center gap-2 text-[#1E242B] hover:text-[#9A3412] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] rounded px-1"
+                                        >
+                                            <span className="text-xs font-bold text-[#9A3412] tabular-nums">
+                                                {idx + 1}.
+                                            </span>
+                                            <span>{heading.text}</span>
+                                        </a>
+                                    </li>
+                                ))}
+                            </ol>
+                        </nav>
+                    )}
+
+                    {/* Ringkasan Pembuka (hanya jika tidak duplikat dengan paragraf pertama) */}
+                    {showSummary && (
+                        <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] border-l-4 border-l-[#B93F14] mb-8">
+                            <p className="text-xs font-bold uppercase tracking-wider text-[#9A3412] mb-1.5">
+                                Ringkasan Protokol
+                            </p>
+                            <p className="text-base sm:text-lg text-[#1E242B] font-medium leading-relaxed max-w-prose text-pretty break-words">
+                                {guide.summary}
+                            </p>
                         </div>
                     )}
 
                     {/* Isi Panduan Terstruktur */}
-                    <div className="space-y-5 text-sm sm:text-base text-stone-700 leading-relaxed font-normal mb-12">
-                        {paragraphs.map((p, idx) => {
-                            // Cek jika baris merupakan subjudul
-                            if (p.startsWith('### ') || p.startsWith('## ')) {
-                                const cleanHeading = p.replace(/^###?\s+/, '');
+                    <div className="bg-white rounded-2xl border border-[#D1D5DB] p-6 sm:p-8 mb-8">
+                        <div className="space-y-5 text-base text-[#374151] leading-relaxed max-w-prose text-pretty break-words">
+                            {paragraphs.map((p, idx) => {
+                                if (p.startsWith('### ') || p.startsWith('## ')) {
+                                    const headingId = `bagian-${idx + 1}`;
+                                    const lines = p.split(/\r?\n/);
+                                    const cleanHeading = lines[0].replace(/^###?\s+/, '');
+                                    const bodyAfterHeading = lines.slice(1).join('\n').trim();
+                                    return (
+                                        <React.Fragment key={idx}>
+                                            <h2
+                                                id={headingId}
+                                                className="font-display text-lg sm:text-xl font-bold text-[#1E242B] pt-4 pb-1.5 border-b border-[#E5E7EB] tracking-tight scroll-mt-28"
+                                            >
+                                                {cleanHeading}
+                                            </h2>
+                                            {bodyAfterHeading && (
+                                                <p className="leading-relaxed">
+                                                    {bodyAfterHeading}
+                                                </p>
+                                            )}
+                                        </React.Fragment>
+                                    );
+                                }
+
                                 return (
-                                    <h2
-                                        key={idx}
-                                        className="font-display text-lg sm:text-xl font-bold text-[#1C2526] pt-4 pb-1 border-b border-stone-200 tracking-tight"
-                                    >
-                                        {cleanHeading}
-                                    </h2>
+                                    <p key={idx} className="leading-relaxed">
+                                        {p}
+                                    </p>
                                 );
-                            }
+                            })}
+                        </div>
+                    </div>
 
-                            return (
-                                <p key={idx} className="leading-relaxed">
-                                    {p}
+                    {/* Rujukan Resmi & Kontak Darurat */}
+                    <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] mb-12 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div>
+                                <span className="text-xs font-bold uppercase tracking-wider text-[#4B5563] block mb-1">
+                                    Rujukan Standar Operasional Resmi
+                                </span>
+                                <p className="text-sm font-bold text-[#1E242B]">
+                                    {guide.source_name}
                                 </p>
-                            );
-                        })}
+                            </div>
+                            {guide.source_url && (
+                                <a
+                                    href={guide.source_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FFEDD5] text-[#9A3412] border border-[#FDBA74] hover:bg-[#B93F14] hover:text-white text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                >
+                                    <span>Kunjungi kanal rujukan resmi</span>
+                                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                                </a>
+                            )}
+                        </div>
+
+                        <div className="pt-3 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[#374151]">
+                            <span className="inline-flex items-center gap-2">
+                                <PhoneCall className="w-4 h-4 text-[#991B1B]" aria-hidden="true" />
+                                <span>
+                                    Darurat karhutla &amp; kesehatan: hubungi <strong>112</strong> atau <strong>113</strong>.
+                                </span>
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Link
+                                    href="/kualitas-udara"
+                                    className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-[#F8F9FA] border border-[#D1D5DB] text-xs font-semibold text-[#1E242B] hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                >
+                                    Cek Kualitas Udara
+                                </Link>
+                                <Link
+                                    href="/peta-hotspot"
+                                    className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-[#F8F9FA] border border-[#D1D5DB] text-xs font-semibold text-[#1E242B] hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                >
+                                    Pantau Peta Hotspot
+                                </Link>
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Rujukan Resmi */}
-                    <div className="p-4 sm:p-5 rounded-xl bg-[#F6F5F2] border border-stone-200 mb-12 text-xs">
-                        <span className="text-stone-500 font-medium block mb-0.5">
-                            Rujukan Standar Operasional Resmi
-                        </span>
-                        <p className="font-semibold text-[#1C2526] mb-1">
-                            {guide.source_name}
-                        </p>
-                        {guide.source_url && (
-                            <a
-                                href={guide.source_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-[#E05A2B] hover:underline"
-                            >
-                                <span>Kunjungi kanal rujukan resmi</span>
-                                <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
-                        )}
-                    </div>
-
-                    {/* Panduan Terkait Sederhana (Horizontal List) */}
+                    {/* Panduan Terkait */}
                     {relatedGuides && relatedGuides.length > 0 && (
-                        <section aria-labelledby="related-heading" className="pt-8 border-t border-stone-200">
-                            <h2 id="related-heading" className="text-base font-bold text-[#1C2526] mb-4">
+                        <section aria-labelledby="related-heading" className="pt-8 border-t border-[#D1D5DB]">
+                            <h2 id="related-heading" className="font-display text-lg font-bold text-[#1E242B] mb-4">
                                 Panduan Keselamatan Terkait
                             </h2>
 
-                            <div className="divide-y divide-stone-200">
+                            <div className="space-y-3">
                                 {relatedGuides.map((item) => (
-                                    <div key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 group">
-                                        <div className="flex-1">
-                                            <span className="text-[11px] text-stone-500 font-medium mr-2">
+                                    <Link
+                                        key={item.id}
+                                        href={`/panduan/${item.slug}`}
+                                        className="min-h-[44px] flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 rounded-xl bg-white border border-[#D1D5DB] hover:border-[#B93F14] transition-colors group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                    >
+                                        <div>
+                                            <span className="text-xs font-semibold text-[#9A3412] block mb-0.5">
                                                 {item.category_label}
                                             </span>
-                                            <Link
-                                                href={`/panduan/${item.slug}`}
-                                                className="text-xs sm:text-sm font-semibold text-[#1C2526] group-hover:text-[#E05A2B] transition-colors"
-                                            >
+                                            <span className="text-sm font-bold text-[#1E242B] group-hover:underline">
                                                 {item.title}
-                                            </Link>
+                                            </span>
                                         </div>
-                                        <Link
-                                            href={`/panduan/${item.slug}`}
-                                            className="text-xs font-semibold text-[#E05A2B] hover:underline inline-flex items-center gap-1 self-start sm:self-auto"
-                                        >
-                                            <span>Baca</span>
-                                            <ArrowRight className="w-3 h-3" />
-                                        </Link>
-                                    </div>
+                                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#9A3412] shrink-0">
+                                            <span>Baca panduan</span>
+                                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                        </span>
+                                    </Link>
                                 ))}
                             </div>
                         </section>

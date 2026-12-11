@@ -12,7 +12,7 @@ use Inertia\Response;
 class GuideController extends Controller
 {
     /**
-     * Halaman publik: Daftar Panduan Keselamatan Asap & Mitigasi Karhutla Kalimantan.
+     * Halaman publik: Daftar Panduan Keselamatan Asap & Mitigasi Karhutla Indonesia.
      *
      * Menampilkan hanya panduan yang berstatus published, dilengkapi filter
      * kategori, pencarian, sort, dan layout editorial interaktif.
@@ -86,6 +86,7 @@ class GuideController extends Controller
             'reading_time_minutes' => $guide->reading_time_minutes ?: 4,
             'thumbnail_image' => $guide->thumbnailImage(),
             'thumbnail_alt' => $guide->thumbnailAlt(),
+            'published_at' => $guide->effectiveDate() ? Carbon::parse($guide->effectiveDate())->utc()->toIso8601String() : null,
             'published_date_formatted' => $this->formatDate($guide->effectiveDate()),
         ];
     }
@@ -104,15 +105,24 @@ class GuideController extends Controller
         $paragraphs = $guide->contentParagraphs();
         $data['paragraphs'] = $paragraphs;
 
+        $summaryNormalized = preg_replace('/\s+/', ' ', mb_strtolower(trim((string) $guide->summary)));
+        $bodyWithoutLeadingHeadings = trim((string) preg_replace('/^(?:#{1,6}\s+[^\r\n]+\R*)+/u', '', ltrim((string) $guide->content)));
+        $openingSegment = preg_split('/\R{2,}/u', $bodyWithoutLeadingHeadings)[0] ?? '';
+        $firstParagraphNormalized = preg_replace('/\s+/', ' ', mb_strtolower(trim($openingSegment)));
+        $data['is_summary_duplicate'] = $summaryNormalized !== ''
+            && $firstParagraphNormalized !== ''
+            && ($summaryNormalized === $firstParagraphNormalized || str_starts_with($firstParagraphNormalized, $summaryNormalized));
+
         // Ekstraksi heading untuk daftar isi (TOC)
         $headings = [];
         foreach ($paragraphs as $idx => $p) {
             if (Str::startsWith($p, '### ') || Str::startsWith($p, '## ')) {
-                $hText = Str::startsWith($p, '### ') ? Str::after($p, '### ') : Str::after($p, '## ');
+                $firstLine = preg_split('/\r?\n/', $p)[0] ?? $p;
+                $hText = Str::startsWith($firstLine, '### ') ? Str::after($firstLine, '### ') : Str::after($firstLine, '## ');
                 $headings[] = [
                     'id' => 'bagian-' . ($idx + 1),
                     'text' => trim($hText),
-                    'level' => Str::startsWith($p, '## ') ? 2 : 3,
+                    'level' => Str::startsWith($firstLine, '## ') ? 2 : 3,
                 ];
             }
         }
@@ -127,9 +137,9 @@ class GuideController extends Controller
     protected function formatDate(?Carbon $date): string
     {
         if (! $date) {
-            return '—';
+            return '-';
         }
 
-        return $date->locale('id')->translatedFormat('d F Y');
+        return $date->copy()->setTimezone('Asia/Jakarta')->locale('id')->translatedFormat('d F Y');
     }
 }

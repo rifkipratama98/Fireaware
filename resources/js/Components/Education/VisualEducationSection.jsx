@@ -1,21 +1,16 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-    CheckCircle2,
-    XCircle,
-    ArrowRight,
     ArrowLeft,
-    RotateCcw,
-    ChevronDown,
-    Check,
+    ArrowRight,
     Award,
-    HelpCircle,
-    BookOpen,
+    Check,
+    CheckCircle2,
+    ChevronDown,
+    RotateCcw,
+    XCircle,
 } from 'lucide-react';
 
 export function VisualEducationSection() {
-    const [openFaq, setOpenFaq] = useState(0);
-
     // KUIS INTERAKTIF STATE
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [selectedOption, setSelectedOption] = useState(null);
@@ -31,7 +26,7 @@ export function VisualEducationSection() {
                 'Karena api membakar tajuk pohon yang terlalu tinggi untuk dijangkau regu darat.',
                 'Karena bara api merambat lambat di kedalaman tanah tanpa nyala terbuka (smoldering) di bawah permukaan.',
                 'Karena air di hutan tropis tidak dapat membasahi daun-daunan secara merata.',
-                'Karena suhu udara siang hari di Kalimantan selalu di atas 45°C sepanjang tahun.',
+                'Karena suhu udara siang hari di Indonesia selalu di atas 45°C sepanjang tahun.',
             ],
             correct: 1,
             explanation: 'Lahan gambut tersusun dari timbunan bahan organik ribuan tahun. Saat mengering, bara merambat di kedalaman 50 cm hingga beberapa meter di bawah permukaan (ground fire). Siraman water bombing hanya membasahi permukaan atas, sehingga bara di dalam tanah tetap menyala.',
@@ -73,7 +68,7 @@ export function VisualEducationSection() {
                 'Syal atau bandana kain basah.',
             ],
             correct: 2,
-            explanation: 'Partikel utama asap karhutla berukuran PM2.5 (≤ 2,5 mikrometer). Hanya respirator standar N95/KN95 dengan efisiensi filtrasi minimal 95% yang mampu menahan partikel mikroskopis menembus alveolus paru-paru.',
+            explanation: 'Partikel utama asap karhutla berukuran PM2.5 (<= 2,5 mikrometer). Hanya respirator standar N95/KN95 dengan efisiensi filtrasi minimal 95% yang mampu menahan partikel mikroskopis menembus alveolus paru-paru.',
             reference: 'World Health Organization (WHO) & Perhimpunan Dokter Paru Indonesia (PDPI)',
         },
         {
@@ -141,11 +136,11 @@ export function VisualEducationSection() {
     const correctCount = quizQuestions.filter((q) => userAnswers[q.id]?.isCorrect).length;
     const scorePercentage = Math.round((correctCount / totalQuestions) * 100);
 
-    // Mitos vs Fakta
-    const faqs = [
+    // Mitos vs Fakta (Non-exclusive <details> accordion agar tetap dapat dicari Find-in-Page)
+    const myths = [
         {
-            mitos: 'Hutan hujan tropis Kalimantan dapat terbakar dengan sendirinya karena terik matahari.',
-            fakta: 'Hutan hujan tropis primer memiliki iklim mikro yang sangat lembap dengan tutupan kanopi rapat. Lebih dari 99% kebakaran di Kalimantan disulut oleh aktivitas manusia: pembersihan lahan dengan cara membakar, puntung rokok sembarangan, atau perapian liar.',
+            mitos: 'Hutan hujan tropis Indonesia dapat terbakar dengan sendirinya karena terik matahari.',
+            fakta: 'Hutan hujan tropis primer memiliki iklim mikro yang sangat lembap dengan tutupan kanopi rapat. Lebih dari 99% kebakaran hutan dan lahan disulut oleh aktivitas manusia: pembersihan lahan dengan cara membakar, puntung rokok sembarangan, atau perapian liar.',
             referensi: 'Pusat Riset Kebencanaan Geologis BRIN & Puslitbang KLHK',
         },
         {
@@ -161,97 +156,77 @@ export function VisualEducationSection() {
         {
             mitos: 'Helikopter water bombing dari udara cukup untuk menuntaskan pemadaman karhutla gambut.',
             fakta: 'Water bombing efektif menahan laju api permukaan agar tidak menjalar ke pemukiman. Namun pemadaman tuntas bara gambut bawah tanah memerlukan injeksi air nosel tanah, sumur bor, dan pemulihan sekat kanal.',
-            referensi: 'Satgas Penanggulangan Karhutla BNPB & BPBD Kalteng',
+            referensi: 'Satgas Penanggulangan Karhutla BNPB & BPBD Daerah',
         },
     ];
 
     return (
-        <div className="space-y-16">
-            {/* 1. MITOS DAN FAKTA: FORMAT SEDERHANA & INTERAKTIF */}
-            <section aria-labelledby="mitos-fakta-heading">
+        <div className="space-y-12">
+            {/* 1. MITOS DAN FAKTA */}
+            <section aria-labelledby="mitos-fakta-heading" className="bg-white border border-[#D1D5DB] rounded-2xl p-6 sm:p-8">
                 <div className="mb-6">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#1B4332] mb-1">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#1B4332] mb-1">
                         Klarifikasi Ilmiah
                     </p>
-                    <h2 id="mitos-fakta-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1C2526] tracking-tight">
+                    <h2 id="mitos-fakta-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1E242B] tracking-tight">
                         Mitos dan Fakta Seputar Karhutla
                     </h2>
-                    <p className="text-xs sm:text-sm text-stone-600 mt-1 max-w-2xl leading-relaxed">
-                        Fakta penting dan rujukan otoritas untuk meluruskan pemahaman yang sering keliru seputar kebakaran hutan dan lahan.
+                    <p className="text-xs sm:text-sm text-[#4B5563] mt-1 max-w-prose leading-relaxed">
+                        Klik pernyataan di bawah untuk membaca fakta ilmiah dan rujukan otoritas seputar kebakaran hutan dan lahan.
                     </p>
                 </div>
 
-                <div className="divide-y divide-stone-200 border-y border-stone-200">
-                    {faqs.map((faq, index) => {
-                        const isOpen = openFaq === index;
-                        return (
-                            <div key={index} className="py-4">
-                                <button
-                                    type="button"
-                                    onClick={() => setOpenFaq(isOpen ? null : index)}
-                                    className="w-full text-left flex items-start justify-between gap-4 group cursor-pointer"
-                                    aria-expanded={isOpen}
-                                >
-                                    <div className="flex items-start gap-2.5">
-                                        <span className="text-[11px] font-bold text-[#E05A2B] uppercase tracking-wide px-2 py-0.5 rounded bg-[#E05A2B]/10 flex-shrink-0 mt-0.5">
+                <div className="divide-y divide-[#E5E7EB] border-y border-[#E5E7EB]">
+                    {myths.map((item, index) => (
+                        <details key={index} open={index === 0} className="group py-2">
+                            <summary className="list-none [&::-webkit-details-marker]:hidden min-h-[44px] py-2 flex items-start justify-between gap-4 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]">
+                                <div className="flex items-start gap-2.5">
+                                    <ChevronDown
+                                        className="w-4 h-4 text-[#4B5563] transition-transform duration-200 motion-reduce:transition-none group-open:rotate-180 shrink-0 mt-1"
+                                        aria-hidden="true"
+                                    />
+                                    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-2.5">
+                                        <span className="inline-block w-fit text-[11px] font-bold text-[#9A3412] uppercase tracking-wide px-2 py-0.5 rounded bg-[#FFEDD5] border border-[#FDBA74] shrink-0">
                                             Mitos
                                         </span>
-                                        <h3 className="text-sm sm:text-base font-semibold text-[#1C2526] group-hover:text-[#1B4332] transition-colors leading-snug">
-                                            &ldquo;{faq.mitos}&rdquo;
-                                        </h3>
+                                        <span className="text-sm sm:text-base font-semibold text-[#1E242B] group-hover:text-[#1B4332] leading-snug">
+                                            &ldquo;{item.mitos}&rdquo;
+                                        </span>
                                     </div>
-                                    <ChevronDown
-                                        className={`w-4 h-4 text-stone-400 group-hover:text-[#1C2526] transition-transform duration-200 flex-shrink-0 mt-1 ${
-                                            isOpen ? 'rotate-180 text-[#1B4332]' : ''
-                                        }`}
-                                    />
-                                </button>
+                                </div>
+                            </summary>
 
-                                <AnimatePresence initial={false}>
-                                    {isOpen && (
-                                        <motion.div
-                                            initial={{ height: 0, opacity: 0 }}
-                                            animate={{ height: 'auto', opacity: 1 }}
-                                            exit={{ height: 0, opacity: 0 }}
-                                            transition={{ duration: 0.2 }}
-                                            className="overflow-hidden"
-                                        >
-                                            <div className="pt-3 pl-14 pr-4 text-xs sm:text-sm text-stone-700 leading-relaxed">
-                                                <div className="flex items-start gap-2 mb-2">
-                                                    <span className="text-[11px] font-bold text-[#1B4332] uppercase tracking-wide px-2 py-0.5 rounded bg-[#52B788]/20 flex-shrink-0">
-                                                        Fakta
-                                                    </span>
-                                                    <p className="leading-relaxed text-stone-700">
-                                                        {faq.fakta}
-                                                    </p>
-                                                </div>
-                                                <p className="text-[11px] text-stone-500 pt-1">
-                                                    Sumber rujukan: {faq.referensi}
-                                                </p>
-                                            </div>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
+                            <div className="pb-3 pt-1 pl-6 sm:pl-9 pr-2 text-xs sm:text-sm text-[#374151] leading-relaxed max-w-prose">
+                                <div className="flex items-start gap-2.5 mb-2">
+                                    <span className="text-[11px] font-bold text-[#166534] uppercase tracking-wide px-2 py-0.5 rounded bg-[#DCFCE7] border border-[#86EFAC] shrink-0 mt-0.5">
+                                        Fakta
+                                    </span>
+                                    <p className="leading-relaxed text-[#1E242B]">
+                                        {item.fakta}
+                                    </p>
+                                </div>
+                                <p className="text-xs text-[#4B5563] pl-12">
+                                    Sumber rujukan: {item.referensi}
+                                </p>
                             </div>
-                        );
-                    })}
+                        </details>
+                    ))}
                 </div>
             </section>
 
-            {/* 2. KUIS EDUKASI: RINGKAS, ELEGAN, DAN INFORMATIF */}
-            <section aria-labelledby="quiz-heading" className="bg-white border border-stone-200 rounded-2xl p-6 sm:p-8">
-                <div className="mb-6 pb-4 border-b border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* 2. KUIS EDUKASI */}
+            <section aria-labelledby="quiz-heading" className="bg-white border border-[#D1D5DB] rounded-2xl p-6 sm:p-8">
+                <div className="mb-6 pb-4 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <div className="flex items-center gap-2 mb-1">
-                            <span className="text-xs font-bold uppercase tracking-wider text-[#52B788]">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <span className="text-xs font-bold uppercase tracking-wider text-[#1B4332]">
                                 Kuis Literasi
                             </span>
-                            <span className="text-stone-300">•</span>
-                            <span className="text-xs text-stone-500 font-medium">
-                                Pertanyaan {currentQuestionIndex + 1} dari {totalQuestions}
+                            <span className="text-xs text-[#4B5563] font-medium tabular-nums">
+                                • Pertanyaan {currentQuestionIndex + 1} dari {totalQuestions}
                             </span>
                         </div>
-                        <h2 id="quiz-heading" className="font-display text-lg sm:text-xl font-bold text-[#1C2526]">
+                        <h2 id="quiz-heading" className="font-display text-lg sm:text-xl font-bold text-[#1E242B]">
                             Uji Pemahaman Karhutla &amp; Gambut
                         </h2>
                     </div>
@@ -259,9 +234,9 @@ export function VisualEducationSection() {
                     <button
                         type="button"
                         onClick={handleResetQuiz}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-stone-600 bg-stone-100 hover:bg-stone-200 transition-colors self-start sm:self-auto cursor-pointer"
+                        className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#1E242B] bg-white border border-[#6B7280] hover:bg-stone-100 transition-colors self-start sm:self-auto cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                     >
-                        <RotateCcw className="w-3 h-3" />
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Mulai Ulang</span>
                     </button>
                 </div>
@@ -269,57 +244,63 @@ export function VisualEducationSection() {
                 {!quizFinished ? (
                     <div>
                         {/* Progress Bar Ramping */}
-                        <div className="w-full bg-stone-100 h-1.5 rounded-full overflow-hidden mb-6">
+                        <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden mb-6" aria-hidden="true">
                             <div
-                                className="h-full bg-[#1B4332] transition-all duration-300"
+                                className="h-full bg-[#1B4332] transition-all duration-300 motion-reduce:transition-none"
                                 style={{ width: `${((currentQuestionIndex + 1) / totalQuestions) * 100}%` }}
                             />
                         </div>
 
                         {/* Pertanyaan */}
                         <div className="mb-6">
-                            <p className="text-base sm:text-lg font-bold text-[#1C2526] leading-snug mb-4">
+                            <p className="text-base sm:text-lg font-bold text-[#1E242B] leading-snug mb-4 max-w-prose">
                                 {currentQ.question}
                             </p>
 
                             {/* Opsi Jawaban */}
-                            <div className="space-y-2">
+                            <div className="space-y-2.5" role="radiogroup" aria-label="Pilihan jawaban kuis">
                                 {currentQ.options.map((opt, optIndex) => {
                                     const isSelected = selectedOption === optIndex;
                                     const isCorrect = optIndex === currentQ.correct;
 
-                                    let optionStyle = 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100';
+                                    let optionStyle = 'bg-[#F8F9FA] border-[#D1D5DB] text-[#1E242B] hover:bg-stone-100';
 
                                     if (isCurrentConfirmed) {
                                         if (isCorrect) {
-                                            optionStyle = 'bg-[#52B788]/15 border-[#52B788] text-[#1B4332] font-semibold';
+                                            optionStyle = 'bg-[#DCFCE7] border-[#166534] text-[#166534] font-semibold';
                                         } else if (currentAnswerState.chosen === optIndex) {
-                                            optionStyle = 'bg-rose-50 border-rose-300 text-rose-700';
+                                            optionStyle = 'bg-[#FEE2E2] border-[#991B1B] text-[#991B1B]';
                                         } else {
-                                            optionStyle = 'bg-stone-50/50 border-stone-200 text-stone-400 opacity-60';
+                                            optionStyle = 'bg-stone-50 border-[#E5E7EB] text-[#4B5563] opacity-70';
                                         }
                                     } else if (isSelected) {
-                                        optionStyle = 'bg-[#1C2526] border-[#1C2526] text-white font-medium';
+                                        optionStyle = 'bg-[#1E242B] border-[#1E242B] text-white font-medium';
                                     }
 
                                     return (
                                         <button
                                             key={optIndex}
                                             type="button"
+                                            role="radio"
+                                            aria-checked={isSelected}
                                             onClick={() => handleSelectOption(optIndex)}
                                             disabled={isCurrentConfirmed}
-                                            className={`w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm transition-colors flex items-start gap-3 cursor-pointer ${optionStyle}`}
+                                            className={`w-full min-h-[44px] text-left p-3.5 rounded-xl border text-xs sm:text-sm transition-colors flex items-start gap-3 cursor-pointer disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${optionStyle}`}
                                         >
-                                            <span className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5 ${
-                                                isSelected && !isCurrentConfirmed ? 'bg-white/20 text-white' : 'bg-stone-200/80 text-stone-700'
-                                            }`}>
+                                            <span
+                                                className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ${
+                                                    isSelected && !isCurrentConfirmed
+                                                        ? 'bg-white/20 text-white'
+                                                        : 'bg-white border border-[#D1D5DB] text-[#1E242B]'
+                                                }`}
+                                            >
                                                 {String.fromCharCode(65 + optIndex)}
                                             </span>
                                             <span className="flex-1 leading-relaxed">
                                                 {opt}
                                             </span>
                                             {isCurrentConfirmed && isCorrect && (
-                                                <CheckCircle2 className="w-4 h-4 text-[#2A9D8F] flex-shrink-0 mt-0.5" />
+                                                <CheckCircle2 className="w-4 h-4 text-[#166534] shrink-0 mt-1" aria-hidden="true" />
                                             )}
                                         </button>
                                     );
@@ -328,47 +309,51 @@ export function VisualEducationSection() {
                         </div>
 
                         {/* Penjelasan Ringkas Setelah Dikonfirmasi */}
-                        {isCurrentConfirmed && (
-                            <div className={`p-4 rounded-xl text-xs sm:text-sm leading-relaxed mb-6 border ${
-                                currentAnswerState.isCorrect
-                                    ? 'bg-[#52B788]/10 border-[#52B788]/30 text-[#1B4332]'
-                                    : 'bg-stone-50 border-stone-200 text-stone-700'
-                            }`}>
-                                <div className="font-semibold mb-1 flex items-center gap-1.5">
-                                    {currentAnswerState.isCorrect ? (
-                                        <>
-                                            <CheckCircle2 className="w-4 h-4 text-[#2A9D8F]" />
-                                            <span>Jawaban tepat</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <XCircle className="w-4 h-4 text-[#E05A2B]" />
-                                            <span>Jawaban kurang tepat</span>
-                                        </>
-                                    )}
+                        <div aria-live="polite">
+                            {isCurrentConfirmed && (
+                                <div
+                                    className={`p-4 rounded-xl text-xs sm:text-sm leading-relaxed mb-6 border ${
+                                        currentAnswerState.isCorrect
+                                            ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#1E242B]'
+                                            : 'bg-[#FEE2E2] border-[#FCA5A5] text-[#1E242B]'
+                                    }`}
+                                >
+                                    <div className="font-bold mb-1 flex items-center gap-1.5">
+                                        {currentAnswerState.isCorrect ? (
+                                            <>
+                                                <CheckCircle2 className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+                                                <span className="text-[#166534]">Jawaban tepat</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <XCircle className="w-4 h-4 text-[#991B1B]" aria-hidden="true" />
+                                                <span className="text-[#991B1B]">Jawaban kurang tepat</span>
+                                            </>
+                                        )}
+                                    </div>
+                                    <p className="text-[#1E242B] mb-2 leading-relaxed max-w-prose">
+                                        {currentQ.explanation}
+                                    </p>
+                                    <p className="text-xs text-[#4B5563]">
+                                        Rujukan: {currentQ.reference}
+                                    </p>
                                 </div>
-                                <p className="text-stone-700 mb-2 leading-relaxed">
-                                    {currentQ.explanation}
-                                </p>
-                                <p className="text-[11px] text-stone-500">
-                                    Rujukan: {currentQ.reference}
-                                </p>
-                            </div>
-                        )}
+                            )}
+                        </div>
 
                         {/* Tombol Navigasi Kuis */}
-                        <div className="flex items-center justify-between gap-3 pt-3 border-t border-stone-200">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E5E7EB]">
                             <button
                                 type="button"
                                 onClick={handlePrevQuestion}
                                 disabled={currentQuestionIndex === 0}
-                                className={`inline-flex items-center gap-1 text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors ${
+                                className={`min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold py-2 px-3.5 rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
                                     currentQuestionIndex === 0
-                                        ? 'opacity-40 text-stone-400 cursor-not-allowed'
-                                        : 'text-stone-600 hover:text-[#1C2526] hover:bg-stone-100'
+                                        ? 'border-[#E5E7EB] bg-stone-100 text-[#525866] cursor-not-allowed'
+                                        : 'border-[#6B7280] bg-white text-[#1E242B] hover:bg-stone-100 cursor-pointer'
                                 }`}
                             >
-                                <ArrowLeft className="w-3.5 h-3.5" />
+                                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                                 <span>Sebelumnya</span>
                             </button>
 
@@ -377,27 +362,27 @@ export function VisualEducationSection() {
                                     type="button"
                                     onClick={handleConfirmAnswer}
                                     disabled={selectedOption === null}
-                                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                                    className={`min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
                                         selectedOption === null
-                                            ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                                            : 'bg-[#1C2526] text-white hover:bg-[#E05A2B]'
+                                            ? 'bg-stone-200 text-[#4B5563] cursor-not-allowed'
+                                            : 'bg-[#1B4332] text-white hover:bg-[#143326] cursor-pointer'
                                     }`}
                                 >
-                                    <Check className="w-3.5 h-3.5" />
+                                    <Check className="w-4 h-4" aria-hidden="true" />
                                     <span>Periksa Jawaban</span>
                                 </button>
                             ) : (
                                 <button
                                     type="button"
                                     onClick={handleNextQuestion}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#1C2526] text-white hover:bg-[#E05A2B] transition-colors"
+                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#1B4332] text-white hover:bg-[#143326] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                                 >
                                     <span>
                                         {currentQuestionIndex < totalQuestions - 1
                                             ? 'Pertanyaan Selanjutnya'
                                             : 'Lihat Hasil Akhir'}
                                     </span>
-                                    <ArrowRight className="w-3.5 h-3.5" />
+                                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
                                 </button>
                             )}
                         </div>
@@ -405,24 +390,24 @@ export function VisualEducationSection() {
                 ) : (
                     /* Hasil Akhir Kuis */
                     <div className="py-6 text-center max-w-md mx-auto">
-                        <div className="w-12 h-12 rounded-full bg-[#52B788]/20 text-[#1B4332] flex items-center justify-center mx-auto mb-3">
-                            <Award className="w-6 h-6 text-[#1B4332]" />
+                        <div className="w-12 h-12 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[#166534] flex items-center justify-center mx-auto mb-3">
+                            <Award className="w-6 h-6" aria-hidden="true" />
                         </div>
-                        <h3 className="font-display text-xl font-bold text-[#1C2526] mb-1">
+                        <h3 className="font-display text-xl font-bold text-[#1E242B] mb-1">
                             Kuis Selesai
                         </h3>
-                        <p className="text-xs text-stone-600 mb-4">
-                            Kamu menjawab benar <strong>{correctCount}</strong> dari {totalQuestions} pertanyaan ({scorePercentage}%).
+                        <p className="text-sm text-[#374151] mb-3">
+                            Anda menjawab benar <strong>{correctCount}</strong> dari {totalQuestions} pertanyaan ({scorePercentage}%).
                         </p>
-                        <p className="text-xs text-stone-500 mb-6 leading-relaxed">
-                            Pemahaman yang kuat mengenai ekosistem gambut dan regulasi karhutla sangat penting untuk membangun kewaspadaan bersama di Kalimantan.
+                        <p className="text-xs text-[#4B5563] mb-6 leading-relaxed">
+                            Pemahaman mengenai ekosistem gambut dan regulasi karhutla membantu membangun kewaspadaan bersama di Indonesia.
                         </p>
                         <button
                             type="button"
                             onClick={handleResetQuiz}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1C2526] text-white text-xs font-semibold hover:bg-[#E05A2B] transition-colors"
+                            className="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#143326] text-white text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                         >
-                            <RotateCcw className="w-3.5 h-3.5" />
+                            <RotateCcw className="w-4 h-4" aria-hidden="true" />
                             <span>Coba Kuis Lagi</span>
                         </button>
                     </div>

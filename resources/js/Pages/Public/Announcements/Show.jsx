@@ -2,22 +2,39 @@ import React, { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import {
     ArrowLeft,
-    Calendar,
-    Clock,
     MapPin,
-    Shield,
-    ShieldCheck,
     ExternalLink,
     Share2,
     Copy,
     Check,
-    ArrowRight,
     AlertTriangle,
     ShieldAlert,
     Info,
-    Wind,
 } from 'lucide-react';
 import { PublicLayout } from '@/Layouts/PublicLayout';
+import { formatIndonesiaDateTime } from '@/Lib/ispu';
+import { cn } from '@/Lib/utils';
+
+const LEVEL_THEME = {
+    3: {
+        label: 'Siaga Darurat',
+        badgeClass: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]',
+        calloutClass: 'bg-[#FEF2F2] border-[#FCA5A5] text-[#7F1D1D]',
+        Icon: ShieldAlert,
+    },
+    2: {
+        label: 'Waspada',
+        badgeClass: 'bg-[#FEF9C3] text-[#854D0E] border-[#FDE047]',
+        calloutClass: 'bg-[#FFFBEB] border-[#FCD34D] text-[#78350F]',
+        Icon: AlertTriangle,
+    },
+    1: {
+        label: 'Informasi',
+        badgeClass: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]',
+        calloutClass: 'bg-[#F0FDF4] border-[#86EFAC] text-[#14532D]',
+        Icon: Info,
+    },
+};
 
 export default function AnnouncementShow({
     announcement,
@@ -42,8 +59,8 @@ export default function AnnouncementShow({
                     text: announcement.summary,
                     url: window.location.href,
                 });
-            } catch (err) {
-                // User cancelled or unsupported
+            } catch {
+                // Dibatalkan pengguna
             }
         } else {
             handleCopyLink();
@@ -51,26 +68,21 @@ export default function AnnouncementShow({
     };
 
     const paragraphs = announcement.paragraphs || (announcement.body ? announcement.body.split(/\n\s*\n/) : []);
-
-    const isOfficialAlert = Boolean(
-        announcement.level === 3 ||
-        announcement.level === 2 ||
-        (announcement.source_name && /bpbd|bmkg|klhk|pemda|bnpb|satgas/i.test(announcement.source_name))
-    );
-
-    const isElevatedAlert = announcement.level >= 2;
+    const theme = LEVEL_THEME[Number(announcement.level)] || LEVEL_THEME[1];
+    const LevelIcon = theme.Icon;
+    const actionSteps = announcement.action_steps || [];
 
     return (
-        <PublicLayout title={`${announcement.title} — Peringatan Dini FireAware`}>
-            <div className="min-h-screen bg-[#F8F9FA] text-[#1E242B] pt-28 sm:pt-32 pb-24 selection:bg-[#E05A2B]/20 selection:text-[#E05A2B]">
-                {/* 1. TOP NAV / BACK LINK */}
-                <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-                    <div className="flex items-center justify-between pb-4 border-b border-stone-200">
+        <PublicLayout title={`${announcement.title} - Peringatan Dini FireAware`}>
+            <div className="min-h-screen bg-[#F8F9FA] text-[#1E242B] pt-24 sm:pt-28 pb-20">
+                <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+                    {/* Navigasi Kembali & Bagikan */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#D1D5DB] mb-8">
                         <Link
                             href="/peringatan-dini"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-[#1E242B] transition-colors"
+                            className="inline-flex items-center gap-1.5 min-h-[44px] px-2 -ml-2 rounded-lg text-xs font-bold text-[#1E242B] hover:text-[#1B4332] hover:underline focus-visible:outline-2 focus-visible:outline-[#1E242B]"
                         >
-                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>{back_label}</span>
                         </Link>
 
@@ -78,18 +90,17 @@ export default function AnnouncementShow({
                             <button
                                 type="button"
                                 onClick={handleCopyLink}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-stone-600 bg-stone-200/60 hover:bg-stone-200 rounded-md transition-colors cursor-pointer"
-                                title="Salin tautan peringatan dini"
+                                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-semibold text-[#1E242B] bg-white border border-[#6B7280] hover:bg-[#F3F4F6] rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                             >
                                 {copied ? (
                                     <>
-                                        <Check className="w-3 h-3 text-[#2A9D8F]" />
-                                        <span className="text-[#2A9D8F]">Tersalin</span>
+                                        <Check className="w-3.5 h-3.5 text-[#15803D]" aria-hidden="true" />
+                                        <span className="text-[#166534]">Tersalin</span>
                                     </>
                                 ) : (
                                     <>
-                                        <Copy className="w-3 h-3" />
-                                        <span>Salin</span>
+                                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                        <span>Salin Tautan</span>
                                     </>
                                 )}
                             </button>
@@ -97,196 +108,167 @@ export default function AnnouncementShow({
                             <button
                                 type="button"
                                 onClick={handleShare}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-[#1E242B] hover:bg-[#E05A2B] rounded-md transition-colors cursor-pointer"
-                                title="Bagikan peringatan dini"
+                                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 text-xs font-bold text-white bg-[#1B4332] hover:bg-[#143326] rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                             >
-                                <Share2 className="w-3 h-3" />
+                                <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>Bagikan</span>
                             </button>
+                            <span role="status" aria-live="polite" className="sr-only">
+                                {copied ? 'Tautan peringatan dini telah disalin.' : ''}
+                            </span>
                         </div>
                     </div>
-                </div>
 
-                {/* 2. DETAIL PERINGATAN DINI */}
-                <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <header className="mb-8">
-                        <div className="flex flex-wrap items-center gap-2 mb-3">
-                            {isOfficialAlert ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-[#1E242B] text-white">
-                                    <Shield className="w-3 h-3 text-[#52B788]" />
-                                    Peringatan Dini Resmi
-                                </span>
-                            ) : (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-stone-200 text-stone-700">
-                                    Informasi Kewaspadaan FireAware
-                                </span>
-                            )}
-
-                            {announcement.level === 3 ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-semibold bg-[#E05A2B]/10 text-[#E05A2B]">
-                                    <ShieldAlert className="w-3 h-3" />
-                                    Siaga Darurat
-                                </span>
-                            ) : announcement.level === 2 ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-semibold bg-[#F4A261]/20 text-[#B85D19]">
-                                    <AlertTriangle className="w-3 h-3" />
-                                    Waspada
-                                </span>
-                            ) : (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-semibold bg-[#52B788]/15 text-[#1B4332]">
-                                    <Info className="w-3 h-3" />
-                                    Informasi
-                                </span>
-                            )}
-
-                            {announcement.province && (
-                                <span className="inline-flex items-center gap-1 text-xs text-stone-600 font-medium">
-                                    <MapPin className="w-3.5 h-3.5 text-[#E05A2B]" />
-                                    Wilayah: {announcement.province.name}
-                                </span>
-                            )}
-                        </div>
-
-                        <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-black text-[#1E242B] tracking-tight leading-tight mb-4">
-                            {announcement.title}
-                        </h1>
-
-                        <div className="flex flex-wrap items-center gap-y-2 gap-x-4 text-xs text-stone-500 py-3 border-y border-stone-200">
-                            <span className="flex items-center gap-1.5 font-medium text-stone-600">
-                                <Calendar className="w-3.5 h-3.5 text-[#E05A2B]" />
-                                Terbit: {announcement.published_date_formatted} ({announcement.published_time_formatted})
-                            </span>
-                            <span className="text-stone-300">•</span>
-                            <span className="flex items-center gap-1 text-stone-600">
-                                <Clock className="w-3.5 h-3.5 text-stone-400" />
-                                Waktu baca: ±{announcement.reading_time || 2} menit
-                            </span>
-                            <span className="text-stone-300">•</span>
-                            <span>
-                                Sumber: <strong className="text-stone-700 font-semibold">{announcement.source_name}</strong>
-                            </span>
-                        </div>
-                    </header>
-
-                    {announcement.summary && (
-                        <div className="text-base sm:text-lg text-stone-700 font-medium leading-relaxed mb-8 pb-6 border-b border-stone-200">
-                            {announcement.summary}
-                        </div>
-                    )}
-
-                    <div className="space-y-4 text-sm sm:text-base text-stone-700 leading-relaxed font-normal mb-10">
-                        {paragraphs.map((p, idx) => (
-                            <p key={idx} className="leading-relaxed">
-                                {p}
-                            </p>
-                        ))}
-                    </div>
-
-                    {/* Kotak Tindakan Cepat & Mitigasi Warga */}
-                    <div
-                        className={`p-5 rounded-xl border mb-6 ${
-                            isElevatedAlert
-                                ? 'bg-[#E05A2B]/5 border-[#E05A2B]/25'
-                                : 'bg-[#1B4332]/5 border-[#1B4332]/20'
-                        }`}
-                    >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div>
+                    {/* Konten Utama Kolom Tunggal (Fokus Baca Editorial) */}
+                    <article>
+                        <header className="mb-6">
+                            <div className="flex flex-wrap items-center gap-2.5 text-xs mb-3">
                                 <span
-                                    className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider mb-1 ${
-                                        isElevatedAlert ? 'text-[#E05A2B]' : 'text-[#1B4332]'
-                                    }`}
+                                    className={cn(
+                                        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded font-semibold border',
+                                        theme.badgeClass
+                                    )}
                                 >
-                                    <ShieldCheck className="w-4 h-4" />
-                                    <span>Tindakan Cepat &amp; Perlindungan Warga</span>
+                                    <LevelIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{announcement.level_label || theme.label}</span>
                                 </span>
-                                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                                    Ikuti protokol keselamatan kabut asap dan pantau kondisi indeks kualitas udara (ISPU) di wilayah sekitar Anda.
-                                </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                <Link
-                                    href="/edukasi?tipe=panduan"
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#E05A2B] text-white hover:bg-[#c94d22] transition-colors"
-                                >
-                                    <ShieldCheck className="w-3.5 h-3.5" />
-                                    <span>Panduan Keselamatan</span>
-                                </Link>
-                                <Link
-                                    href="/kualitas-udara"
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-[#1E242B] border border-stone-300 hover:bg-stone-100 transition-colors"
-                                >
-                                    <Wind className="w-3.5 h-3.5 text-[#1B4332]" />
-                                    <span>Cek Kualitas Udara</span>
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
 
-                    {/* Sumber & Verifikasi Resmi */}
-                    <div className="p-4 sm:p-5 rounded-xl bg-[#F6F5F2] border border-stone-200 mb-12">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                            <div>
-                                <span className="text-stone-500 font-medium block mb-0.5">
-                                    Sumber Referensi Otoritas
+                                <span className="inline-flex items-center gap-1 font-semibold text-[#1E242B]">
+                                    <MapPin className="w-3.5 h-3.5 text-[#525866]" aria-hidden="true" />
+                                    <span>{announcement.province ? announcement.province.name : 'Seluruh Indonesia'}</span>
                                 </span>
-                                <p className="font-semibold text-[#1E242B]">
-                                    {announcement.source_name}
-                                </p>
                             </div>
 
-                            {announcement.source_url ? (
-                                <a
-                                    href={announcement.source_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 font-semibold text-[#E05A2B] hover:underline"
-                                >
-                                    <span>Kunjungi tautan rilis asli</span>
-                                    <ExternalLink className="w-3.5 h-3.5" />
-                                </a>
-                            ) : (
-                                <span className="text-stone-500 italic">
-                                    Rilis resmi dikonfirmasi melalui kanal BPBD daerah
+                            <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1E242B] tracking-tight leading-tight text-balance break-words mb-4">
+                                {announcement.title}
+                            </h1>
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#525866] pb-5 border-b border-[#D1D5DB]">
+                                <span>
+                                    Diterbitkan:{' '}
+                                    <strong className="text-[#1E242B]">
+                                        {announcement.published_at
+                                            ? formatIndonesiaDateTime(announcement.published_at)
+                                            : `${announcement.published_date_formatted} (${announcement.published_time_formatted})`}
+                                    </strong>
                                 </span>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Peringatan Dini Terkait Lainnya */}
-                    {recentAnnouncements && recentAnnouncements.length > 0 && (
-                        <section aria-labelledby="recent-heading" className="pt-8 border-t border-stone-200">
-                            <h2 id="recent-heading" className="text-base font-bold text-[#1E242B] mb-4">
-                                Peringatan Dini Terkait Lainnya
-                            </h2>
-
-                            <div className="divide-y divide-stone-200">
-                                {recentAnnouncements.map((item) => (
-                                    <div key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 group">
-                                        <div className="flex-1">
-                                            <span className="text-[11px] text-stone-500 font-medium mr-2">
-                                                {item.published_date_formatted}
-                                            </span>
-                                            <Link
-                                                href={`/peringatan-dini/${item.slug}`}
-                                                className="text-xs sm:text-sm font-semibold text-[#1E242B] group-hover:text-[#E05A2B] transition-colors"
-                                            >
-                                                {item.title}
-                                            </Link>
-                                        </div>
-                                        <Link
-                                            href={`/peringatan-dini/${item.slug}`}
-                                            className="text-xs font-semibold text-[#E05A2B] hover:underline inline-flex items-center gap-1 self-start sm:self-auto"
+                                <span>•</span>
+                                <span>
+                                    Sumber: <strong className="text-[#1E242B]">{announcement.source_name}</strong>
+                                </span>
+                                {announcement.source_url && (
+                                    <>
+                                        <span>•</span>
+                                        <a
+                                            href={announcement.source_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 min-h-[44px] px-1 font-bold text-[#B93F14] hover:underline focus-visible:outline-2 focus-visible:outline-[#1E242B] rounded"
                                         >
-                                            <span>Lihat</span>
-                                            <ArrowRight className="w-3 h-3" />
-                                        </Link>
-                                    </div>
+                                            <span>Dokumen asli</span>
+                                            <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                        </a>
+                                    </>
+                                )}
+                            </div>
+                        </header>
+
+                        {/* Kotak Ringkas Apa yang Harus Dilakukan Warga */}
+                        {(announcement.level_description || actionSteps.length > 0) && (
+                            <div className={cn('rounded-xl border p-5 mb-7', theme.calloutClass)}>
+                                <h2 className="text-sm font-bold mb-1.5">
+                                    Apa artinya &amp; langkah yang disarankan
+                                </h2>
+                                {announcement.level_description && (
+                                    <p className="text-xs sm:text-sm leading-relaxed mb-3">
+                                        {announcement.level_description}
+                                    </p>
+                                )}
+                                {actionSteps.length > 0 && (
+                                    <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm leading-relaxed">
+                                        {actionSteps.map((step, idx) => (
+                                            <li key={idx}>{step}</li>
+                                        ))}
+                                    </ul>
+                                )}
+                                <div className="mt-4 pt-3 border-t border-black/10 flex flex-wrap items-center gap-4 text-xs font-bold">
+                                    <Link
+                                        href="/panduan"
+                                        className="inline-flex items-center min-h-[44px] underline focus-visible:outline-2 focus-visible:outline-[#1E242B] rounded"
+                                    >
+                                        Buka Panduan Keselamatan Lengkap
+                                    </Link>
+                                    {announcement.province?.slug && (
+                                        <>
+                                            <Link
+                                                href={`/peta-hotspot?provinsi=${announcement.province.slug}`}
+                                                className="inline-flex items-center min-h-[44px] underline focus-visible:outline-2 focus-visible:outline-[#1E242B] rounded"
+                                            >
+                                                Cek Hotspot {announcement.province.name}
+                                            </Link>
+                                            <Link
+                                                href={`/kualitas-udara?provinsi=${announcement.province.slug}`}
+                                                className="inline-flex items-center min-h-[44px] underline focus-visible:outline-2 focus-visible:outline-[#1E242B] rounded"
+                                            >
+                                                Cek Kualitas Udara
+                                            </Link>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Isi Rilis Resmi */}
+                        <div className="bg-white rounded-xl border border-[#D1D5DB] p-6 sm:p-8 mb-10">
+                            {announcement.summary && !announcement.is_summary_duplicate && (
+                                <p className="text-base sm:text-lg text-[#1E242B] font-semibold leading-relaxed max-w-prose text-pretty mb-5 pb-5 border-b border-[#E5E7EB]">
+                                    {announcement.summary}
+                                </p>
+                            )}
+
+                            <div className="space-y-4 text-sm sm:text-base text-[#1E242B] leading-[1.7] max-w-prose text-pretty break-words">
+                                {paragraphs.map((p, idx) => (
+                                    <p key={idx}>{p}</p>
                                 ))}
                             </div>
+                        </div>
+                    </article>
+
+                    {/* Rilis Terkait Lainnya */}
+                    {recentAnnouncements && recentAnnouncements.length > 0 && (
+                        <section aria-labelledby="recent-heading" className="pt-6 border-t border-[#D1D5DB]">
+                            <h2 id="recent-heading" className="text-sm font-bold text-[#1E242B] mb-3">
+                                Peringatan Dini Terbaru Lainnya
+                            </h2>
+
+                            <ul className="divide-y divide-[#E5E7EB] bg-white rounded-xl border border-[#D1D5DB]">
+                                {recentAnnouncements.map((item) => {
+                                    const itemTheme = LEVEL_THEME[Number(item.level)] || LEVEL_THEME[1];
+                                    return (
+                                        <li key={item.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                            <div className="space-y-1">
+                                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                                    <span className={cn('px-2 py-0.5 rounded border font-semibold', itemTheme.badgeClass)}>
+                                                        {item.level_label || itemTheme.label}
+                                                    </span>
+                                                    <span className="text-[#525866]">
+                                                        {item.province ? item.province.name : 'Nasional'} · {item.published_date_formatted}
+                                                    </span>
+                                                </div>
+                                                <Link
+                                                    href={`/peringatan-dini/${item.slug}`}
+                                                    className="inline-flex items-center min-h-[44px] text-sm font-bold text-[#1E242B] hover:text-[#1B4332] hover:underline focus-visible:outline-2 focus-visible:outline-[#1E242B] rounded"
+                                                >
+                                                    {item.title}
+                                                </Link>
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
                         </section>
                     )}
-                </article>
+                </div>
             </div>
         </PublicLayout>
     );
