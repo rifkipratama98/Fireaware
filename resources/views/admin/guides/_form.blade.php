@@ -120,7 +120,7 @@
             </div>
 
             {{-- Catatan / Dokumen Rujukan --}}
-            <div class="mb-0">
+            <div class="mb-3">
                 <label for="source_notes" class="form-label">
                     Catatan Dokumen / Nomor Edaran <small class="text-muted fw-normal">(Opsional)</small>
                 </label>
@@ -132,6 +132,38 @@
                 @error('source_notes')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
+            </div>
+
+            {{-- Video Panduan YouTube --}}
+            <div class="pt-3 border-top border-soft">
+                <h3 class="h6 fw-semibold mb-2">Video Panduan YouTube <small class="text-muted fw-normal">(Opsional)</small></h3>
+
+                <div class="mb-3">
+                    <label for="video_url" class="form-label">Tautan Video YouTube</label>
+                    <input type="url"
+                           name="video_url"
+                           id="video_url"
+                           class="form-control @error('video_url') is-invalid @enderror"
+                           value="{{ old('video_url', $guide->video_url) }}"
+                           placeholder="https://www.youtube.com/watch?v=...">
+                    @error('video_url')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                    <div class="form-text small">Mendukung tautan youtube.com/watch?v=..., youtu.be/..., atau youtube.com/shorts/...</div>
+                </div>
+
+                <div class="mb-0">
+                    <label for="video_title" class="form-label">Judul Video Panduan <small class="text-muted fw-normal">(Opsional)</small></label>
+                    <input type="text"
+                           name="video_title"
+                           id="video_title"
+                           class="form-control @error('video_title') is-invalid @enderror"
+                           value="{{ old('video_title', $guide->video_title) }}"
+                           placeholder="Contoh: Cara Melindungi Diri dari Kabut Asap Karhutla (Kemenkes RI)">
+                    @error('video_title')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
             </div>
         </div>
     </div>

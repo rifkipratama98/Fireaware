@@ -741,6 +741,73 @@ class PublicPagesTest extends TestCase
             );
     }
 
+    public function test_education_article_exposes_trusted_source_and_guide_exposes_youtube_video(): void
+    {
+        $article = EducationArticle::create([
+            'title' => 'Restorasi Hidrologis Lahan Gambut',
+            'slug' => 'restorasi-hidrologis-lahan-gambut',
+            'category' => 'ekosistem-gambut',
+            'summary' => 'Pembahasan sumber resmi mengenai pembasahan lahan gambut.',
+            'content' => 'Pembasahan kubah gambut mencegah penyebaran bara bawah tanah.',
+            'author' => 'Tim Riset Gambut',
+            'source_name' => 'Kementerian Lingkungan Hidup / BRGM RI',
+            'source_url' => 'https://kemenlh.go.id/news/detail/dari-regulasi-ke-aksi-memperkuat-perlindungan-ekosistem-gambut-dan-mangrove',
+            'status' => EducationArticle::STATUS_PUBLISHED,
+            'published_at' => now()->subHours(2),
+        ]);
+
+        $guide = Guide::create([
+            'title' => 'Video Panduan Menghadapi Kabut Asap',
+            'slug' => 'video-panduan-menghadapi-kabut-asap',
+            'category' => 'menghadapi-asap',
+            'summary' => 'Prosedur resmi perlindungan diri dari paparan kabut asap karhutla.',
+            'content' => 'Gunakan masker N95 dan tutup ventilasi ruangan saat kabut asap melanda.',
+            'source_name' => 'Kemenkes RI',
+            'source_url' => 'https://p2ptm.kemkes.go.id',
+            'video_url' => 'https://youtu.be/6Ubu8DwWICw',
+            'video_title' => 'Cara Lindungi Diri dari Kabut Asap Karhutla',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now()->subHour(),
+        ]);
+
+        $this->get(route('edukasi.show', $article->slug))
+            ->assertStatus(200)
+            ->assertInertia(
+                fn(\Inertia\Testing\AssertableInertia $page) => $page
+                    ->component('Public/Education/Show')
+                    ->where('article.source_name', 'Kementerian Lingkungan Hidup / BRGM RI')
+                    ->where('article.source_url', 'https://kemenlh.go.id/news/detail/dari-regulasi-ke-aksi-memperkuat-perlindungan-ekosistem-gambut-dan-mangrove')
+                    ->where('article.source_host', 'kemenlh.go.id')
+                    ->where('article.has_source_url', true)
+            );
+
+        $this->get(route('guides.show', $guide->slug))
+            ->assertStatus(200)
+            ->assertInertia(
+                fn(\Inertia\Testing\AssertableInertia $page) => $page
+                    ->component('Public/Guides/Show')
+                    ->where('guide.video_url', 'https://www.youtube.com/watch?v=6Ubu8DwWICw')
+                    ->where('guide.youtube_video_id', '6Ubu8DwWICw')
+                    ->where('guide.youtube_embed_url', 'https://www.youtube-nocookie.com/embed/6Ubu8DwWICw?rel=0')
+                    ->where('guide.video_title', 'Cara Lindungi Diri dari Kabut Asap Karhutla')
+                    ->where('guide.has_video', true)
+                    ->where('guide.source_host', 'p2ptm.kemkes.go.id')
+            );
+
+        $this->get(route('edukasi.index', ['tipe' => 'panduan']))
+            ->assertStatus(200)
+            ->assertInertia(
+                fn(\Inertia\Testing\AssertableInertia $page) => $page
+                    ->component('Public/Education/Index')
+                    ->where('articles.data.0.video_url', 'https://www.youtube.com/watch?v=6Ubu8DwWICw')
+                    ->where('articles.data.0.has_video', true)
+            );
+
+        $this->assertNull(Guide::extractYoutubeVideoId('https://evil.example/watch?v=6Ubu8DwWICw'));
+        $this->assertNull(Guide::extractYoutubeVideoId('javascript:alert(1)'));
+        $this->assertSame('Rvv_R73FSPo', Guide::extractYoutubeVideoId('https://m.youtube.com/watch?v=Rvv_R73FSPo'));
+    }
+
     public function test_wind_point_api_computes_smoke_drift_direction_and_caches_result(): void
     {
         Cache::flush();

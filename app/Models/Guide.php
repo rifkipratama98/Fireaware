@@ -63,6 +63,8 @@ class Guide extends Model
         'source_name',
         'source_url',
         'source_notes',
+        'video_url',
+        'video_title',
         'reading_time_minutes',
         'status',
         'published_at',
@@ -229,5 +231,74 @@ class Guide extends Model
     public function effectiveDate(): Carbon
     {
         return $this->published_at ?? $this->created_at ?? now();
+    }
+
+    /**
+     * Ekstrak ID video YouTube (11 karakter) secara aman dari tautan YouTube resmi.
+     */
+    public static function extractYoutubeVideoId(?string $url): ?string
+    {
+        $raw = trim((string) $url);
+        if ($raw === '') {
+            return null;
+        }
+
+        $parsed = parse_url($raw);
+        if (! is_array($parsed)) {
+            return null;
+        }
+
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        if (! in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+        $host = preg_replace('/^(www\.|m\.)/', '', $host) ?? $host;
+
+        $candidate = null;
+        $path = trim((string) ($parsed['path'] ?? ''), '/');
+
+        if ($host === 'youtu.be') {
+            $candidate = explode('/', $path)[0] ?? null;
+        } elseif (in_array($host, ['youtube.com', 'youtube-nocookie.com'], true)) {
+            if (! empty($parsed['query'])) {
+                parse_str($parsed['query'], $queryParams);
+                if (! empty($queryParams['v']) && is_string($queryParams['v'])) {
+                    $candidate = $queryParams['v'];
+                }
+            }
+
+            if ($candidate === null && preg_match('#^(?:embed|shorts|live|v)/([A-Za-z0-9_-]{11})(?:[/?]|$)#', $path, $m)) {
+                $candidate = $m[1];
+            }
+        } else {
+            return null;
+        }
+
+        if (! is_string($candidate) || ! preg_match('/^[A-Za-z0-9_-]{11}$/', $candidate)) {
+            return null;
+        }
+
+        return $candidate;
+    }
+
+    public function youtubeVideoId(): ?string
+    {
+        return self::extractYoutubeVideoId($this->video_url);
+    }
+
+    public function youtubeEmbedUrl(): ?string
+    {
+        $id = $this->youtubeVideoId();
+
+        return $id ? "https://www.youtube-nocookie.com/embed/{$id}?rel=0" : null;
+    }
+
+    public function youtubeWatchUrl(): ?string
+    {
+        $id = $this->youtubeVideoId();
+
+        return $id ? "https://www.youtube.com/watch?v={$id}" : null;
     }
 }

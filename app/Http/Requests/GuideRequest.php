@@ -42,6 +42,8 @@ class GuideRequest extends FormRequest
             'source_name' => ['required', 'string', 'min:3', 'max:160'],
             'source_url' => ['nullable', 'url', 'max:255'],
             'source_notes' => ['nullable', 'string', 'max:500'],
+            'video_url' => ['nullable', 'url', 'max:255'],
+            'video_title' => ['nullable', 'string', 'max:200'],
             'reading_time_minutes' => ['nullable', 'integer', 'min:1', 'max:60'],
             'status' => ['required', Rule::in([Guide::STATUS_PUBLISHED, Guide::STATUS_DRAFT])],
             'published_at' => ['nullable', 'date'],
@@ -69,6 +71,8 @@ class GuideRequest extends FormRequest
             'source_name.required' => 'Sumber rujukan resmi/kredibel wajib dicantumkan.',
             'source_name.min' => 'Nama sumber rujukan minimal 3 karakter.',
             'source_url.url' => 'Format URL sumber rujukan harus berupa tautan yang valid (contoh: https://...).',
+            'video_url.url' => 'Format URL video YouTube harus berupa tautan yang valid (contoh: https://www.youtube.com/watch?v=...).',
+            'video_title.max' => 'Judul video maksimal 200 karakter.',
             'status.required' => 'Status publikasi wajib dipilih.',
             'status.in' => 'Status publikasi harus berupa "published" atau "draft".',
         ];
@@ -89,6 +93,13 @@ class GuideRequest extends FormRequest
                 $v->errors()->add(
                     'source_name',
                     'Sumber rujukan harus mencantumkan instansi, lembaga, atau literatur yang kredibel (mis. Kemenkes, BMKG, KLHK, BNPB, WHO).'
+                );
+            }
+
+            if (filled($this->input('video_url')) && Guide::extractYoutubeVideoId((string) $this->input('video_url')) === null) {
+                $v->errors()->add(
+                    'video_url',
+                    'Tautan video harus berasal dari YouTube yang valid (youtube.com/watch?v=..., youtu.be/..., atau youtube.com/shorts/...).'
                 );
             }
 

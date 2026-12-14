@@ -4,7 +4,9 @@ import {
     ArrowRight,
     BookOpen,
     ChevronRight,
+    ExternalLink,
     Layers,
+    PlayCircle,
     RotateCcw,
     Search,
     ShieldCheck,
@@ -471,6 +473,12 @@ export default function EducationIndex({
                                             <span className="text-[#4B5563]">
                                                 • {featuredArticle.reading_time_minutes} mnt baca
                                             </span>
+                                            {isGuideItem(featuredArticle) && featuredArticle.video_url && (
+                                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-bold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]">
+                                                    <PlayCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                    <span>Video YouTube</span>
+                                                </span>
+                                            )}
                                         </div>
 
                                         <h2 id="featured-item-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1E242B] tracking-tight leading-snug mb-3">
@@ -493,18 +501,50 @@ export default function EducationIndex({
                                             <strong className="text-[#1E242B] font-semibold">
                                                 {featuredArticle.meta_value || featuredArticle.author || featuredArticle.source_name}
                                             </strong>
+                                            {!isGuideItem(featuredArticle) && featuredArticle.source_name && (
+                                                <>
+                                                    {' '}• Sumber:{' '}
+                                                    <strong className="text-[#1E242B] font-semibold">
+                                                        {featuredArticle.source_name}
+                                                    </strong>
+                                                </>
+                                            )}
                                         </span>
-                                        <Link
-                                            href={featuredArticle.url || `/edukasi/${featuredArticle.slug}`}
-                                            className={`min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
-                                                isGuideItem(featuredArticle)
-                                                    ? 'bg-[#B93F14] hover:bg-[#99320F]'
-                                                    : 'bg-[#1B4332] hover:bg-[#143326]'
-                                            }`}
-                                        >
-                                            <span>{featuredArticle.featured_cta || 'Baca selengkapnya'}</span>
-                                            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                                        </Link>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {featuredArticle.source_url && (
+                                                <a
+                                                    href={featuredArticle.source_url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F8F9FA] text-[#1E242B] border border-[#D1D5DB] hover:border-[#1B4332] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                >
+                                                    <span>Sumber Resmi</span>
+                                                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                                                </a>
+                                            )}
+                                            {isGuideItem(featuredArticle) && featuredArticle.video_url && (
+                                                <a
+                                                    href={featuredArticle.video_url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] hover:bg-[#991B1B] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                >
+                                                    <PlayCircle className="w-4 h-4" aria-hidden="true" />
+                                                    <span>Tonton di YouTube</span>
+                                                </a>
+                                            )}
+                                            <Link
+                                                href={featuredArticle.url || `/edukasi/${featuredArticle.slug}`}
+                                                className={`min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
+                                                    isGuideItem(featuredArticle)
+                                                        ? 'bg-[#B93F14] hover:bg-[#99320F]'
+                                                        : 'bg-[#1B4332] hover:bg-[#143326]'
+                                                }`}
+                                            >
+                                                <span>{featuredArticle.featured_cta || 'Baca selengkapnya'}</span>
+                                                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                                            </Link>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -579,6 +619,12 @@ export default function EducationIndex({
                                                             <span className="text-[#4B5563]">
                                                                 • {item.reading_time_minutes} mnt baca
                                                             </span>
+                                                            {isGuide && item.video_url && (
+                                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]">
+                                                                    <PlayCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                                    <span>Video YouTube</span>
+                                                                </span>
+                                                            )}
                                                         </div>
 
                                                         <span className="text-[#4B5563]">
@@ -586,6 +632,14 @@ export default function EducationIndex({
                                                             <strong className="text-[#1E242B] font-semibold">
                                                                 {item.meta_value || item.author || item.source_name}
                                                             </strong>
+                                                            {!isGuide && item.source_name && (
+                                                                <>
+                                                                    {' '}• Sumber:{' '}
+                                                                    <strong className="text-[#1E242B] font-semibold">
+                                                                        {item.source_name}
+                                                                    </strong>
+                                                                </>
+                                                            )}
                                                         </span>
                                                     </div>
 
@@ -614,6 +668,31 @@ export default function EducationIndex({
                                                             <span>{item.read_cta || (isGuide ? 'Baca panduan' : 'Baca artikel')}</span>
                                                             <ArrowRight className="w-4 h-4" aria-hidden="true" />
                                                         </Link>
+
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            {item.source_url && (
+                                                                <a
+                                                                    href={item.source_url}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F8F9FA] text-[#1E242B] border border-[#D1D5DB] hover:border-[#1B4332] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                                >
+                                                                    <span>Sumber Resmi{item.source_host ? ` (${item.source_host})` : ''}</span>
+                                                                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                                                                </a>
+                                                            )}
+                                                            {isGuide && item.video_url && (
+                                                                <a
+                                                                    href={item.video_url}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] hover:bg-[#991B1B] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                                >
+                                                                    <PlayCircle className="w-4 h-4" aria-hidden="true" />
+                                                                    <span>Tonton di YouTube</span>
+                                                                </a>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 </article>
                                             );

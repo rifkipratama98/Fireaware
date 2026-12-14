@@ -132,6 +132,18 @@
                             <div class="small text-dark">{{ $guide->source_notes }}</div>
                         </div>
                     @endif
+                    @if ($guide->video_url)
+                        <div class="col-12 pt-2 border-top border-soft">
+                            <div class="small text-secondary-soft mb-1">Video Panduan YouTube:</div>
+                            @if ($guide->video_title)
+                                <div class="small fw-semibold text-dark mb-1">{{ $guide->video_title }}</div>
+                            @endif
+                            <a href="{{ $guide->youtubeWatchUrl() ?? $guide->video_url }}" target="_blank" rel="noopener noreferrer" class="text-danger text-break small text-decoration-none d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-youtube" aria-hidden="true"></i>
+                                <span>{{ $guide->youtubeWatchUrl() ?? $guide->video_url }}</span>
+                            </a>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
