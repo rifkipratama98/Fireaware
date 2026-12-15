@@ -663,12 +663,12 @@ class AirQualitySyncService implements SyncServiceInterface
         $errors = [];
         if (! $isConfigured) {
             $errors[] = 'Konfigurasi integrasi kualitas udara belum lengkap.';
-        } elseif ($totalStations === 0) {
-            $errors[] = 'Belum ada stasiun pemantau aktif yang terdaftar di basis data.';
         } elseif ($lastLog && $lastLog->status === SyncLog::STATUS_FAILED) {
             $errors[] = $lastLog->error_message ?? 'Sinkronisasi kualitas udara terakhir gagal.';
         } elseif ($lastLog && $lastLog->status === SyncLog::STATUS_TIMEOUT) {
             $errors[] = 'Koneksi ke penyedia kualitas udara mengalami timeout.';
+        } elseif ($totalStations === 0) {
+            $errors[] = 'Belum ada stasiun pemantau aktif yang terdaftar di basis data.';
         }
 
         return [

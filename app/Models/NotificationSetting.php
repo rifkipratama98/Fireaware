@@ -105,15 +105,15 @@ class NotificationSetting extends Model
     }
 
     /**
-     * Memeriksa apakah saat ini berada dalam rentang jam hening (quiet hours).
+     * Memeriksa apakah saat ini berada dalam rentang jam hening (quiet hours) berdasarkan WIB (Asia/Jakarta).
      */
-    public function isWithinQuietHours(): bool
+    public function isWithinQuietHours(?\Carbon\CarbonInterface $at = null): bool
     {
         if (! $this->quiet_hours_enabled || empty($this->quiet_hours_start) || empty($this->quiet_hours_end)) {
             return false;
         }
 
-        $now = now()->format('H:i');
+        $now = ($at ? $at->copy()->setTimezone('Asia/Jakarta') : now('Asia/Jakarta'))->format('H:i');
         $start = $this->quiet_hours_start;
         $end = $this->quiet_hours_end;
 
@@ -121,7 +121,7 @@ class NotificationSetting extends Model
             return $now >= $start && $now <= $end;
         }
 
-        // Melewati tengah malam (misal 22:00 s/d 06:00)
+        // Melewati tengah malam (misal 22:00 s/d 06:00 WIB)
         return $now >= $start || $now <= $end;
     }
 }

@@ -44,7 +44,7 @@
     $dataClass = $totalRec > 0 ? 'status-ok' : 'status-empty';
 @endphp
 
-<div class="stat-card p-3 p-md-4 h-100 d-flex flex-column shadow-xs">
+<div class="stat-card p-3 p-md-4 h-100 d-flex flex-column shadow-sm">
     {{-- Header Sumber Data & Status Badge Infrastruktur --}}
     <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
         <div class="d-flex align-items-center gap-2 min-w-0">
@@ -81,7 +81,7 @@
     </div>
 
     {{-- Waktu Sinkronisasi Terakhir & Observasi Sensor --}}
-    <div class="bg-soft rounded-3 p-2-5 p-md-3 mb-3 small border border-soft">
+    <div class="bg-soft rounded-3 p-2 p-md-3 mb-3 small border border-soft">
         <div class="row g-2">
             <div class="col-sm-6">
                 <div class="text-secondary small fw-medium">Waktu Sinkronisasi Terakhir</div>
@@ -159,15 +159,21 @@
     <div class="mt-auto pt-3 border-top border-soft">
         @if ($showSyncTrigger ?? true)
             <button type="button"
-                    class="btn btn-outline-primary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1 rounded-3"
+                    class="btn {{ $isConfigured ? 'btn-outline-primary' : 'btn-outline-secondary' }} btn-touch btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1 rounded-3"
                     data-sync-trigger
                     data-sync-key="{{ $src['key'] ?? $src['id'] }}"
                     data-sync-name="{{ $src['name'] }}"
                     data-sync-provider="{{ $src['provider'] }}"
-                    data-sync-configured="{{ $isConfigured ? '1' : '0' }}">
-                <i class="bi bi-arrow-repeat"></i>
+                    data-sync-configured="{{ $isConfigured ? '1' : '0' }}"
+                    @if (! $isConfigured) disabled aria-disabled="true" title="Konfigurasikan kredensial sumber data pada file .env terlebih dahulu" @endif>
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
                 <span>Sinkronisasi Manual</span>
             </button>
+            @if (! $isConfigured)
+                <div class="small text-warning text-center mt-2">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Konfigurasi <code>.env</code> diperlukan
+                </div>
+            @endif
         @else
             <a href="{{ route('admin.integrations.index') }}"
                class="btn btn-outline-primary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1 rounded-3">

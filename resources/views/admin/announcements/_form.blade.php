@@ -63,6 +63,7 @@
                 @error('body')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
+                <div class="form-text small">Mendukung sub-heading (<code>### Judul Bagian</code>), daftar butir (<code>- Poin</code>), kutipan (<code>&gt; Catatan</code>), dan pemisah paragraf ganda.</div>
             </div>
         </div>
 
@@ -175,15 +176,25 @@
                 @error('published_at')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
+                <div class="form-text small" style="font-size: .75rem;">Jika diisi waktu mendatang, rilis berstatus Terjadwal hingga waktunya tiba.</div>
             </div>
 
             {{-- Checkbox Demo --}}
-            <div class="form-check mb-4">
+            <div class="form-check mb-3">
                 <input class="form-check-input" type="checkbox" name="is_demo" id="is_demo" value="1" {{ old('is_demo', $announcement->is_demo) ? 'checked' : '' }}>
                 <label class="form-check-label small" for="is_demo">
                     Tandai sebagai <strong>Data DEMO</strong>
                 </label>
-                <div class="form-text small" style="font-size: .75rem;">Akan menampilkan label DEMO di halaman publik.</div>
+                <div class="form-text small" style="font-size: .75rem;">Akan menampilkan label DEMO di halaman publik (tidak mengirim notifikasi peringatan otomatis).</div>
+            </div>
+
+            {{-- Opsi Penekanan Notifikasi (Untuk Koreksi Typo) --}}
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" name="skip_notification" id="skip_notification" value="1" {{ old('skip_notification') ? 'checked' : '' }}>
+                <label class="form-check-label small" for="skip_notification">
+                    Jangan kirim notifikasi peringatan otomatis
+                </label>
+                <div class="form-text small" style="font-size: .75rem;">Centang jika hanya memperbaiki redaksi/typo pada warta Waspada atau Siaga Darurat.</div>
             </div>
 
             {{-- Tombol Aksi --}}
@@ -198,7 +209,7 @@
             </div>
         </div>
 
-        @if ($isEdit && $announcement->status === 'published')
+        @if ($isEdit && $announcement->isLivePublic())
             <div class="panel p-3 text-center">
                 <span class="small text-secondary-soft d-block mb-2">Tinjau pada halaman publik:</span>
                 <a href="{{ route('announcements.show', $announcement->slug) }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-touch rounded-3 w-100">

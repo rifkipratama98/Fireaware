@@ -161,6 +161,19 @@ class EducationArticle extends Model
         return $this->status === self::STATUS_PUBLISHED;
     }
 
+    public function isScheduled(): bool
+    {
+        return $this->isPublished()
+            && $this->published_at !== null
+            && $this->published_at->isFuture();
+    }
+
+    public function isLivePublic(): bool
+    {
+        return $this->isPublished()
+            && ($this->published_at === null || $this->published_at->lte(now()));
+    }
+
     public function effectiveDate(): Carbon
     {
         return $this->published_at ?? $this->created_at ?? now();

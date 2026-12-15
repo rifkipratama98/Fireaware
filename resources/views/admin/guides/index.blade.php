@@ -136,7 +136,9 @@
                                 <td class="ps-3 text-center">
                                     <img src="{{ $guide->thumbnailImage() }}"
                                          alt="{{ $guide->thumbnailAlt() }}"
-                                         class="content-table-thumb shadow-xs"
+                                         width="64"
+                                         height="44"
+                                         class="content-table-thumb shadow-sm"
                                          loading="lazy">
                                 </td>
                                 <th scope="row" class="fw-normal">
@@ -163,14 +165,19 @@
                                     @endif
                                 </td>
                                 <td class="text-center">
-                                    @if ($guide->status === 'published')
+                                    @if ($guide->isScheduled())
+                                        <span class="badge badge-status-scheduled d-inline-flex align-items-center gap-1 px-2 py-1">
+                                            <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                                            <span>Terjadwal</span>
+                                        </span>
+                                    @elseif ($guide->isLivePublic())
                                         <span class="badge badge-status-published d-inline-flex align-items-center gap-1 px-2 py-1">
-                                            <i class="bi bi-check-circle-fill"></i>
+                                            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
                                             <span>Published</span>
                                         </span>
                                     @else
                                         <span class="badge badge-status-draft d-inline-flex align-items-center gap-1 px-2 py-1">
-                                            <i class="bi bi-clock"></i>
+                                            <i class="bi bi-clock" aria-hidden="true"></i>
                                             <span>Draft</span>
                                         </span>
                                     @endif
@@ -180,28 +187,31 @@
                                         {{ $guide->effectiveDate()->isoFormat('D MMM Y') }}
                                     </div>
                                     <div class="small text-muted" style="font-size: .75rem;">
-                                        <i class="bi bi-clock me-1"></i>{{ $guide->reading_time_minutes }} mnt baca
+                                        <i class="bi bi-clock me-1" aria-hidden="true"></i>{{ $guide->reading_time_minutes }} mnt baca
                                     </div>
                                 </td>
                                 <td class="text-end pe-3">
-                                    <div class="btn-action-group" role="group" aria-label="Aksi">
+                                    <div class="btn-action-group" role="group" aria-label="Aksi untuk {{ $guide->title }}">
                                         <a href="{{ route('admin.guides.show', $guide) }}"
                                            class="btn-action btn-action-view"
+                                           aria-label="Lihat detail panduan {{ $guide->title }}"
                                            title="Lihat Detail Panduan">
-                                            <i class="bi bi-eye"></i>
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
                                         </a>
                                         <a href="{{ route('admin.guides.edit', $guide) }}"
                                            class="btn-action btn-action-edit"
+                                           aria-label="Edit panduan {{ $guide->title }}"
                                            title="Edit Panduan">
-                                            <i class="bi bi-pencil"></i>
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
                                         </a>
                                         <button type="button"
                                                 class="btn-action btn-action-delete"
                                                 data-delete-url="{{ route('admin.guides.destroy', $guide) }}"
                                                 data-delete-title="{{ $guide->title }}"
                                                 data-delete-type="panduan keselamatan"
+                                                aria-label="Hapus panduan {{ $guide->title }}"
                                                 title="Hapus Panduan">
-                                            <i class="bi bi-trash"></i>
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
                                         </button>
                                     </div>
                                 </td>

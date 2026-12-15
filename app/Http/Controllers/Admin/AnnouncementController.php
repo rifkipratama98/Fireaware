@@ -25,15 +25,17 @@ class AnnouncementController extends Controller
     {
         $user = auth()->user();
         $isRegionalAdmin = $user?->isRegionalAdmin() ?? false;
-        $provinceId = $isRegionalAdmin ? (int) $user->province_id : $request->query('provinsi_id');
+        $provinceFilter = $isRegionalAdmin ? (string) $user->province_id : (string) $request->query('provinsi_id', '');
         $level = $request->query('level');
         $status = trim((string) $request->query('status', ''));
         $search = trim((string) $request->query('q', ''));
 
         $query = Announcement::query()->with('province');
 
-        if ($provinceId) {
-            $query->where('province_id', $provinceId);
+        if (! $isRegionalAdmin && $provinceFilter === 'nasional') {
+            $query->whereNull('province_id');
+        } elseif ($provinceFilter !== '' && ctype_digit($provinceFilter)) {
+            $query->where('province_id', (int) $provinceFilter);
         }
 
         if ($level && array_key_exists((int) $level, Announcement::LEVELS)) {
@@ -55,12 +57,12 @@ class AnnouncementController extends Controller
 
         $announcements = $query->orderByDesc('id')->paginate(12)->withQueryString();
         $provinces = Province::query()
-            ->when($isRegionalAdmin, fn ($q) => $q->where('id', $provinceId))
+            ->when($isRegionalAdmin, fn ($q) => $q->where('id', (int) $user->province_id))
             ->orderBy('name')
             ->get();
 
         $statsQuery = Announcement::query()
-            ->when($isRegionalAdmin, fn ($q) => $q->where('province_id', $provinceId));
+            ->when($isRegionalAdmin, fn ($q) => $q->where('province_id', (int) $user->province_id));
 
         $stats = [
             'total' => (clone $statsQuery)->count(),
@@ -73,7 +75,7 @@ class AnnouncementController extends Controller
             'provinces' => $provinces,
             'levels' => Announcement::LEVELS,
             'stats' => $stats,
-            'filterProvince' => $provinceId,
+            'filterProvince' => $provinceFilter,
             'filterLevel' => $level,
             'filterStatus' => $status,
             'search' => $search,
@@ -124,6 +126,12 @@ class AnnouncementController extends Controller
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);
+        } else {
+            $validated['slug'] = Str::slug($validated['slug']);
+        }
+
+        if (empty($validated['slug'])) {
+            $validated['slug'] = 'pengumuman';
         }
 
         $baseSlug = $validated['slug'];
@@ -138,10 +146,12 @@ class AnnouncementController extends Controller
 
         $announcement = Announcement::create($validated);
 
-        $this->dispatchAnnouncementAlertIfEligible($announcement);
+        if (! $request->boolean('skip_notification')) {
+            $this->dispatchAnnouncementAlertIfEligible($announcement);
+        }
 
         return redirect()->route('admin.announcements.index')
-            ->with('success', 'Pengumuman <strong>"' . e($announcement->title) . '"</strong> berhasil ditambahkan.');
+            ->with('success', 'Pengumuman "' . e($announcement->title) . '" berhasil ditambahkan.');
     }
 
     /**
@@ -155,6 +165,7 @@ class AnnouncementController extends Controller
         return view('admin.announcements.show', [
             'announcement' => $announcement,
             'levels' => Announcement::LEVELS,
+            'isRegionalAdmin' => auth()->user()?->isRegionalAdmin() ?? false,
         ]);
     }
 
@@ -195,6 +206,12 @@ class AnnouncementController extends Controller
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);
+        } else {
+            $validated['slug'] = Str::slug($validated['slug']);
+        }
+
+        if (empty($validated['slug'])) {
+            $validated['slug'] = 'pengumuman';
         }
 
         $baseSlug = $validated['slug'];
@@ -208,14 +225,17 @@ class AnnouncementController extends Controller
         $validated['is_active'] = ($validated['status'] === Announcement::STATUS_PUBLISHED);
 
         $wasPublished = $announcement->isPublished();
+        $wasDemo = (bool) $announcement->is_demo;
+        $previousLevel = (int) $announcement->level;
         $announcement->update($validated);
 
-        if (! $wasPublished) {
+        $escalated = $wasPublished && ((int) $announcement->level > $previousLevel || ($wasDemo && ! $announcement->is_demo));
+        if (! $request->boolean('skip_notification') && (! $wasPublished || $escalated)) {
             $this->dispatchAnnouncementAlertIfEligible($announcement);
         }
 
         return redirect()->route('admin.announcements.index')
-            ->with('success', 'Pengumuman <strong>"' . e($announcement->title) . '"</strong> berhasil diperbarui.');
+            ->with('success', 'Pengumuman "' . e($announcement->title) . '" berhasil diperbarui.');
     }
 
     private function dispatchAnnouncementAlertIfEligible(Announcement $announcement): void

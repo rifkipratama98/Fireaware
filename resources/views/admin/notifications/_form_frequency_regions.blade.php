@@ -47,7 +47,7 @@
                 </div>
             </div>
 
-            <div class="p-2-5 bg-soft rounded-3 border border-soft small text-secondary">
+            <div class="p-3 bg-soft rounded-3 border border-soft small text-secondary">
                 <i class="bi bi-info-circle text-primary me-1"></i>
                 Pemberitahuan darurat lintas batas provinsi akan tetap diprioritaskan demi keselamatan umum.
             </div>
@@ -96,34 +96,40 @@
                 <div class="p-3 bg-light rounded-3 border border-soft mb-4">
                     <div class="d-flex align-items-center justify-content-between mb-2">
                         <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 mb-0" for="quiet_hours_enabled">
-                            <i class="bi bi-moon-stars text-primary"></i>
-                            <span>Aktifkan Jam Hening (Quiet Hours)</span>
+                            <i class="bi bi-moon-stars text-primary" aria-hidden="true"></i>
+                            <span>Aktifkan Jam Hening (WIB)</span>
                         </label>
                         <div class="form-check form-switch m-0">
                             <input class="form-check-input" type="checkbox" role="switch" name="quiet_hours_enabled" id="quiet_hours_enabled" value="1" {{ old('quiet_hours_enabled', $setting->quiet_hours_enabled) ? 'checked' : '' }}>
                         </div>
                     </div>
                     <p class="small text-secondary mb-2">
-                        Notifikasi tingkat non-darurat akan ditekan secara otomatis selama rentang waktu malam hari.
+                        Notifikasi tingkat non-darurat ditunda dalam zona waktu <strong>WIB (Asia/Jakarta)</strong>. Peringatan <strong>Siaga Darurat (Danger)</strong> tetap dikirim seketika.
                     </p>
                     <div class="row g-2">
-                        <div class="col-6">
-                            <label for="quiet_hours_start" class="form-label small fw-semibold text-dark mb-1">Mulai Jam:</label>
+                        <div class="col-12 col-sm-6">
+                            <label for="quiet_hours_start" class="form-label small fw-semibold text-dark mb-1">Mulai Jam (WIB):</label>
                             <input type="time"
                                    name="quiet_hours_start"
                                    id="quiet_hours_start"
                                    class="form-control @error('quiet_hours_start') is-invalid @enderror"
                                    style="min-height: 44px;"
                                    value="{{ old('quiet_hours_start', $setting->quiet_hours_start ?? '22:00') }}">
+                            @error('quiet_hours_start')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
                         </div>
-                        <div class="col-6">
-                            <label for="quiet_hours_end" class="form-label small fw-semibold text-dark mb-1">Selesai Jam:</label>
+                        <div class="col-12 col-sm-6">
+                            <label for="quiet_hours_end" class="form-label small fw-semibold text-dark mb-1">Selesai Jam (WIB):</label>
                             <input type="time"
                                    name="quiet_hours_end"
                                    id="quiet_hours_end"
                                    class="form-control @error('quiet_hours_end') is-invalid @enderror"
                                    style="min-height: 44px;"
                                    value="{{ old('quiet_hours_end', $setting->quiet_hours_end ?? '06:00') }}">
+                            @error('quiet_hours_end')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
                         </div>
                     </div>
                 </div>
@@ -131,8 +137,8 @@
 
             {{-- Tombol Simpan Konfigurasi Utama --}}
             <div class="pt-3 border-top border-soft d-flex justify-content-end">
-                <button type="button" class="btn btn-primary btn-touch px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" id="btnOpenSaveConfirmModal">
-                    <i class="bi bi-check-lg"></i>
+                <button type="button" class="btn btn-primary btn-touch px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-sm" id="btnOpenSaveConfirmModal">
+                    <i class="bi bi-check-lg" aria-hidden="true"></i>
                     <span>Simpan Perubahan Konfigurasi</span>
                 </button>
             </div>

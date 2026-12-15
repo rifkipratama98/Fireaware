@@ -53,7 +53,7 @@
                     <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-geo-alt"></i></span>
                     <div>
                         <div class="stat-value">{{ $totals['provinces'] }}</div>
-                        <div class="stat-label">Provinsi Terdaftar</div>
+                        <div class="stat-label">{{ ($isRegionalAdmin ?? false) ? 'Wilayah Tugas Aktif' : 'Provinsi Terdaftar' }}</div>
                     </div>
                 </div>
                 <div class="stat-sub mt-2 text-muted small">
@@ -196,7 +196,7 @@
                      data-region-card
                      data-search-name="{{ strtolower($prov->name) }}"
                      data-search-code="{{ strtolower($prov->code ?? '') }}">
-                    <div class="region-card shadow-xs">
+                    <div class="region-card shadow-sm">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-2">
                                 <span class="region-code-badge">{{ $prov->code ?? 'KOD' }}</span>
@@ -227,7 +227,7 @@
                         <div class="pt-2 border-top border-soft">
                             <div class="d-flex justify-content-between align-items-center gap-2">
                                 <span class="region-coord-chip" title="Koordinat Titik Tengah Wilayah">
-                                    {{ number_format((float)$prov->center_lat, 2) }}, {{ number_format((float)$prov->center_lng, 2) }}
+                                    {{ ($prov->center_lat !== null && $prov->center_lng !== null) ? number_format((float)$prov->center_lat, 2) . ', ' . number_format((float)$prov->center_lng, 2) : '-' }}
                                 </span>
                                 <div class="btn-action-group">
                                     <button type="button" class="btn-action btn-action-view"
@@ -273,25 +273,29 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
             <div>
                 <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                    <i class="bi bi-map text-primary"></i>
-                    <span>Peta Jangkar Geospasial Provinsi Indonesia</span>
+                    <i class="bi bi-map text-primary" aria-hidden="true"></i>
+                    <span>
+                        {{ ($isRegionalAdmin ?? false) ? 'Peta Jangkar Geospasial Provinsi ' . ($provinces->first()?->name ?? '') : 'Peta Jangkar Geospasial Provinsi Indonesia' }}
+                    </span>
                 </h2>
                 <p class="text-secondary small mb-0">
                     Titik koordinat pusat geografis yang menjadi referensi agregasi data spasial titik panas satelit NASA FIRMS dan stasiun sensor kualitas udara.
                 </p>
             </div>
             <span class="badge bg-mist text-primary border border-soft px-2 py-1 small">
-                <i class="bi bi-broadcast me-1"></i>Observasi Aktif
+                <i class="bi bi-broadcast me-1" aria-hidden="true"></i>Observasi Aktif
             </span>
         </div>
-        <div id="indonesiaRegionMap" class="regional-map-container shadow-xs"></div>
+        <div id="indonesiaRegionMap" class="regional-map-container shadow-sm"></div>
     </div>
 
     {{-- 5. Tabel Wilayah & Metrik Terkait --}}
     <div class="panel p-0 overflow-hidden mb-4">
         <div class="p-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div>
-                <h2 id="regions-table-heading" class="h6 fw-bold mb-0 text-dark">Daftar Provinsi &amp; Metrik Terkait</h2>
+                <h2 id="regions-table-heading" class="h6 fw-bold mb-0 text-dark">
+                    {{ ($isRegionalAdmin ?? false) ? 'Ringkasan Data Spasial & Metrik Wilayah' : 'Daftar Provinsi & Metrik Terkait' }}
+                </h2>
                 <span class="small text-secondary">Data spasial, telemetri satelit, dan stasiun pengukuran ISPU</span>
             </div>
             <span class="badge bg-mist text-primary border border-soft px-2 py-1 small">
@@ -406,6 +410,11 @@
                             <td colspan="8" class="text-center py-4 text-secondary">Belum ada data provinsi yang terdaftar.</td>
                         </tr>
                     @endforelse
+                    <tr id="regionTableNoMatch" class="d-none">
+                        <td colspan="8" class="text-center py-4 text-secondary">
+                            Tidak ada provinsi yang cocok dengan kata kunci pencarian Anda.
+                        </td>
+                    </tr>
                 </tbody>
             </table>
         </div>
@@ -415,29 +424,47 @@
     <div class="modal fade" id="editRegionModal" tabindex="-1" aria-labelledby="editRegionModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-sm">
-                <form id="editRegionForm" method="POST" action="">
+                <form id="editRegionForm" method="POST" action="{{ old('region_form_mode') === 'edit' ? old('edit_action_url', '') : '' }}">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="region_form_mode" value="edit">
+                    <input type="hidden" name="edit_action_url" id="edit_action_url" value="{{ old('region_form_mode') === 'edit' ? old('edit_action_url') : '' }}">
                     <div class="modal-header border-bottom border-soft pb-3">
                         <h5 class="modal-title h6 fw-bold text-dark d-flex align-items-center gap-2 mb-0" id="editRegionModalLabel">
-                            <i class="bi bi-pencil-square text-primary"></i>
+                            <i class="bi bi-pencil-square text-primary" aria-hidden="true"></i>
                             <span>Edit Koordinat &amp; Informasi Wilayah</span>
                         </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
                     <div class="modal-body py-3">
-                        <div class="alert alert-info border-info border-opacity-25 bg-soft py-2 px-3 small mb-3">
-                            <i class="bi bi-info-circle me-1"></i>
-                            Koordinat titik pusat digunakan oleh algoritma sistem sebagai acuan geospasial agregasi data titik panas satelit NASA FIRMS.
+                        <div class="alert alert-warning border-warning border-opacity-25 bg-soft py-2 px-3 small mb-3">
+                            <i class="bi bi-exclamation-triangle-fill me-1 text-warning" aria-hidden="true"></i>
+                            <strong>Dampak Spasial:</strong> Perubahan koordinat pusat langsung memengaruhi pengelompokan otomatis titik panas NASA FIRMS ke wilayah provinsi ini.
                         </div>
+
+                        @if (old('region_form_mode') === 'edit' && $errors->any())
+                            <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
+                                <ul class="mb-0 ps-3">
+                                    @foreach ($errors->all() as $error)
+                                        <li>{{ $error }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
 
                         <div class="mb-3">
                             <label for="edit_name" class="form-label small fw-semibold">Nama Provinsi @if (! ($isRegionalAdmin ?? false))<span class="text-danger">*</span>@endif</label>
                             <input type="text"
                                    @if (! ($isRegionalAdmin ?? false)) name="name" required @else readonly disabled @endif
                                    id="edit_name"
-                                   class="form-control @if ($isRegionalAdmin ?? false) bg-light @endif"
+                                   value="{{ old('region_form_mode') === 'edit' ? old('name') : '' }}"
+                                   class="form-control @if ($isRegionalAdmin ?? false) bg-light @endif @if (old('region_form_mode') === 'edit' && $errors->has('name')) is-invalid @endif"
                                    style="min-height: 44px;">
+                            @if (old('region_form_mode') === 'edit')
+                                @error('name')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            @endif
                         </div>
 
                         <div class="mb-3">
@@ -445,10 +472,16 @@
                             <input type="text"
                                    @if (! ($isRegionalAdmin ?? false)) name="code" @else readonly disabled @endif
                                    id="edit_code"
-                                   class="form-control @if ($isRegionalAdmin ?? false) bg-light @endif"
+                                   value="{{ old('region_form_mode') === 'edit' ? old('code') : '' }}"
+                                   class="form-control @if ($isRegionalAdmin ?? false) bg-light @endif @if (old('region_form_mode') === 'edit' && $errors->has('code')) is-invalid @endif"
                                    style="min-height: 44px;"
                                    placeholder="Contoh: KALBAR"
                                    maxlength="10">
+                            @if (old('region_form_mode') === 'edit')
+                                @error('code')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            @endif
                             @if ($isRegionalAdmin ?? false)
                                 <div class="form-text small">Nama dan kode master provinsi dikunci untuk Admin Wilayah.</div>
                             @endif
@@ -457,13 +490,30 @@
                         <div class="row g-2 mb-2">
                             <div class="col-sm-6">
                                 <label for="edit_lat" class="form-label small fw-semibold">Garis Lintang (Latitude)</label>
-                                <input type="number" step="any" name="center_lat" id="edit_lat" class="form-control font-monospace small" style="min-height: 44px;" placeholder="-1.500000">
+                                <input type="number" step="any" min="-11.5" max="7.0" name="center_lat" id="edit_lat"
+                                       value="{{ old('region_form_mode') === 'edit' ? old('center_lat') : '' }}"
+                                       class="form-control font-monospace small @if (old('region_form_mode') === 'edit' && $errors->has('center_lat')) is-invalid @endif"
+                                       style="min-height: 44px;" placeholder="-1.500000">
+                                @if (old('region_form_mode') === 'edit')
+                                    @error('center_lat')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                @endif
                             </div>
                             <div class="col-sm-6">
                                 <label for="edit_lng" class="form-label small fw-semibold">Garis Bujur (Longitude)</label>
-                                <input type="number" step="any" name="center_lng" id="edit_lng" class="form-control font-monospace small" style="min-height: 44px;" placeholder="113.000000">
+                                <input type="number" step="any" min="94.0" max="142.0" name="center_lng" id="edit_lng"
+                                       value="{{ old('region_form_mode') === 'edit' ? old('center_lng') : '' }}"
+                                       class="form-control font-monospace small @if (old('region_form_mode') === 'edit' && $errors->has('center_lng')) is-invalid @endif"
+                                       style="min-height: 44px;" placeholder="113.000000">
+                                @if (old('region_form_mode') === 'edit')
+                                    @error('center_lng')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                @endif
                             </div>
                         </div>
+                        <div class="form-text small">Rentang wilayah Indonesia: Lintang -11.5 s/d 7.0 dan Bujur 94.0 s/d 142.0 (harus berpasangan jika diisi).</div>
                     </div>
                     <div class="modal-footer border-top border-soft pt-2">
                         <button type="button" class="btn btn-outline-secondary btn-touch px-3 rounded-3" data-bs-dismiss="modal">Batal</button>
@@ -484,34 +534,78 @@
                 <div class="modal-content border-0 shadow-sm">
                     <form method="POST" action="{{ route('admin.regions.store') }}">
                         @csrf
+                        <input type="hidden" name="region_form_mode" value="create">
                         <div class="modal-header border-bottom border-soft pb-3">
                             <h5 class="modal-title h6 fw-bold text-dark d-flex align-items-center gap-2 mb-0" id="createRegionModalLabel">
-                                <i class="bi bi-plus-circle text-primary"></i>
+                                <i class="bi bi-plus-circle text-primary" aria-hidden="true"></i>
                                 <span>Tambah Wilayah Pemantauan Baru</span>
                             </h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                         </div>
                         <div class="modal-body py-3">
+                            @if (old('region_form_mode') === 'create' && $errors->any())
+                                <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
+                                    <ul class="mb-0 ps-3">
+                                        @foreach ($errors->all() as $error)
+                                            <li>{{ $error }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+
                             <div class="mb-3">
                                 <label for="create_name" class="form-label small fw-semibold">Nama Wilayah / Provinsi <span class="text-danger">*</span></label>
-                                <input type="text" name="name" id="create_name" class="form-control" style="min-height: 44px;" placeholder="Contoh: Riau" required>
+                                <input type="text" name="name" id="create_name"
+                                       value="{{ old('region_form_mode') === 'create' ? old('name') : '' }}"
+                                       class="form-control @if (old('region_form_mode') === 'create' && $errors->has('name')) is-invalid @endif"
+                                       style="min-height: 44px;" placeholder="Contoh: Riau" required>
+                                @if (old('region_form_mode') === 'create')
+                                    @error('name')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                @endif
                             </div>
 
                             <div class="mb-3">
                                 <label for="create_code" class="form-label small fw-semibold">Kode Singkatan</label>
-                                <input type="text" name="code" id="create_code" class="form-control" style="min-height: 44px;" placeholder="Contoh: RIAU" maxlength="10">
+                                <input type="text" name="code" id="create_code"
+                                       value="{{ old('region_form_mode') === 'create' ? old('code') : '' }}"
+                                       class="form-control @if (old('region_form_mode') === 'create' && $errors->has('code')) is-invalid @endif"
+                                       style="min-height: 44px;" placeholder="Contoh: RIAU" maxlength="10">
+                                @if (old('region_form_mode') === 'create')
+                                    @error('code')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                @endif
                             </div>
 
                             <div class="row g-2 mb-2">
                                 <div class="col-sm-6">
                                     <label for="create_lat" class="form-label small fw-semibold">Latitude</label>
-                                    <input type="number" step="any" name="center_lat" id="create_lat" class="form-control font-monospace small" style="min-height: 44px;" placeholder="0.000000">
+                                    <input type="number" step="any" min="-11.5" max="7.0" name="center_lat" id="create_lat"
+                                           value="{{ old('region_form_mode') === 'create' ? old('center_lat') : '' }}"
+                                           class="form-control font-monospace small @if (old('region_form_mode') === 'create' && $errors->has('center_lat')) is-invalid @endif"
+                                           style="min-height: 44px;" placeholder="0.000000">
+                                    @if (old('region_form_mode') === 'create')
+                                        @error('center_lat')
+                                            <div class="invalid-feedback">{{ $message }}</div>
+                                        @enderror
+                                    @endif
                                 </div>
                                 <div class="col-sm-6">
                                     <label for="create_lng" class="form-label small fw-semibold">Longitude</label>
-                                    <input type="number" step="any" name="center_lng" id="create_lng" class="form-control font-monospace small" style="min-height: 44px;" placeholder="114.000000">
+                                    <input type="number" step="any" min="94.0" max="142.0" name="center_lng" id="create_lng"
+                                           value="{{ old('region_form_mode') === 'create' ? old('center_lng') : '' }}"
+                                           class="form-control font-monospace small @if (old('region_form_mode') === 'create' && $errors->has('center_lng')) is-invalid @endif"
+                                           style="min-height: 44px;" placeholder="114.000000">
+                                    @if (old('region_form_mode') === 'create')
+                                        @error('center_lng')
+                                            <div class="invalid-feedback">{{ $message }}</div>
+                                        @enderror
+                                    @endif
                                 </div>
                             </div>
+                            <div class="form-text small">Rentang wilayah Indonesia: Lintang -11.5 s/d 7.0 dan Bujur 94.0 s/d 142.0 (harus berpasangan jika diisi).</div>
                         </div>
                         <div class="modal-footer border-top border-soft pt-2">
                             <button type="button" class="btn btn-outline-secondary btn-touch px-3 rounded-3" data-bs-dismiss="modal">Batal</button>
@@ -605,7 +699,9 @@
     document.addEventListener('DOMContentLoaded', function () {
         // 1. Inisialisasi Peta Spasial Provinsi Indonesia
         const mapEl = document.getElementById('indonesiaRegionMap');
-        if (mapEl && typeof L !== 'undefined') {
+        if (mapEl && typeof L === 'undefined') {
+            mapEl.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center h-100 text-center text-secondary p-4"><i class="bi bi-map fs-2 mb-2" aria-hidden="true"></i><div class="small fw-semibold text-dark">Peta tidak dapat dimuat</div><div class="small">Pustaka peta Leaflet sedang tidak tersedia. Periksa koneksi internet Anda.</div></div>';
+        } else if (mapEl && typeof L !== 'undefined') {
             const map = L.map('indonesiaRegionMap', {
                 scrollWheelZoom: false,
             }).setView([-2.2, 118.0], 4.5);
@@ -719,6 +815,7 @@
         // 2. Modal Handler: Edit Wilayah
         const editModalEl = document.getElementById('editRegionModal');
         const editForm = document.getElementById('editRegionForm');
+        const editActionUrlInput = document.getElementById('edit_action_url');
         const editName = document.getElementById('edit_name');
         const editCode = document.getElementById('edit_code');
         const editLat = document.getElementById('edit_lat');
@@ -733,6 +830,7 @@
                 const lng = this.getAttribute('data-lng');
 
                 if (editForm) editForm.action = url;
+                if (editActionUrlInput) editActionUrlInput.value = url || '';
                 if (editName) editName.value = name || '';
                 if (editCode) editCode.value = code || '';
                 if (editLat) editLat.value = lat || '';
@@ -744,6 +842,17 @@
                 }
             });
         });
+
+        @if ($errors->any() && old('region_form_mode') === 'edit')
+            if (editModalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(editModalEl).show();
+            }
+        @elseif ($errors->any() && old('region_form_mode') === 'create')
+            const createModalEl = document.getElementById('createRegionModal');
+            if (createModalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(createModalEl).show();
+            }
+        @endif
 
         // 3. Modal Handler: Detail Wilayah
         const detailModalEl = document.getElementById('detailRegionModal');
@@ -792,6 +901,7 @@
         const clearRegionSearch = document.getElementById('clearRegionSearch');
         const regionMatchCount = document.getElementById('regionMatchCount');
         const regionFilterEmpty = document.getElementById('regionFilterEmpty');
+        const regionTableNoMatch = document.getElementById('regionTableNoMatch');
         const regionCards = Array.from(document.querySelectorAll('[data-region-card]'));
         const regionRows = Array.from(document.querySelectorAll('[data-region-row]'));
 
@@ -799,14 +909,15 @@
             const totalRegions = regionCards.length || regionRows.length;
             const applyRegionFilter = function () {
                 const term = regionSearchInput.value.trim().toLowerCase();
-                let visibleCount = 0;
+                let visibleCardCount = 0;
+                let visibleRowCount = 0;
 
                 regionCards.forEach(function (card) {
                     const name = card.getAttribute('data-search-name') || '';
                     const code = card.getAttribute('data-search-code') || '';
                     const matched = term === '' || name.includes(term) || code.includes(term);
                     card.classList.toggle('d-none', !matched);
-                    if (matched) visibleCount += 1;
+                    if (matched) visibleCardCount += 1;
                 });
 
                 regionRows.forEach(function (row) {
@@ -814,13 +925,19 @@
                     const code = row.getAttribute('data-search-code') || '';
                     const matched = term === '' || name.includes(term) || code.includes(term);
                     row.classList.toggle('d-none', !matched);
+                    if (matched) visibleRowCount += 1;
                 });
+
+                const visibleCount = regionCards.length > 0 ? visibleCardCount : visibleRowCount;
 
                 if (regionMatchCount) {
                     regionMatchCount.textContent = `Menampilkan ${visibleCount} dari ${totalRegions} provinsi`;
                 }
                 if (regionFilterEmpty) {
                     regionFilterEmpty.classList.toggle('d-none', visibleCount > 0);
+                }
+                if (regionTableNoMatch) {
+                    regionTableNoMatch.classList.toggle('d-none', visibleRowCount > 0 || regionRows.length === 0);
                 }
             };
 

@@ -64,7 +64,7 @@
                 @error('content')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
-                <div class="form-text small">Mendukung format sub-heading (### Judul Bagian) dan pemisah paragraf ganda.</div>
+                <div class="form-text small">Mendukung sub-heading (<code>### Judul Bagian</code>), daftar butir (<code>- Poin</code>), kutipan (<code>&gt; Kutipan</code>), dan pemisah paragraf ganda.</div>
             </div>
         </div>
 
@@ -77,7 +77,7 @@
 
             @if ($isEdit && $article->imageUrl())
                 <div class="mb-3 p-3 bg-soft rounded-3 border border-soft d-flex align-items-center gap-3">
-                    <img src="{{ $article->imageUrl() }}" alt="{{ $article->title }}" style="width: 100px; height: 70px; object-fit: cover; border-radius: .4rem;" class="shadow-xs">
+                    <img src="{{ $article->imageUrl() }}" alt="{{ $article->title }}" width="100" height="70" style="width: 100px; height: 70px; object-fit: cover; border-radius: .4rem;" class="shadow-sm">
                     <div class="flex-grow-1">
                         <div class="small fw-semibold text-dark">Gambar Saat Ini</div>
                         <div class="small text-muted mb-1">{{ basename($article->image_path) }}</div>
@@ -225,21 +225,24 @@
                 @error('published_at')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
+                <div class="form-text small">Jika diisi waktu mendatang, artikel otomatis berstatus Terjadwal hingga waktunya tiba.</div>
             </div>
 
             {{-- Estimasi Waktu Baca --}}
             <div class="mb-3">
-                <label for="reading_time_minutes" class="form-label">Waktu Baca (Menit)</label>
+                <label for="reading_time_minutes" class="form-label">Waktu Baca (Menit) <small class="text-muted fw-normal">(Opsional)</small></label>
                 <input type="number"
                        name="reading_time_minutes"
                        id="reading_time_minutes"
                        min="1"
                        max="60"
                        class="form-control @error('reading_time_minutes') is-invalid @enderror"
-                       value="{{ old('reading_time_minutes', $article->reading_time_minutes ?? 4) }}">
+                       value="{{ old('reading_time_minutes', $isEdit ? $article->reading_time_minutes : '') }}"
+                       placeholder="Otomatis jika kosong">
                 @error('reading_time_minutes')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
+                <div class="form-text small">Dihitung otomatis dari panjang isi artikel bila dikosongkan.</div>
             </div>
 
             {{-- Checkbox Demo --}}

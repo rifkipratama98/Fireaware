@@ -48,14 +48,14 @@ class NotificationDispatcherService
             return ['status' => 'suppressed', 'reason' => 'Wilayah di luar cakupan pemantauan.'];
         }
 
-        // 4. Cek Jam Hening (Quiet Hours)
-        if ($setting->isWithinQuietHours()) {
-            $this->logSuppression($category, $title, $message, $level, $provinceId, "Notifikasi ditekan karena berada dalam rentang jam hening ({$setting->quiet_hours_start} - {$setting->quiet_hours_end}).");
+        // 4. Cek Jam Hening (Quiet Hours) - hanya berlaku untuk tingkat non-darurat
+        if ($level !== 'danger' && $setting->isWithinQuietHours()) {
+            $this->logSuppression($category, $title, $message, $level, $provinceId, "Notifikasi non-darurat ditekan karena berada dalam rentang jam hening ({$setting->quiet_hours_start} - {$setting->quiet_hours_end} WIB).");
             return ['status' => 'suppressed', 'reason' => 'Berada dalam jam hening.'];
         }
 
         // 5. Cek Aturan Frekuensi & Anti-Spam
-        if ($this->isRateLimited($setting, $category, $provinceId)) {
+        if ($this->isRateLimited($setting, $category, $provinceId, $level)) {
             $this->logSuppression($category, $title, $message, $level, $provinceId, "Ditekan oleh aturan anti-spam: notifikasi sejenis baru saja dikirim dalam kurun {$setting->frequency_limit_minutes} menit terakhir.");
             return ['status' => 'suppressed', 'reason' => 'Dibatasi oleh aturan frekuensi anti-spam.'];
         }
@@ -167,7 +167,7 @@ class NotificationDispatcherService
         $parsed = preg_split('/[\s,;]+/', trim($recipients)) ?: [];
         $validEmails = array_values(array_unique(array_filter(
             $parsed,
-            fn ($email) => is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) !== false
+            fn($email) => is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) !== false
         )));
 
         if ($validEmails === []) {
@@ -236,12 +236,12 @@ class NotificationDispatcherService
     public static function validateWebhookUrl(string $url, bool $resolveDns = true): ?string
     {
         $parts = parse_url(trim($url));
-        if (! is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
             return 'Format URL webhook tidak valid.';
         }
 
         $scheme = strtolower($parts['scheme']);
-        if (! in_array($scheme, ['http', 'https'], true)) {
+        if (!in_array($scheme, ['http', 'https'], true)) {
             return 'URL webhook wajib menggunakan protokol http atau https.';
         }
 
@@ -269,12 +269,26 @@ class NotificationDispatcherService
         }
 
         if ($resolveDns) {
-            $ips = @gethostbynamel($host);
-            if (is_array($ips)) {
-                foreach ($ips as $ip) {
-                    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                        return 'Domain webhook mengarah ke alamat IP internal atau terlarang.';
+            $resolvedIps = [];
+            $ipv4 = @gethostbynamel($host);
+            if (is_array($ipv4)) {
+                $resolvedIps = array_merge($resolvedIps, $ipv4);
+            }
+
+            if (function_exists('dns_get_record')) {
+                $aaaaRecords = @dns_get_record($host, DNS_AAAA);
+                if (is_array($aaaaRecords)) {
+                    foreach ($aaaaRecords as $rec) {
+                        if (! empty($rec['ipv6'])) {
+                            $resolvedIps[] = $rec['ipv6'];
+                        }
                     }
+                }
+            }
+
+            foreach ($resolvedIps as $ip) {
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                    return 'Domain webhook mengarah ke alamat IP internal atau terlarang.';
                 }
             }
         }
@@ -374,7 +388,7 @@ class NotificationDispatcherService
         };
     }
 
-    private function isRateLimited(NotificationSetting $setting, string $category, ?int $provinceId): bool
+    private function isRateLimited(NotificationSetting $setting, string $category, ?int $provinceId, string $level = 'info'): bool
     {
         $minutes = max(1, $setting->frequency_limit_minutes);
         $threshold = now()->subMinutes($minutes);
@@ -382,7 +396,12 @@ class NotificationDispatcherService
         return NotificationLog::query()
             ->where('category', $category)
             ->where('status', NotificationLog::STATUS_SENT)
-            ->when($provinceId !== null, fn($q) => $q->where('province_id', $provinceId))
+            ->when(
+                $provinceId !== null,
+                fn ($q) => $q->where('province_id', $provinceId),
+                fn ($q) => $q->whereNull('province_id')
+            )
+            ->when($level === 'danger', fn ($q) => $q->where('level', 'danger'))
             ->where('sent_at', '>=', $threshold)
             ->exists();
     }

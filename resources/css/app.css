@@ -786,6 +786,199 @@
   background: #E5E7EB;
 }
 
+/* Education & Guide editorial cards (container queries, :has() content layout, stretched link) */
+.edu-card {
+  position: relative;
+  container-type: inline-size;
+  background-color: #FFFFFF;
+  border: 1px solid #D8DEE6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .edu-card {
+    transition: border-color 180ms ease, background-color 180ms ease;
+  }
+}
+
+.edu-card:has(a.edu-card-link:hover) {
+  border-color: #9CA3AF;
+  background-color: #FCFCFD;
+}
+
+.edu-card:has(a.edu-card-link:focus-visible) {
+  outline: 2px solid #1E242B;
+  outline-offset: 2px;
+}
+
+@supports selector(:has(*)) {
+  .edu-card a.edu-card-link:focus-visible {
+    outline: none;
+  }
+}
+
+.edu-card a.edu-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.edu-card:has(a.edu-card-link) a:not(.edu-card-link),
+.edu-card:has(a.edu-card-link) button {
+  position: relative;
+  z-index: 1;
+}
+
+.edu-card:has(a.edu-card-link:hover) .edu-read-cue {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.edu-featured-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.edu-featured-media {
+  overflow: hidden;
+  border-radius: 1rem 1rem 0 0;
+}
+
+.edu-featured-media img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.edu-featured-body {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  min-inline-size: 0;
+}
+
+@container (inline-size >= 620px) {
+  .edu-featured-card:has(> .edu-featured-media) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
+  .edu-featured-card:has(> .edu-featured-media) .edu-featured-media {
+    position: relative;
+    block-size: 100%;
+    min-block-size: 17.5rem;
+    border-radius: 1rem 0 0 1rem;
+  }
+
+  .edu-featured-card:has(> .edu-featured-media) .edu-featured-media > * {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    aspect-ratio: auto;
+  }
+
+  .edu-featured-body {
+    padding: 2rem;
+  }
+}
+
+@supports not selector(:has(*)) {
+  @container (inline-size >= 620px) {
+    .edu-featured-card.has-media {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+
+    .edu-featured-card.has-media .edu-featured-media {
+      position: relative;
+      block-size: 100%;
+      min-block-size: 17.5rem;
+      border-radius: 1rem 0 0 1rem;
+    }
+
+    .edu-featured-card.has-media .edu-featured-media > * {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      aspect-ratio: auto;
+    }
+  }
+}
+
+.edu-featured-card:has(a.edu-card-link:hover) .edu-featured-cta[data-variant="panduan"] {
+  background-color: #99320F;
+}
+
+.edu-featured-card:has(a.edu-card-link:hover) .edu-featured-cta[data-variant="edukasi"] {
+  background-color: #143326;
+}
+
+.edu-catalog-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  min-inline-size: 0;
+}
+
+@container (inline-size >= 400px) {
+  .edu-catalog-card {
+    padding: 1.5rem;
+  }
+}
+
+/* Override autofill tint on admin login surface */
+input.admin-login-input:-webkit-autofill,
+input.admin-login-input:-webkit-autofill:hover,
+input.admin-login-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+  -webkit-text-fill-color: #1C2822;
+  caret-color: #1C2822;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Full-canvas split artwork sizing for admin login background */
+.admin-login-bg-artwork {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: left 68%;
+  display: block;
+}
+
+@media (min-width: 768px) {
+  .admin-login-bg-artwork {
+    object-position: left 56%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .admin-login-bg-artwork {
+    height: auto;
+    object-fit: contain;
+    object-position: left bottom;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 20px);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 20px);
+  }
+}
+
+@media (min-width: 1024px) and (min-aspect-ratio: 1366 / 768) {
+  .admin-login-bg-artwork {
+    height: 100%;
+    object-fit: cover;
+    object-position: center bottom;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
 /* Print and document capture stability */
 @media print {
   header.sticky,

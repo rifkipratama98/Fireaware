@@ -352,4 +352,101 @@ class NotificationManagementTest extends TestCase
         $this->assertEquals(NotificationLog::STATUS_FAILED, $resDispatch['channels']['webhook']->status);
         Http::assertNothingSent();
     }
+
+    public function test_quiet_hours_evaluates_wib_timezone_and_exempts_danger_alerts(): void
+    {
+        $setting = NotificationSetting::current();
+        $setting->update([
+            'is_enabled' => true,
+            'browser_enabled' => true,
+            'notify_hotspots' => true,
+            'notify_announcements' => true,
+            'quiet_hours_enabled' => true,
+            'quiet_hours_start' => '22:00',
+            'quiet_hours_end' => '06:00',
+        ]);
+
+        /** @var NotificationDispatcherService $dispatcher */
+        $dispatcher = app(NotificationDispatcherService::class);
+
+        try {
+            // 16:00 UTC = 23:00 WIB (dalam jam hening 22:00-06:00 WIB)
+            $wibNight = \Illuminate\Support\Carbon::create(2026, 12, 14, 16, 0, 0, 'UTC');
+            \Illuminate\Support\Carbon::setTestNow($wibNight);
+
+            $this->assertTrue($setting->fresh()->isWithinQuietHours());
+
+            $warningRes = $dispatcher->dispatchAlert('hotspot', 'Peringatan Waspada', 'Pantauan titik panas', 'warning');
+            $this->assertSame('suppressed', $warningRes['status']);
+
+            $dangerRes = $dispatcher->dispatchAlert('announcement', 'Siaga Darurat', 'Kebakaran besar', 'danger');
+            $this->assertSame('dispatched', $dangerRes['status']);
+            $this->assertEquals(NotificationLog::STATUS_SENT, $dangerRes['channels']['browser']->status);
+
+            // 02:00 UTC = 09:00 WIB (di luar jam hening)
+            $wibMorning = \Illuminate\Support\Carbon::create(2026, 12, 14, 2, 0, 0, 'UTC');
+            \Illuminate\Support\Carbon::setTestNow($wibMorning);
+            $this->assertFalse($setting->fresh()->isWithinQuietHours());
+        } finally {
+            \Illuminate\Support\Carbon::setTestNow();
+        }
+    }
+
+    public function test_rate_limiting_scopes_national_alerts_and_allows_danger_escalation(): void
+    {
+        NotificationSetting::current()->update([
+            'is_enabled' => true,
+            'browser_enabled' => true,
+            'notify_announcements' => true,
+            'frequency_limit_minutes' => 60,
+        ]);
+
+        /** @var NotificationDispatcherService $dispatcher */
+        $dispatcher = app(NotificationDispatcherService::class);
+
+        $first = $dispatcher->dispatchAlert('announcement', 'Warta Nasional 1', 'Info umum', 'info', null);
+        $this->assertSame('dispatched', $first['status']);
+        $this->assertEquals(NotificationLog::STATUS_SENT, $first['channels']['browser']->status);
+
+        $secondSame = $dispatcher->dispatchAlert('announcement', 'Warta Nasional 2', 'Info duplikat', 'info', null);
+        $this->assertSame('suppressed', $secondSame['status']);
+
+        $escalatedDanger = $dispatcher->dispatchAlert('announcement', 'Siaga Darurat Nasional', 'Status meningkat', 'danger', null);
+        $this->assertSame('dispatched', $escalatedDanger['status']);
+        $this->assertEquals(NotificationLog::STATUS_SENT, $escalatedDanger['channels']['browser']->status);
+    }
+
+    public function test_notification_setting_validates_email_recipients_and_quiet_hours_format(): void
+    {
+        $admin = $this->createAdmin();
+
+        $this->actingAs($admin)
+            ->from(route('admin.notifications.index'))
+            ->put(route('admin.notifications.update'), [
+                'is_enabled' => '1',
+                'email_enabled' => '1',
+                'email_recipients' => 'valid@fireaware.id, bukan-email-valid',
+                'hotspot_min_confidence' => 80,
+                'hotspot_min_frp' => 50,
+                'air_quality_min_pm25' => 55.4,
+                'announcement_min_level' => 2,
+                'frequency_limit_minutes' => 60,
+            ])
+            ->assertSessionHasErrors('email_recipients');
+
+        $this->actingAs($admin)
+            ->from(route('admin.notifications.index'))
+            ->put(route('admin.notifications.update'), [
+                'is_enabled' => '1',
+                'quiet_hours_enabled' => '1',
+                'quiet_hours_start' => '25:99',
+                'quiet_hours_end' => '06:00',
+                'hotspot_min_confidence' => 80,
+                'hotspot_min_frp' => 50,
+                'air_quality_min_pm25' => 55.4,
+                'announcement_min_level' => 2,
+                'frequency_limit_minutes' => 60,
+            ])
+            ->assertSessionHasErrors('quiet_hours_start');
+    }
 }

@@ -17,9 +17,9 @@
 
     {{-- Toolbar Filter --}}
     <search class="d-block mb-3" aria-label="Filter riwayat pengiriman notifikasi">
-        <form method="GET" action="{{ route('admin.notifications.index') }}" class="row g-2 align-items-center">
+        <form id="historyFilterForm" method="GET" action="{{ route('admin.notifications.index') }}" class="row g-2 align-items-center">
             <div class="col-md-3">
-                <select name="kanal" class="form-select rounded-3" style="min-height: 44px;" aria-label="Filter kanal pengiriman" onchange="this.form.submit()">
+                <select name="kanal" class="form-select rounded-3 history-filter-select" style="min-height: 44px;" aria-label="Filter kanal pengiriman">
                     <option value="">Semua Kanal</option>
                     <option value="browser" {{ $channelFilter === 'browser' ? 'selected' : '' }}>Browser (Masyarakat)</option>
                     <option value="email" {{ $channelFilter === 'email' ? 'selected' : '' }}>Email Posko</option>
@@ -28,7 +28,7 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <select name="kategori" class="form-select rounded-3" style="min-height: 44px;" aria-label="Filter kategori peringatan" onchange="this.form.submit()">
+                <select name="kategori" class="form-select rounded-3 history-filter-select" style="min-height: 44px;" aria-label="Filter kategori peringatan">
                     <option value="">Semua Kategori</option>
                     <option value="hotspot" {{ $categoryFilter === 'hotspot' ? 'selected' : '' }}>Titik Panas (Hotspot)</option>
                     <option value="air_quality" {{ $categoryFilter === 'air_quality' ? 'selected' : '' }}>Kualitas Udara (PM2.5)</option>
@@ -37,7 +37,7 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <select name="status" class="form-select rounded-3" style="min-height: 44px;" aria-label="Filter status pengiriman" onchange="this.form.submit()">
+                <select name="status" class="form-select rounded-3 history-filter-select" style="min-height: 44px;" aria-label="Filter status pengiriman">
                     <option value="">Semua Status</option>
                     <option value="sent" {{ $statusFilter === 'sent' ? 'selected' : '' }}>Terkirim</option>
                     <option value="suppressed" {{ $statusFilter === 'suppressed' ? 'selected' : '' }}>Ditekan Anti-Spam</option>

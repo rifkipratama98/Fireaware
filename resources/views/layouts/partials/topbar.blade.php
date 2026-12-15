@@ -4,7 +4,7 @@
     $topbarProvince = $topbarUser?->province;
 @endphp
 
-<header class="topbar d-flex align-items-center gap-2 gap-md-3 px-3 px-md-4 py-2 bg-white border-bottom border-soft shadow-xs sticky-top">
+<header class="topbar d-flex align-items-center gap-2 gap-md-3 px-3 px-md-4 py-2 bg-white border-bottom border-soft shadow-sm sticky-top">
 
     {{-- Tombol Buka Menu Mobile (Offcanvas) --}}
     <button class="btn btn-outline-secondary d-lg-none p-2 rounded-3 border-soft d-inline-flex align-items-center justify-content-center"
@@ -24,14 +24,16 @@
 
     {{-- Breadcrumb Kontekstual & Judul Halaman --}}
     <div class="me-auto min-w-0">
-        <nav class="admin-breadcrumb d-none d-sm-block" aria-label="Breadcrumbs">
-            <ol>
+        <nav class="admin-breadcrumb" aria-label="Breadcrumbs">
+            <ol class="flex-wrap">
                 <li>
                     <a href="{{ route('admin.dashboard') }}">
                         {{ $isTopbarSuper ? 'Super Admin' : 'Posko ' . ($topbarProvince?->code ?? 'Wilayah') }}
                     </a>
                 </li>
-                @if (! request()->routeIs('admin.dashboard'))
+                @hasSection('breadcrumbs')
+                    @yield('breadcrumbs')
+                @elseif (! request()->routeIs('admin.dashboard'))
                     <li>
                         <a href="{{ url()->current() }}" aria-current="page">@yield('page_title', 'Panel')</a>
                     </li>
@@ -45,13 +47,20 @@
         <div class="h6 mb-0 fw-bold text-dark text-truncate">@yield('page_title', 'Dashboard')</div>
     </div>
 
-    {{-- Status Pill Peran --}}
+    {{-- Status Pill Peran (Desktop XL) --}}
     <div class="d-none d-xl-flex align-items-center gap-2 px-3 py-2 rounded-pill bg-mist border border-soft text-primary small">
-        <span class="pulse-indicator" aria-hidden="true"></span>
+        <i class="bi {{ $isTopbarSuper ? 'bi-globe-asia-australia' : 'bi-geo-alt-fill' }}" aria-hidden="true"></i>
         <span class="fw-semibold">
             {{ $isTopbarSuper ? 'Cakupan: Seluruh Indonesia' : 'Fokus: ' . ($topbarProvince?->name ?? 'Provinsi') }}
         </span>
     </div>
+
+    {{-- Badge Scope Ringkas untuk Mobile & Tablet --}}
+    <span class="d-inline-flex d-xl-none align-items-center gap-1 px-2 py-1 rounded-pill bg-mist border border-soft text-primary fw-semibold flex-shrink-0" style="font-size: 0.72rem;">
+        <i class="bi {{ $isTopbarSuper ? 'bi-globe2' : 'bi-geo-alt-fill' }}" aria-hidden="true"></i>
+        <span class="d-none d-sm-inline">{{ $isTopbarSuper ? 'Nasional' : ($topbarProvince?->code ?? 'Wilayah') }}</span>
+        <span class="d-sm-none">{{ $isTopbarSuper ? 'Pusat' : ($topbarProvince?->code ?? 'Wilayah') }}</span>
+    </span>
 
     {{-- Quick-Action CTA Sesuai Peran --}}
     @if ($isTopbarSuper)
@@ -76,7 +85,7 @@
            style="min-height: 44px;"
            role="button" data-bs-toggle="dropdown" aria-expanded="false"
            id="topbar-user-menu" aria-haspopup="true">
-            <span class="avatar avatar-sm shadow-xs" aria-hidden="true">
+            <span class="avatar avatar-sm shadow-sm" aria-hidden="true">
                 {{ strtoupper(substr($topbarUser->name ?? 'AD', 0, 2)) }}
             </span>
             <span class="d-none d-sm-inline small fw-semibold text-dark text-truncate" style="max-width: 140px;">

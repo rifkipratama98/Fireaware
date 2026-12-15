@@ -22,14 +22,20 @@
                 Pusat pengawasan konektivitas API telemetri Karhutla Indonesia, kepatuhan jadwal sinkronisasi, dan audit aliran data satelit.
             </p>
         </div>
+        @php
+            $hasConfiguredSource = collect($integrations)->contains(
+                fn ($s) => $s['is_configured'] ?? (($s['connection_status'] ?? '') === 'Terkonfigurasi')
+            );
+        @endphp
         <div class="d-flex align-items-center gap-2">
             <button type="button"
-                    class="btn btn-primary btn-touch px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs"
+                    class="btn {{ $hasConfiguredSource ? 'btn-primary' : 'btn-secondary' }} btn-touch px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-sm"
                     data-sync-trigger
                     data-sync-key="all"
                     data-sync-name="Semua Sumber Data (NASA FIRMS, BMKG, Kualitas Udara)"
                     data-sync-provider="Penyedia Eksternal Gabungan"
-                    data-sync-configured="1">
+                    data-sync-configured="{{ $hasConfiguredSource ? '1' : '0' }}"
+                    @if (! $hasConfiguredSource) disabled aria-disabled="true" title="Belum ada sumber data eksternal yang terkonfigurasi di .env" @endif>
                 <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
                 <span>Sinkronkan Semua Sumber Data</span>
             </button>
@@ -37,25 +43,25 @@
     </div>
 
     {{-- Panduan Status Klasifikasi Infrastruktur --}}
-    <div class="alert alert-info py-2-5 px-3 small d-flex align-items-start gap-2 mb-4 rounded-3 border-info border-opacity-25 bg-soft" role="alert">
-        <i class="bi bi-info-circle-fill fs-5 text-primary mt-0-5 flex-shrink-0"></i>
+    <div class="alert alert-info py-2 px-3 small d-flex align-items-start gap-2 mb-4 rounded-3 border-info border-opacity-25 bg-soft" role="alert">
+        <i class="bi bi-info-circle-fill fs-5 text-primary mt-1 flex-shrink-0" aria-hidden="true"></i>
         <div class="lh-sm">
             <strong class="text-dark d-block mb-1">Pedoman Status Aliran Data Telemetri:</strong>
             <div class="d-flex flex-wrap gap-2 text-secondary" style="font-size: 0.8rem;">
-                <span><strong class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Connected:</strong> Terhubung aktif, kredensial valid, data mutakhir dalam 24 jam.</span>
-                <span><strong class="text-warning"><i class="bi bi-clock-history me-1"></i>Stale:</strong> Konfigurasi aktif namun data belum diperbarui &gt; 24 jam.</span>
-                <span><strong class="text-danger"><i class="bi bi-exclamation-octagon-fill me-1"></i>Failed:</strong> Terjadi kendala HTTP, batas waktu timeout, atau parsing payload.</span>
-                <span><strong class="text-secondary"><i class="bi bi-plug me-1"></i>Disconnected:</strong> Kunci API atau URL endpoint belum disetel di file environment (.env).</span>
+                <span><strong class="text-success"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Connected:</strong> Terhubung aktif, kredensial valid, data mutakhir dalam 24 jam.</span>
+                <span><strong class="text-warning"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Stale:</strong> Konfigurasi aktif namun data belum diperbarui &gt; 24 jam.</span>
+                <span><strong class="text-danger"><i class="bi bi-exclamation-octagon-fill me-1" aria-hidden="true"></i>Failed:</strong> Terjadi kendala HTTP, batas waktu timeout, atau parsing payload.</span>
+                <span><strong class="text-secondary"><i class="bi bi-plug me-1" aria-hidden="true"></i>Disconnected:</strong> Kunci API atau URL endpoint belum disetel di file environment (.env).</span>
             </div>
         </div>
     </div>
 
     {{-- Kartu Ringkasan Metrik Infrastruktur --}}
     <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4 col-xl-2">
+        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary fs-5"><i class="bi bi-clock-history"></i></span>
+                    <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
                     <div>
                         <div class="stat-value">{{ number_format($stats['total']) }}</div>
                         <div class="stat-label">Total Riwayat</div>
@@ -64,10 +70,10 @@
                 <div class="stat-sub mt-2 text-muted small">Log eksekusi tercatat</div>
             </div>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
+        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-success bg-opacity-10 text-success fs-5"><i class="bi bi-check-circle"></i></span>
+                    <span class="stat-icon bg-success bg-opacity-10 text-success fs-5" aria-hidden="true"><i class="bi bi-check-circle"></i></span>
                     <div>
                         <div class="stat-value text-success">{{ number_format($stats['success']) }}</div>
                         <div class="stat-label">Sukses Terhubung</div>
@@ -76,10 +82,10 @@
                 <div class="stat-sub mt-2 text-muted small">Aliran data berhasil</div>
             </div>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
+        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-danger bg-opacity-10 text-danger fs-5"><i class="bi bi-exclamation-octagon"></i></span>
+                    <span class="stat-icon bg-danger bg-opacity-10 text-danger fs-5" aria-hidden="true"><i class="bi bi-exclamation-octagon"></i></span>
                     <div>
                         <div class="stat-value text-danger">{{ number_format($stats['failed']) }}</div>
                         <div class="stat-label">Gagal / Error</div>
@@ -88,10 +94,10 @@
                 <div class="stat-sub mt-2 text-muted small">Kendala HTTP / payload</div>
             </div>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
+        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-warning bg-opacity-10 text-warning fs-5"><i class="bi bi-hourglass-split"></i></span>
+                    <span class="stat-icon bg-warning bg-opacity-10 text-warning fs-5" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
                     <div>
                         <div class="stat-value text-warning">{{ number_format($stats['timeout']) }}</div>
                         <div class="stat-label">Batas Waktu (Timeout)</div>
@@ -100,10 +106,10 @@
                 <div class="stat-sub mt-2 text-muted small">Koneksi melebihi batas</div>
             </div>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
+        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary fs-5"><i class="bi bi-speedometer2"></i></span>
+                    <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-speedometer2"></i></span>
                     <div>
                         <div class="stat-value">{{ $healthMetrics['avg_duration_ms'] }} <span style="font-size: 0.9rem; font-weight: 500;">ms</span></div>
                         <div class="stat-label">Latensi Rata-Rata</div>
@@ -112,10 +118,10 @@
                 <div class="stat-sub mt-2 text-muted small">Respons time endpoint</div>
             </div>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
+        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-secondary bg-opacity-10 text-secondary fs-5"><i class="bi bi-gear"></i></span>
+                    <span class="stat-icon bg-secondary bg-opacity-10 text-secondary fs-5" aria-hidden="true"><i class="bi bi-gear"></i></span>
                     <div>
                         <div class="stat-value text-secondary">{{ number_format($stats['not_configured']) }}</div>
                         <div class="stat-label">Belum Diatur</div>
@@ -239,7 +245,7 @@
                 <p class="small text-secondary-soft mb-2">
                     Jadwalkan perintah Laravel Scheduler pada crontab server produksi dengan menambahkan baris:
                 </p>
-                <pre class="p-2 bg-soft rounded border border-soft text-dark small mb-3"><code>* * * * * cd {{ base_path() }} &amp;&amp; php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code></pre>
+                <pre class="p-2 bg-soft rounded border border-soft text-dark small mb-3"><code>* * * * * cd /path/to/fireaware-project &amp;&amp; php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code></pre>
                 <div class="small text-secondary-soft">
                     <ul class="mb-0 ps-3">
                         <li><strong>NASA FIRMS:</strong> Dijalankan otomatis tiap 3 jam (<code>everyThreeHours</code>)</li>
@@ -285,8 +291,12 @@ php artisan fireaware:sync airquality</code></pre>
                         <div class="fw-semibold text-dark" id="syncTargetName">-</div>
                         <div class="small text-secondary-soft" id="syncTargetProvider">-</div>
                     </div>
+                    <div id="syncUnconfiguredWarning" class="alert alert-warning d-none py-2 px-3 small mb-3">
+                        <i class="bi bi-exclamation-triangle-fill me-1 text-warning" aria-hidden="true"></i>
+                        Sumber data ini belum dikonfigurasi pada file <code>.env</code> server. Silakan atur kredensial terlebih dahulu.
+                    </div>
                     <div class="small text-secondary-soft">
-                        <i class="bi bi-info-circle me-1"></i> Proses ini akan langsung melakukan panggilan HTTP ke endpoint API penyedia eksternal dengan batas waktu dan proteksi duplikasi data.
+                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i> Proses ini akan langsung melakukan panggilan HTTP ke endpoint API penyedia eksternal dengan batas waktu dan proteksi duplikasi data.
                     </div>
                 </div>
                 <div class="modal-footer border-top-0 pt-0">
@@ -312,7 +322,12 @@ php artisan fireaware:sync airquality</code></pre>
         document.addEventListener('DOMContentLoaded', function () {
             // Inisialisasi Grafik Aktivitas Sinkronisasi 7 Hari
             const chartCanvas = document.getElementById('syncActivityChart');
-            if (chartCanvas && typeof Chart !== 'undefined') {
+            if (chartCanvas && typeof Chart === 'undefined') {
+                const wrapper = chartCanvas.parentElement;
+                if (wrapper) {
+                    wrapper.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center h-100 text-center text-secondary p-3 bg-light rounded-3 border border-soft"><i class="bi bi-bar-chart-line fs-3 mb-2" aria-hidden="true"></i><div class="small fw-semibold text-dark">Grafik aktivitas tidak dapat dimuat</div><div class="small">Pustaka Chart.js tidak tersedia. Periksa koneksi internet Anda.</div></div>';
+                }
+            } else if (chartCanvas && typeof Chart !== 'undefined') {
                 const activityData = @json($chartData);
                 new Chart(chartCanvas, {
                     type: 'bar',
@@ -387,11 +402,14 @@ php artisan fireaware:sync airquality</code></pre>
             const syncIcon = document.getElementById('syncIconNormal');
             const syncBtnText = document.getElementById('syncBtnText');
 
+            const syncUnconfiguredWarning = document.getElementById('syncUnconfiguredWarning');
+
             document.querySelectorAll('[data-sync-trigger]').forEach(function (button) {
                 button.addEventListener('click', function () {
                     const key = this.getAttribute('data-sync-key');
                     const name = this.getAttribute('data-sync-name');
                     const provider = this.getAttribute('data-sync-provider');
+                    const isConfigured = this.getAttribute('data-sync-configured') !== '0';
 
                     if (targetNameEl) targetNameEl.textContent = name;
                     if (targetProviderEl) targetProviderEl.textContent = provider;
@@ -399,7 +417,16 @@ php artisan fireaware:sync airquality</code></pre>
                     const actionUrl = "{{ url('/admin/integrasi/sync') }}/" + key;
                     if (syncForm) syncForm.setAttribute('action', actionUrl);
 
-                    if (btnSubmit) btnSubmit.removeAttribute('disabled');
+                    if (syncUnconfiguredWarning) {
+                        syncUnconfiguredWarning.classList.toggle('d-none', isConfigured);
+                    }
+                    if (btnSubmit) {
+                        if (isConfigured) {
+                            btnSubmit.removeAttribute('disabled');
+                        } else {
+                            btnSubmit.setAttribute('disabled', 'disabled');
+                        }
+                    }
                     if (btnCancel) btnCancel.removeAttribute('disabled');
                     if (syncSpinner) syncSpinner.classList.add('d-none');
                     if (syncIcon) syncIcon.classList.remove('d-none');
@@ -408,7 +435,7 @@ php artisan fireaware:sync airquality</code></pre>
                     if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
                         const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
                         bsModal.show();
-                    } else {
+                    } else if (isConfigured) {
                         if (confirm('Jalankan sinkronisasi manual untuk ' + name + '?')) {
                             syncForm.submit();
                         }

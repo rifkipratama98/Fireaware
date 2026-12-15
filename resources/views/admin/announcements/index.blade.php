@@ -77,7 +77,7 @@
     {{-- Filter Toolbar --}}
     <search class="panel d-block p-3 mb-4" aria-label="Filter pengumuman">
         <form method="GET" action="{{ route('admin.announcements.index') }}" class="row g-2 align-items-center">
-            <div class="col-md-3">
+            <div class="{{ ($isRegionalAdmin ?? false) ? 'col-md-4' : 'col-md-3' }}">
                 <div class="input-group">
                     <span class="input-group-text bg-white border-end-0 text-secondary-soft" style="min-height: 44px;">
                         <i class="bi bi-search" aria-hidden="true"></i>
@@ -96,6 +96,9 @@
                 <div class="col-md-3">
                     <select name="provinsi_id" class="form-select" style="min-height: 44px;" aria-label="Filter wilayah provinsi" onchange="this.form.submit()">
                         <option value="">Semua Wilayah</option>
+                        <option value="nasional" {{ (string)$filterProvince === 'nasional' ? 'selected' : '' }}>
+                            Seluruh Wilayah Indonesia (Nasional)
+                        </option>
                         @foreach ($provinces as $prov)
                             <option value="{{ $prov->id }}" {{ (string)$filterProvince === (string)$prov->id ? 'selected' : '' }}>
                                 {{ $prov->name }}
@@ -105,7 +108,7 @@
                 </div>
             @endif
 
-            <div class="col-md-2">
+            <div class="{{ ($isRegionalAdmin ?? false) ? 'col-md-3' : 'col-md-2' }}">
                 <select name="level" class="form-select" style="min-height: 44px;" aria-label="Filter tingkat peringatan" onchange="this.form.submit()">
                     <option value="">Semua Level</option>
                     @foreach ($levels as $lvlKey => $meta)
@@ -116,7 +119,7 @@
                 </select>
             </div>
 
-            <div class="col-md-2">
+            <div class="{{ ($isRegionalAdmin ?? false) ? 'col-md-3' : 'col-md-2' }}">
                 <select name="status" class="form-select" style="min-height: 44px;" aria-label="Filter status publikasi" onchange="this.form.submit()">
                     <option value="">Semua Status</option>
                     <option value="published" {{ $filterStatus === 'published' ? 'selected' : '' }}>Published</option>
@@ -148,7 +151,9 @@
                         <tr>
                             <th scope="col" style="min-width: 280px;" class="ps-3">Warta &amp; Ringkasan</th>
                             <th scope="col" style="width: 120px;">Tingkat</th>
-                            <th scope="col" style="min-width: 160px;">Wilayah</th>
+                            @if (! ($isRegionalAdmin ?? false))
+                                <th scope="col" style="min-width: 160px;">Wilayah</th>
+                            @endif
                             <th scope="col" style="min-width: 160px;">Penerbit Resmi</th>
                             <th scope="col" class="text-center" style="width: 120px;">Status</th>
                             <th scope="col" style="width: 130px;">Waktu Rilis</th>
@@ -171,38 +176,45 @@
                                 </th>
                                 <td>
                                     <span class="badge {{ $ann->levelBadgeClass() }} px-2 py-1 d-inline-flex align-items-center gap-1">
-                                        <i class="bi {{ $ann->levelIcon() }}"></i>
+                                        <i class="bi {{ $ann->levelIcon() }}" aria-hidden="true"></i>
                                         <span>{{ $ann->levelLabel() }}</span>
                                     </span>
                                 </td>
-                                <td>
-                                    @if ($ann->province)
-                                        <span class="small fw-medium text-dark d-inline-flex align-items-center gap-1">
-                                            <i class="bi bi-geo-alt-fill text-danger" style="font-size: 0.8rem;"></i>
-                                            <span>{{ $ann->province->name }}</span>
-                                        </span>
-                                    @else
-                                        <span class="small text-secondary-soft">Seluruh Indonesia</span>
-                                    @endif
-                                </td>
+                                @if (! ($isRegionalAdmin ?? false))
+                                    <td>
+                                        @if ($ann->province)
+                                            <span class="small fw-medium text-dark d-inline-flex align-items-center gap-1">
+                                                <i class="bi bi-geo-alt-fill text-danger" style="font-size: 0.8rem;" aria-hidden="true"></i>
+                                                <span>{{ $ann->province->name }}</span>
+                                            </span>
+                                        @else
+                                            <span class="small text-secondary-soft">Seluruh Indonesia</span>
+                                        @endif
+                                    </td>
+                                @endif
                                 <td>
                                     <div class="small fw-medium text-dark">{{ $ann->source_name ?? '-' }}</div>
                                     @if ($ann->source_url)
                                         <a href="{{ $ann->source_url }}" target="_blank" rel="noopener noreferrer" class="small text-primary text-decoration-none d-inline-flex align-items-center gap-1">
-                                            <i class="bi bi-box-arrow-up-right" style="font-size: 0.75rem;"></i>
+                                            <i class="bi bi-box-arrow-up-right" style="font-size: 0.75rem;" aria-hidden="true"></i>
                                             <span>Rujukan</span>
                                         </a>
                                     @endif
                                 </td>
                                 <td class="text-center">
-                                    @if ($ann->status === 'published')
+                                    @if ($ann->isScheduled())
+                                        <span class="badge badge-status-scheduled d-inline-flex align-items-center gap-1 px-2 py-1">
+                                            <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                                            <span>Terjadwal</span>
+                                        </span>
+                                    @elseif ($ann->isLivePublic())
                                         <span class="badge badge-status-published d-inline-flex align-items-center gap-1 px-2 py-1">
-                                            <i class="bi bi-check-circle-fill"></i>
+                                            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
                                             <span>Published</span>
                                         </span>
                                     @else
                                         <span class="badge badge-status-draft d-inline-flex align-items-center gap-1 px-2 py-1">
-                                            <i class="bi bi-clock"></i>
+                                            <i class="bi bi-clock" aria-hidden="true"></i>
                                             <span>Draft</span>
                                         </span>
                                     @endif
@@ -216,24 +228,27 @@
                                     </div>
                                 </td>
                                 <td class="text-end pe-3">
-                                    <div class="btn-action-group" role="group" aria-label="Aksi">
+                                    <div class="btn-action-group" role="group" aria-label="Aksi untuk {{ $ann->title }}">
                                         <a href="{{ route('admin.announcements.show', $ann) }}"
                                            class="btn-action btn-action-view"
+                                           aria-label="Lihat detail pengumuman {{ $ann->title }}"
                                            title="Lihat Detail Pengumuman">
-                                            <i class="bi bi-eye"></i>
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
                                         </a>
                                         <a href="{{ route('admin.announcements.edit', $ann) }}"
                                            class="btn-action btn-action-edit"
+                                           aria-label="Edit pengumuman {{ $ann->title }}"
                                            title="Edit Pengumuman">
-                                            <i class="bi bi-pencil"></i>
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
                                         </a>
                                         <button type="button"
                                                 class="btn-action btn-action-delete"
                                                 data-delete-url="{{ route('admin.announcements.destroy', $ann) }}"
                                                 data-delete-title="{{ $ann->title }}"
                                                 data-delete-type="pengumuman resmi"
+                                                aria-label="Hapus pengumuman {{ $ann->title }}"
                                                 title="Hapus Pengumuman">
-                                            <i class="bi bi-trash"></i>
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
                                         </button>
                                     </div>
                                 </td>

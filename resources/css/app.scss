@@ -65,7 +65,7 @@ $btn-font-weight: 600;
 $btn-border-radius-lg: .65rem;
 
 // Formulir
-$input-border-color: $border-soft;
+$input-border-color: #76847A;
 $input-focus-border-color: $primary;
 $input-focus-box-shadow: 0 0 0 .22rem rgba($primary, .15);
 $form-label-font-weight: 600;
@@ -274,7 +274,7 @@ $table-border-color: $border-soft;
 
     .sidebar-brand {
         color: #fff;
-        .brand-sub { color: rgba(255, 255, 255, .55); }
+        .brand-sub { color: rgba(255, 255, 255, .78); }
         .brand-mark { background-color: $primary; }
     }
 
@@ -542,6 +542,12 @@ $table-border-color: $border-soft;
     &:hover .stat-card {
         border-color: rgba($primary, .45);
     }
+
+    &:focus-visible {
+        outline: 2px solid $primary;
+        outline-offset: 2px;
+        border-radius: .85rem;
+    }
 }
 
 .stat-sub {
@@ -560,13 +566,13 @@ $table-border-color: $border-soft;
 
     &.status-ok {
         background-color: rgba($leaf-green, .12);
-        color: shade-color($leaf-green, 20%);
+        color: #2D5A3D;
         border: 1px solid rgba($leaf-green, .3);
     }
 
     &.status-warn {
         background-color: rgba($warning, .14);
-        color: shade-color($warning, 30%);
+        color: #8A5100;
         border: 1px solid rgba($warning, .35);
     }
 
@@ -748,7 +754,7 @@ $table-border-color: $border-soft;
     padding: .2rem .55rem;
     border-radius: 2rem;
     background-color: rgba($warning, .12);
-    color: shade-color($warning, 25%);
+    color: #8A5100;
     border: 1px solid rgba($warning, .4);
 }
 
@@ -3142,7 +3148,6 @@ $table-border-color: $border-soft;
 // =====================================================================
 // Login & Dashboard Admin (Environmental Monitoring System)
 // =====================================================================
-@import "admin-login";
 @import "admin-dashboard";
 
 // =====================================================================

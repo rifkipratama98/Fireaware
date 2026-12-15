@@ -125,7 +125,10 @@
 
                 <div class="d-flex flex-column gap-2">
                     @foreach ($roles as $roleKey => $meta)
-                        <div class="border rounded-3 p-3 {{ $selectedRole === $roleKey ? 'border-primary bg-mist' : 'border-soft bg-white' }}" data-role-card="{{ $roleKey }}">
+                        <label for="role_{{ $roleKey }}"
+                               class="border rounded-3 p-3 d-block {{ $selectedRole === $roleKey ? 'border-primary bg-mist' : 'border-soft bg-white' }}"
+                               style="cursor: pointer;"
+                               data-role-card="{{ $roleKey }}">
                             <div class="form-check mb-1">
                                 <input class="form-check-input"
                                        type="radio"
@@ -134,12 +137,12 @@
                                        value="{{ $roleKey }}"
                                        {{ $selectedRole === $roleKey ? 'checked' : '' }}
                                        required>
-                                <label class="form-check-label fw-semibold text-dark d-block" for="role_{{ $roleKey }}" style="cursor: pointer;">
+                                <span class="form-check-label fw-semibold text-dark d-block">
                                     {{ $meta['label'] }}
-                                </label>
+                                </span>
                             </div>
                             <p class="small text-secondary mb-0 ps-4">{{ $meta['description'] }}</p>
-                        </div>
+                        </label>
                     @endforeach
                 </div>
                 @error('role')
@@ -252,6 +255,7 @@
         if (userForm && submitBtn) {
             userForm.addEventListener('submit', function () {
                 submitBtn.setAttribute('disabled', 'disabled');
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Menyimpan Akun...</span>';
             });
         }
     });

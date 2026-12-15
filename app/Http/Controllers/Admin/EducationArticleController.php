@@ -87,6 +87,12 @@ class EducationArticleController extends Controller
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);
+        } else {
+            $validated['slug'] = Str::slug($validated['slug']);
+        }
+
+        if (empty($validated['slug'])) {
+            $validated['slug'] = 'artikel';
         }
 
         $baseSlug = $validated['slug'];
@@ -147,6 +153,12 @@ class EducationArticleController extends Controller
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);
+        } else {
+            $validated['slug'] = Str::slug($validated['slug']);
+        }
+
+        if (empty($validated['slug'])) {
+            $validated['slug'] = 'artikel';
         }
 
         $baseSlug = $validated['slug'];

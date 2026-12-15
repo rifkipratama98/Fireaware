@@ -2,6 +2,10 @@
 
 @section('title', 'Detail Edukasi: ' . $article->title . ' - Admin FireAware')
 @section('page_title', 'Detail Artikel Edukasi')
+@section('breadcrumbs')
+    <li><a href="{{ route('admin.education.index') }}">Edukasi</a></li>
+    <li><a href="{{ url()->current() }}" aria-current="page">Detail</a></li>
+@endsection
 
 @section('content')
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
@@ -26,7 +30,12 @@
         </div>
 
         <div class="d-flex flex-wrap align-items-center gap-2">
-            @if ($article->status === 'published')
+            @if ($article->isScheduled())
+                <span class="badge badge-status-scheduled px-3 py-2 d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                    <span>Terjadwal Rilis</span>
+                </span>
+            @elseif ($article->isLivePublic())
                 <a href="{{ route('edukasi.show', $article->slug) }}"
                    target="_blank"
                    rel="noopener noreferrer"
@@ -51,9 +60,19 @@
     </div>
 
     {{-- Banner Status Publikasi --}}
-    @if ($article->status === 'published')
+    @if ($article->isScheduled())
+        <div class="alert alert-info border-info border-opacity-25 bg-soft p-3 mb-4 rounded-3 d-flex align-items-center gap-3">
+            <i class="bi bi-calendar-event text-primary fs-5" aria-hidden="true"></i>
+            <div class="small">
+                <strong class="d-block text-primary">Status: Terjadwal (Menunggu Waktu Rilis Publik)</strong>
+                <span class="text-secondary-soft">
+                    Artikel ini dijadwalkan tayang otomatis pada {{ $article->effectiveDate()->isoFormat('D MMMM Y, HH:mm') }} WIB. URL publik belum dibuka hingga waktu tersebut tiba.
+                </span>
+            </div>
+        </div>
+    @elseif ($article->isLivePublic())
         <div class="alert alert-success border-success border-opacity-25 bg-soft p-3 mb-4 rounded-3 d-flex align-items-center gap-3">
-            <i class="bi bi-check-circle-fill text-success fs-5"></i>
+            <i class="bi bi-check-circle-fill text-success fs-5" aria-hidden="true"></i>
             <div class="small">
                 <strong class="d-block text-success">Status: Published (Tayang untuk Publik)</strong>
                 <span class="text-secondary-soft">
@@ -63,7 +82,7 @@
         </div>
     @else
         <div class="alert alert-warning border-warning border-opacity-25 bg-soft p-3 mb-4 rounded-3 d-flex align-items-center gap-3">
-            <i class="bi bi-shield-lock-fill text-warning fs-5"></i>
+            <i class="bi bi-shield-lock-fill text-warning fs-5" aria-hidden="true"></i>
             <div class="small">
                 <strong class="d-block text-warning">Status: Draf (Hanya Dapat Dilihat Admin)</strong>
                 <span class="text-secondary-soft">
@@ -105,9 +124,11 @@
                             <h3 class="h5 fw-semibold text-dark mt-4 mb-2">{{ trim(substr($paragraph, 4)) }}</h3>
                         @elseif (str_starts_with($paragraph, '- '))
                             <div class="d-flex align-items-start gap-2 mb-2">
-                                <i class="bi bi-check2 text-primary mt-1"></i>
+                                <i class="bi bi-check2 text-primary mt-1" aria-hidden="true"></i>
                                 <span>{{ trim(substr($paragraph, 2)) }}</span>
                             </div>
+                        @elseif (str_starts_with($paragraph, '> '))
+                            <blockquote class="mb-3">{{ trim(substr($paragraph, 2)) }}</blockquote>
                         @else
                             <p class="mb-3 lh-base text-dark">{{ $paragraph }}</p>
                         @endif
@@ -151,13 +172,17 @@
                     </li>
                     <li class="d-flex justify-content-between align-items-center">
                         <span class="text-secondary-soft">Status</span>
-                        @if ($article->status === 'published')
+                        @if ($article->isScheduled())
+                            <span class="badge badge-status-scheduled px-2 py-1">
+                                <i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Terjadwal
+                            </span>
+                        @elseif ($article->isLivePublic())
                             <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
-                                <i class="bi bi-check-circle me-1"></i> Published
+                                <i class="bi bi-check-circle me-1" aria-hidden="true"></i> Published
                             </span>
                         @else
                             <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1">
-                                <i class="bi bi-clock me-1"></i> Draft
+                                <i class="bi bi-clock me-1" aria-hidden="true"></i> Draft
                             </span>
                         @endif
                     </li>

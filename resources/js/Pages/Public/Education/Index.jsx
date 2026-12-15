@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
-    ArrowRight,
     BookOpen,
     ChevronRight,
     ExternalLink,
@@ -16,6 +15,7 @@ import { VisualEducationSection } from '@/Components/Education/VisualEducationSe
 import { SafetyInteractiveSection } from '@/Components/Guides/SafetyInteractiveSection';
 import { ImageWithFallback } from '@/Components/ImageWithFallback';
 import { EmptyState } from '@/Components/EmptyState';
+import { ErrorState } from '@/Components/ErrorState';
 
 export default function EducationIndex({
     articles,
@@ -34,6 +34,8 @@ export default function EducationIndex({
     const [selectedSort, setSelectedSort] = useState(sort || 'terbaru');
     const [activeCategoryKey, setActiveCategoryKey] = useState(activeCategory || 'semua');
     const [isSearching, setIsSearching] = useState(false);
+    const [fetchError, setFetchError] = useState(null);
+    const lastRequestRef = useRef({});
 
     const activePillarRef = useRef(null);
     const activeCatRef = useRef(null);
@@ -43,7 +45,25 @@ export default function EducationIndex({
         setSearchQuery(search || '');
         setSelectedSort(sort || 'terbaru');
         setActiveCategoryKey(activeCategory || 'semua');
+        setFetchError(null);
     }, [activeType, search, activeCategory, sort]);
+
+    useEffect(() => {
+        if (typeof router.on !== 'function') return undefined;
+        const removeInvalid = router.on('invalid', () => {
+            setIsSearching(false);
+            setFetchError('Gagal memuat materi edukasi dan panduan. Silakan coba kembali.');
+        });
+        const removeException = router.on('exception', () => {
+            setIsSearching(false);
+            setFetchError('Koneksi terganggu saat memuat daftar materi. Periksa jaringan Anda.');
+        });
+
+        return () => {
+            if (typeof removeInvalid === 'function') removeInvalid();
+            if (typeof removeException === 'function') removeException();
+        };
+    }, []);
 
     useEffect(() => {
         activePillarRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -55,6 +75,8 @@ export default function EducationIndex({
 
     const applyFilters = (overrides = {}, onDone = null) => {
         setIsSearching(true);
+        setFetchError(null);
+        lastRequestRef.current = overrides;
         const nextType = overrides.tipe !== undefined ? overrides.tipe : selectedType;
         const nextCat = overrides.kategori !== undefined ? overrides.kategori : activeCategoryKey;
         const nextQuery = overrides.q !== undefined ? overrides.q : searchQuery;
@@ -69,6 +91,9 @@ export default function EducationIndex({
         router.get('/edukasi', params, {
             preserveState: true,
             preserveScroll: true,
+            onError: () => {
+                setFetchError('Gagal memperbarui daftar materi. Silakan coba kembali.');
+            },
             onFinish: () => {
                 setIsSearching(false);
                 if (typeof onDone === 'function') {
@@ -114,11 +139,16 @@ export default function EducationIndex({
         setSelectedSort('terbaru');
         setActiveCategoryKey('semua');
         setIsSearching(true);
+        setFetchError(null);
+        lastRequestRef.current = {};
 
         const resetParams = selectedType && selectedType !== 'semua' ? { tipe: selectedType } : {};
         router.get('/edukasi', resetParams, {
             preserveState: true,
             preserveScroll: true,
+            onError: () => {
+                setFetchError('Gagal mengatur ulang filter. Silakan coba kembali.');
+            },
             onFinish: () => setIsSearching(false),
         });
     };
@@ -221,10 +251,13 @@ export default function EducationIndex({
                         </div>
 
                         <div className="lg:col-span-5">
-                            <figure className="relative rounded-2xl overflow-hidden aspect-[16/10] bg-stone-200 border border-[#D1D5DB]">
+                            <figure className="relative rounded-2xl overflow-hidden aspect-[16/10] bg-stone-200 border border-[#D8DEE6]">
                                 <ImageWithFallback
                                     src={heroMeta.image}
                                     alt={heroMeta.title}
+                                    width={800}
+                                    height={500}
+                                    fetchPriority="high"
                                     className="w-full h-full object-cover"
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
@@ -238,7 +271,7 @@ export default function EducationIndex({
 
                 {/* B. NAVIGASI PILAR, SUB-KATEGORI, DAN PENCARIAN SATU PINTU (DI ATAS MATERI UNGGULAN) */}
                 <section aria-label="Navigasi dan Filter Materi" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-                    <div className="bg-white rounded-2xl border border-[#D1D5DB] p-4 sm:p-5 shadow-xs space-y-4">
+                    <div className="bg-white rounded-2xl border border-[#D8DEE6] p-4 sm:p-5 space-y-4">
                         {/* Tab Pilar Utama */}
                         <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E7EB] pb-4" role="group" aria-label="Pilih pilar materi">
                             {resolvedTypeTabs.map((tab) => {
@@ -400,8 +433,14 @@ export default function EducationIndex({
 
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B5563] pt-1" aria-live="polite">
                                 <span>
-                                    Menampilkan <strong className="text-[#1E242B]">{totalResults}</strong> materi
-                                    {hasActiveFilters ? ' sesuai filter aktif' : ''}.
+                                    {isSearching ? (
+                                        'Memuat daftar materi...'
+                                    ) : (
+                                        <>
+                                            Menampilkan <strong className="text-[#1E242B]">{totalResults}</strong> materi
+                                            {hasActiveFilters ? ' sesuai filter aktif' : ''}.
+                                        </>
+                                    )}
                                 </span>
                                 {selectedType === 'semua' && (
                                     <div className="flex flex-wrap items-center gap-3">
@@ -429,135 +468,149 @@ export default function EducationIndex({
                 </section>
 
                 {/* C. MATERI UNGGULAN (EDITORIAL LEAD) */}
-                {showFeaturedBlock && (
-                    <section aria-labelledby="featured-item-heading" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-                        <div className="bg-white rounded-2xl border border-[#D1D5DB] overflow-hidden shadow-xs">
-                            <div className="grid grid-cols-1 md:grid-cols-12">
-                                <div className="md:col-span-5 bg-stone-200 aspect-[16/10] md:aspect-auto">
-                                    <ImageWithFallback
-                                        src={featuredArticle.image_url || featuredArticle.thumbnail_image}
-                                        alt={featuredArticle.image_caption || featuredArticle.title}
-                                        className="w-full h-full object-cover"
-                                    />
-                                </div>
+                {showFeaturedBlock && (() => {
+                    const featuredImage = featuredArticle.image_url || featuredArticle.thumbnail_image;
+                    const featuredIsGuide = isGuideItem(featuredArticle);
+                    const featuredUrl = featuredArticle.url || (featuredIsGuide ? `/panduan/${featuredArticle.slug}` : `/edukasi/${featuredArticle.slug}`);
+                    const featuredCtaText = featuredArticle.featured_cta || (featuredIsGuide ? 'Baca panduan lengkap' : 'Baca artikel lengkap');
+                    const featuredAuthorOrRef = featuredArticle.meta_value || featuredArticle.author || featuredArticle.source_name;
+                    const showFeaturedSourceSuffix = Boolean(
+                        !featuredIsGuide &&
+                        featuredArticle.source_name &&
+                        featuredArticle.source_name !== featuredAuthorOrRef
+                    );
 
-                                <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
+                    return (
+                        <section aria-labelledby="featured-item-heading" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+                            <article className={`edu-card edu-featured-card rounded-2xl ${featuredImage ? 'has-media' : ''}`}>
+                                {featuredImage && (
+                                    <div className="edu-featured-media bg-stone-200">
+                                        <ImageWithFallback
+                                            src={featuredImage}
+                                            alt={featuredArticle.image_caption || featuredArticle.title}
+                                            width={800}
+                                            height={500}
+                                            className="w-full h-full object-cover"
+                                        />
+                                    </div>
+                                )}
+
+                                <div className="edu-featured-body">
                                     <div>
-                                        <div className="flex flex-wrap items-center gap-2 text-xs mb-3">
-                                            <span
-                                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider text-white ${
-                                                    isGuideItem(featuredArticle) ? 'bg-[#B93F14]' : 'bg-[#1B4332]'
-                                                }`}
-                                            >
-                                                {featuredArticle.featured_badge || (isGuideItem(featuredArticle) ? 'Panduan Utama' : 'Artikel Pilihan')}
-                                            </span>
-                                            <span
-                                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold border ${
-                                                    isGuideItem(featuredArticle)
-                                                        ? 'bg-[#FFEDD5] text-[#9A3412] border-[#FDBA74]'
-                                                        : 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
-                                                }`}
-                                            >
-                                                {isGuideItem(featuredArticle) ? (
-                                                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                                ) : (
-                                                    <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                                )}
-                                                <span>
-                                                    {featuredArticle.content_type_label || (isGuideItem(featuredArticle) ? 'Panduan Keselamatan' : 'Edukasi Lingkungan')}
+                                        <header className="mb-3">
+                                            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mb-2.5">
+                                                <span
+                                                    className={`font-bold uppercase tracking-wide text-[11px] ${
+                                                        featuredIsGuide ? 'text-[#B93F14]' : 'text-[#1B4332]'
+                                                    }`}
+                                                >
+                                                    {featuredArticle.featured_badge || (featuredIsGuide ? 'Panduan Utama' : 'Artikel Pilihan')}
                                                 </span>
-                                            </span>
-                                            <span className="text-[#374151] font-semibold">
-                                                {featuredArticle.category_label}
-                                            </span>
-                                            <span className="text-[#4B5563]">
-                                                • {featuredArticle.reading_time_minutes} mnt baca
-                                            </span>
-                                            {isGuideItem(featuredArticle) && featuredArticle.video_url && (
-                                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-bold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]">
-                                                    <PlayCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                                    <span>Video YouTube</span>
+                                                <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
+                                                <span className="font-medium text-[#4B5563]">
+                                                    {featuredArticle.category_label}
                                                 </span>
-                                            )}
-                                        </div>
+                                                <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
+                                                <span className="text-[#525866] tabular-nums">
+                                                    {featuredArticle.reading_time_minutes} mnt baca
+                                                </span>
+                                            </p>
 
-                                        <h2 id="featured-item-heading" className="font-display text-xl sm:text-2xl font-bold text-[#1E242B] tracking-tight leading-snug mb-3">
-                                            <Link
-                                                href={featuredArticle.url || `/edukasi/${featuredArticle.slug}`}
-                                                className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] rounded"
+                                            <h2
+                                                id="featured-item-heading"
+                                                className="font-display text-xl sm:text-2xl font-bold text-[#1E242B] tracking-tight leading-snug text-balance"
                                             >
-                                                {featuredArticle.title}
-                                            </Link>
-                                        </h2>
+                                                <Link
+                                                    href={featuredUrl}
+                                                    className="edu-card-link hover:underline underline-offset-4 decoration-[#9CA3AF] rounded"
+                                                >
+                                                    {featuredArticle.title}
+                                                </Link>
+                                            </h2>
+                                        </header>
 
-                                        <p className="text-sm text-[#374151] leading-relaxed max-w-prose line-clamp-3">
+                                        <p className="text-sm sm:text-[15px] text-[#374151] leading-relaxed max-w-prose text-pretty line-clamp-3">
                                             {featuredArticle.summary}
                                         </p>
                                     </div>
 
-                                    <div className="pt-4 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
-                                        <span className="text-xs text-[#4B5563]">
-                                            {featuredArticle.meta_label || 'Penulis'}:{' '}
-                                            <strong className="text-[#1E242B] font-semibold">
-                                                {featuredArticle.meta_value || featuredArticle.author || featuredArticle.source_name}
-                                            </strong>
-                                            {!isGuideItem(featuredArticle) && featuredArticle.source_name && (
+                                    <footer className="pt-4 border-t border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div className="text-xs text-[#525866] leading-relaxed min-w-0">
+                                            <span>{featuredArticle.meta_label || (featuredIsGuide ? 'Rujukan' : 'Penulis')}: </span>
+                                            <span className="font-semibold text-[#1E242B]">
+                                                {featuredAuthorOrRef}
+                                            </span>
+                                            {showFeaturedSourceSuffix && (
                                                 <>
-                                                    {' '}• Sumber:{' '}
-                                                    <strong className="text-[#1E242B] font-semibold">
+                                                    <span className="mx-1.5 text-[#9CA3AF]" aria-hidden="true">·</span>
+                                                    <span>Sumber: </span>
+                                                    <span className="font-semibold text-[#1E242B]">
                                                         {featuredArticle.source_name}
-                                                    </strong>
+                                                    </span>
                                                 </>
                                             )}
-                                        </span>
-                                        <div className="flex flex-wrap items-center gap-2">
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                                             {featuredArticle.source_url && (
                                                 <a
                                                     href={featuredArticle.source_url}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F8F9FA] text-[#1E242B] border border-[#D1D5DB] hover:border-[#1B4332] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                    aria-label={`Buka sumber resmi untuk ${featuredArticle.title}${featuredArticle.source_host ? ` (${featuredArticle.source_host})` : ''}`}
+                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium text-[#4B5563] hover:text-[#1E242B] hover:bg-[#F3F4F6] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                                                 >
-                                                    <span>Sumber Resmi</span>
-                                                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                                                    <span>Sumber resmi</span>
+                                                    <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                                 </a>
                                             )}
-                                            {isGuideItem(featuredArticle) && featuredArticle.video_url && (
+                                            {featuredIsGuide && featuredArticle.video_url && (
                                                 <a
                                                     href={featuredArticle.video_url}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] hover:bg-[#991B1B] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                    aria-label={`Tonton video YouTube untuk ${featuredArticle.title}`}
+                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium text-[#4B5563] hover:text-[#B93F14] hover:bg-[#F3F4F6] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                                                 >
-                                                    <PlayCircle className="w-4 h-4" aria-hidden="true" />
-                                                    <span>Tonton di YouTube</span>
+                                                    <PlayCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                    <span>Video YouTube</span>
                                                 </a>
                                             )}
-                                            <Link
-                                                href={featuredArticle.url || `/edukasi/${featuredArticle.slug}`}
-                                                className={`min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
-                                                    isGuideItem(featuredArticle)
-                                                        ? 'bg-[#B93F14] hover:bg-[#99320F]'
-                                                        : 'bg-[#1B4332] hover:bg-[#143326]'
+                                            <span
+                                                aria-hidden="true"
+                                                data-variant={featuredIsGuide ? 'panduan' : 'edukasi'}
+                                                className={`edu-featured-cta min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors ${
+                                                    featuredIsGuide ? 'bg-[#B93F14]' : 'bg-[#1B4332]'
                                                 }`}
                                             >
-                                                <span>{featuredArticle.featured_cta || 'Baca selengkapnya'}</span>
-                                                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                                            </Link>
+                                                {featuredCtaText}
+                                            </span>
                                         </div>
-                                    </div>
+                                    </footer>
                                 </div>
-                            </div>
-                        </div>
-                    </section>
-                )}
+                            </article>
+                        </section>
+                    );
+                })()}
 
                 {/* D. DAFTAR KATALOG TERPADU */}
-                <section aria-labelledby="catalog-list-heading" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
-                    {items.length === 0 ? (
+                <section
+                    aria-labelledby="catalog-list-heading"
+                    aria-busy={isSearching}
+                    className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-16"
+                >
+                    {fetchError ? (
+                        <ErrorState
+                            title="Gagal Memuat Daftar Materi"
+                            description={fetchError}
+                            onRetry={() => applyFilters(lastRequestRef.current)}
+                            className="border-[#D8DEE6] shadow-none"
+                        />
+                    ) : items.length === 0 ? (
                         <EmptyState
                             title={empty_message}
                             description="Tidak ditemukan artikel edukasi maupun panduan keselamatan dengan kata kunci atau topik tersebut."
+                            className="bg-white border-[#D8DEE6] shadow-none"
                             action={
                                 <button
                                     type="button"
@@ -570,115 +623,100 @@ export default function EducationIndex({
                             }
                         />
                     ) : (
-                        <div>
+                        <div className={isSearching ? 'opacity-70 transition-opacity' : ''}>
                             {visibleItems.length > 0 && (
                                 <>
-                                    <div className="flex items-center justify-between gap-2 mb-4">
+                                    <div className="flex items-baseline justify-between gap-2 mb-4">
                                         <h2 id="catalog-list-heading" className="font-display text-lg sm:text-xl font-bold text-[#1E242B]">
                                             {showFeaturedBlock ? 'Materi Lainnya' : 'Daftar Materi'}
                                         </h2>
+                                        <span className="text-xs text-[#525866] tabular-nums">
+                                            {visibleItems.length} materi
+                                        </span>
                                     </div>
 
-                                    <div className="space-y-4">
+                                    <div
+                                        className={`grid gap-5 ${
+                                            visibleItems.length === 1 ? 'grid-cols-1 max-w-3xl' : 'grid-cols-1 md:grid-cols-2'
+                                        }`}
+                                    >
                                         {visibleItems.map((item) => {
                                             const isGuide = isGuideItem(item);
                                             const itemUrl = item.url || (isGuide ? `/panduan/${item.slug}` : `/edukasi/${item.slug}`);
+                                            const authorOrRef = item.meta_value || item.author || item.source_name;
+                                            const showSourceSuffix = Boolean(
+                                                !isGuide &&
+                                                item.source_name &&
+                                                item.source_name !== authorOrRef
+                                            );
 
                                             return (
                                                 <article
                                                     key={item.uid || `${item.content_type || 'edu'}-${item.id}`}
-                                                    className={`bg-white rounded-xl border border-[#D1D5DB] border-l-4 p-5 sm:p-6 hover:border-[#9CA3AF] transition-colors ${
-                                                        isGuide ? 'border-l-[#B93F14]' : 'border-l-[#1B4332]'
-                                                    }`}
+                                                    className="edu-card edu-catalog-card rounded-xl"
                                                 >
-                                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-xs">
-                                                        <div className="flex flex-wrap items-center gap-2">
-                                                            <span
-                                                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md font-bold border ${
-                                                                    isGuide
-                                                                        ? 'bg-[#FFEDD5] text-[#9A3412] border-[#FDBA74]'
-                                                                        : 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
-                                                                }`}
-                                                            >
-                                                                {isGuide ? (
-                                                                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                                                ) : (
-                                                                    <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                                                )}
-                                                                <span>
+                                                    <header>
+                                                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs mb-2">
+                                                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+                                                                <span
+                                                                    className={`font-semibold ${
+                                                                        isGuide ? 'text-[#B93F14]' : 'text-[#1B4332]'
+                                                                    }`}
+                                                                >
                                                                     {item.content_type_label || (isGuide ? 'Panduan Keselamatan' : 'Edukasi Lingkungan')}
                                                                 </span>
-                                                            </span>
-
-                                                            <span className="font-semibold text-[#1E242B]">
-                                                                {item.category_label}
-                                                            </span>
-                                                            <span className="text-[#4B5563]">
-                                                                • {item.published_date_formatted}
-                                                            </span>
-                                                            <span className="text-[#4B5563]">
-                                                                • {item.reading_time_minutes} mnt baca
-                                                            </span>
-                                                            {isGuide && item.video_url && (
-                                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]">
-                                                                    <PlayCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                                                    <span>Video YouTube</span>
+                                                                <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
+                                                                <span className="text-[#4B5563] font-medium">
+                                                                    {item.category_label}
                                                                 </span>
-                                                            )}
+                                                            </div>
+                                                            <span className="text-[#525866] tabular-nums shrink-0">
+                                                                {item.reading_time_minutes} mnt baca
+                                                            </span>
                                                         </div>
 
-                                                        <span className="text-[#4B5563]">
-                                                            {item.meta_label || (isGuide ? 'Rujukan' : 'Penulis')}:{' '}
-                                                            <strong className="text-[#1E242B] font-semibold">
-                                                                {item.meta_value || item.author || item.source_name}
-                                                            </strong>
-                                                            {!isGuide && item.source_name && (
-                                                                <>
-                                                                    {' '}• Sumber:{' '}
-                                                                    <strong className="text-[#1E242B] font-semibold">
-                                                                        {item.source_name}
-                                                                    </strong>
-                                                                </>
-                                                            )}
-                                                        </span>
-                                                    </div>
+                                                        <h3 className="font-display text-lg font-bold text-[#1E242B] leading-snug text-balance">
+                                                            <Link
+                                                                href={itemUrl}
+                                                                className="edu-card-link hover:underline underline-offset-4 decoration-[#9CA3AF] rounded"
+                                                            >
+                                                                {item.title}
+                                                            </Link>
+                                                        </h3>
+                                                    </header>
 
-                                                    <h3 className="font-display text-lg sm:text-xl font-bold text-[#1E242B] leading-snug mb-2">
-                                                        <Link
-                                                            href={itemUrl}
-                                                            className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] rounded"
-                                                        >
-                                                            {item.title}
-                                                        </Link>
-                                                    </h3>
-
-                                                    <p className="text-sm text-[#374151] leading-relaxed max-w-prose mb-4 line-clamp-2">
+                                                    <p className="text-sm text-[#4B5563] leading-relaxed text-pretty line-clamp-2 max-w-prose">
                                                         {item.summary}
                                                     </p>
 
-                                                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5E7EB]">
-                                                        <Link
-                                                            href={itemUrl}
-                                                            className={`min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] ${
-                                                                isGuide
-                                                                    ? 'bg-[#FFEDD5] text-[#9A3412] hover:bg-[#B93F14] hover:text-white'
-                                                                    : 'bg-[#DCFCE7] text-[#166534] hover:bg-[#1B4332] hover:text-white'
-                                                            }`}
-                                                        >
-                                                            <span>{item.read_cta || (isGuide ? 'Baca panduan' : 'Baca artikel')}</span>
-                                                            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                                                        </Link>
+                                                    <footer className="pt-3.5 mt-1 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs">
+                                                        <div className="text-[#525866] min-w-0 leading-relaxed">
+                                                            <span className="font-medium text-[#1E242B]">
+                                                                {authorOrRef}
+                                                            </span>
+                                                            {showSourceSuffix && (
+                                                                <>
+                                                                    <span className="mx-1.5 text-[#9CA3AF]" aria-hidden="true">·</span>
+                                                                    <span>{item.source_name}</span>
+                                                                </>
+                                                            )}
+                                                            <span className="mx-1.5 text-[#9CA3AF]" aria-hidden="true">·</span>
+                                                            <time dateTime={item.published_at || undefined}>
+                                                                {item.published_date_formatted}
+                                                            </time>
+                                                        </div>
 
-                                                        <div className="flex flex-wrap items-center gap-2">
+                                                        <div className="flex items-center gap-1 shrink-0 ml-auto">
                                                             {item.source_url && (
                                                                 <a
                                                                     href={item.source_url}
                                                                     target="_blank"
                                                                     rel="noopener noreferrer"
-                                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F8F9FA] text-[#1E242B] border border-[#D1D5DB] hover:border-[#1B4332] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                                    aria-label={`Buka sumber resmi untuk ${item.title}${item.source_host ? ` (${item.source_host})` : ''}`}
+                                                                    className="min-h-[44px] inline-flex items-center gap-1 px-2 rounded-lg font-medium text-[#4B5563] hover:text-[#1E242B] hover:bg-[#F3F4F6] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                                                                 >
-                                                                    <span>Sumber Resmi{item.source_host ? ` (${item.source_host})` : ''}</span>
-                                                                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                                                                    <span>Sumber</span>
+                                                                    <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                                                 </a>
                                                             )}
                                                             {isGuide && item.video_url && (
@@ -686,14 +724,23 @@ export default function EducationIndex({
                                                                     href={item.video_url}
                                                                     target="_blank"
                                                                     rel="noopener noreferrer"
-                                                                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] hover:bg-[#991B1B] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
+                                                                    aria-label={`Tonton video YouTube untuk ${item.title}`}
+                                                                    className="min-h-[44px] inline-flex items-center gap-1 px-2 rounded-lg font-medium text-[#4B5563] hover:text-[#B93F14] hover:bg-[#F3F4F6] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                                                                 >
-                                                                    <PlayCircle className="w-4 h-4" aria-hidden="true" />
-                                                                    <span>Tonton di YouTube</span>
+                                                                    <PlayCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                                    <span>Video</span>
                                                                 </a>
                                                             )}
+                                                            <span
+                                                                aria-hidden="true"
+                                                                className={`edu-read-cue min-h-[44px] inline-flex items-center px-1.5 font-semibold ${
+                                                                    isGuide ? 'text-[#B93F14]' : 'text-[#1B4332]'
+                                                                }`}
+                                                            >
+                                                                {item.read_cta || (isGuide ? 'Baca panduan' : 'Baca artikel')}
+                                                            </span>
                                                         </div>
-                                                    </div>
+                                                    </footer>
                                                 </article>
                                             );
                                         })}

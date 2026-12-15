@@ -52,18 +52,26 @@ class IntegrationController extends Controller
             $totalAdded = 0;
             $totalUpdated = 0;
             $hasFailure = false;
+            $notConfiguredCount = 0;
 
             foreach ($results as $res) {
                 $totalAdded += $res->recordsAdded;
                 $totalUpdated += $res->recordsUpdated;
                 if ($res->isFailed() || $res->isTimeout()) {
                     $hasFailure = true;
+                } elseif ($res->isNotConfigured()) {
+                    $notConfiguredCount++;
                 }
             }
 
-            if ($hasFailure) {
+            if ($notConfiguredCount === count($results)) {
                 return redirect()->route('admin.integrations.index')
-                    ->with('warning', "Sinkronisasi selesai sebagian. {$totalAdded} rekaman baru ditambahkan, namun beberapa sumber mengalami kendala koneksi.");
+                    ->with('warning', 'Seluruh sumber data belum terkonfigurasi pada server sehingga tidak ada sinkronisasi yang dijalankan.');
+            }
+
+            if ($hasFailure || $notConfiguredCount > 0) {
+                return redirect()->route('admin.integrations.index')
+                    ->with('warning', "Sinkronisasi selesai sebagian. {$totalAdded} rekaman baru ditambahkan, namun beberapa sumber mengalami kendala atau belum dikonfigurasi.");
             }
 
             return redirect()->route('admin.integrations.index')

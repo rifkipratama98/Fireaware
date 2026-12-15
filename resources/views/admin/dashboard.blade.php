@@ -46,7 +46,7 @@
                         $hasErr = $lastLog && in_array($lastLog->status, [\App\Models\SyncLog::STATUS_FAILED, \App\Models\SyncLog::STATUS_TIMEOUT]);
                         $dotClass = ! $isConfigured ? 'bg-secondary' : ($hasErr ? 'bg-danger' : 'bg-success');
                     @endphp
-                    <a href="{{ route('admin.integrations.index') }}" class="command-status-pill text-decoration-none">
+                    <a href="{{ route('admin.integrations.index', ['sumber' => $src['key']]) }}" class="command-status-pill text-decoration-none">
                         <span class="rounded-circle d-inline-block {{ $dotClass }}" style="width: 8px; height: 8px;" aria-hidden="true"></span>
                         <span>{{ $src['name'] }}:</span>
                         <span class="fw-bold">{{ $src['sync_status'] ?? 'Siap' }}</span>
@@ -559,6 +559,14 @@
     document.addEventListener('DOMContentLoaded', function () {
         const ctx = document.getElementById('hotspotTrendChart');
         if (!ctx) return;
+
+        if (typeof Chart === 'undefined') {
+            const wrapper = ctx.parentElement;
+            if (wrapper) {
+                wrapper.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center h-100 text-center text-secondary p-3 bg-light rounded-3 border border-soft"><i class="bi bi-bar-chart-line fs-3 mb-2" aria-hidden="true"></i><div class="small fw-semibold text-dark">Grafik tren tidak dapat dimuat</div><div class="small">Pustaka grafik tidak tersedia. Periksa koneksi internet lalu muat ulang halaman.</div></div>';
+            }
+            return;
+        }
 
         const trendData = @json($trendChart);
 

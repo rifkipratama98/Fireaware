@@ -639,4 +639,41 @@ XML;
         $this->assertEquals('Tidak Sehat', \App\Services\AirQuality\AirQualityCategory::normalizeCategory('TIDAK SEHAT'));
     }
 
+    public function test_sync_all_returns_warning_flash_when_all_sources_are_not_configured(): void
+    {
+        $admin = $this->createAdmin();
+
+        Config::set('services.firms.map_key', null);
+        Config::set('services.bmkg.karhutla_url', null);
+        Config::set('services.ispu.token', null);
+        Config::set('services.openaq.key', null);
+
+        $response = $this->actingAs($admin)->post(route('admin.integrations.sync', 'all'));
+
+        $response->assertRedirect(route('admin.integrations.index'))
+            ->assertSessionHas('warning');
+    }
+
+    public function test_air_quality_status_summary_surfaces_api_failure_even_when_zero_stations(): void
+    {
+        Config::set('services.openaq.key', 'test-openaq-key');
+
+        SyncLog::create([
+            'source_key' => 'air_quality',
+            'source_name' => 'Pemantauan Kualitas Udara',
+            'status' => SyncLog::STATUS_FAILED,
+            'trigger' => 'manual',
+            'started_at' => now()->subSeconds(3),
+            'completed_at' => now(),
+            'error_message' => 'HTTP 502 Bad Gateway',
+        ]);
+
+        /** @var AirQualitySyncService $service */
+        $service = app(AirQualitySyncService::class);
+        $summary = $service->getStatusSummary();
+
+        $this->assertNotEmpty($summary['errors']);
+        $this->assertSame('HTTP 502 Bad Gateway', $summary['errors'][0]);
+    }
+
 }

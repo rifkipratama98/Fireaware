@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { motion } from 'motion/react';
 import { PublicLayout } from '@/Layouts/PublicLayout';
@@ -30,9 +30,20 @@ export default function Home({
     publishedGuides = [],
     latestAirQuality = null,
 }) {
+    const heroVideoRef = useRef(null);
+
     const [selectedProvince, setSelectedProvince] = useState(
         activeProvince ? activeProvince.slug : ''
     );
+
+    useEffect(() => {
+        const videoEl = heroVideoRef.current;
+        if (!videoEl) return;
+
+        videoEl.defaultMuted = true;
+        videoEl.muted = true;
+        videoEl.play().catch(() => {});
+    }, []);
 
     const handleProvinceChange = (e) => {
         const slug = e.target.value;
@@ -85,26 +96,22 @@ export default function Home({
 
     return (
         <PublicLayout title="Beranda Sistem Pemantauan Karhutla & Kualitas Udara Indonesia">
-            {/* 1. HERO SECTION (Cinematic Video Background Kebakaran Hutan) */}
-            <section className="relative min-h-[85vh] lg:min-h-[92vh] flex items-center justify-center overflow-hidden bg-[#1E242B] text-white pt-28 sm:pt-36 pb-28 sm:pb-36 lg:pb-44">
-                {/* Background Video with Controlled Multi-Layered Overlays */}
+            {/* 1. HERO SECTION (Direct Autoplay Background Video) */}
+            <section className="relative min-h-[85dvh] lg:min-h-[92dvh] flex items-center justify-center overflow-hidden bg-[#1E242B] text-white pt-28 sm:pt-36 pb-28 sm:pb-36 lg:pb-44">
                 <div className="absolute inset-0 z-0 overflow-hidden">
                     <video
+                        ref={heroVideoRef}
+                        src="/images/kebakaran.mp4"
                         autoPlay
                         loop
                         muted
                         playsInline
                         preload="auto"
-                        poster="/images/wildfire-firefighter.jpg"
-                        className="w-full h-full object-cover object-center select-none pointer-events-none scale-105"
-                    >
-                        <source src="/images/kebakaran.mp4" type="video/mp4" />
-                        <img
-                            src="/images/wildfire-firefighter.jpg"
-                            alt="Kebakaran Hutan dan Lahan Indonesia"
-                            className="w-full h-full object-cover object-center"
-                        />
-                    </video>
+                        width={1280}
+                        height={720}
+                        aria-hidden="true"
+                        className="w-full h-full object-cover object-center select-none pointer-events-none"
+                    />
 
                     {/* Left-to-Right Contrast Gradient: Darker on left for text legibility, transparent on right to reveal the fire */}
                     <div className="absolute inset-0 bg-gradient-to-r from-[#1E242B]/95 via-[#1E242B]/85 via-45% to-[#1E242B]/40 sm:to-transparent" />
@@ -486,63 +493,104 @@ export default function Home({
             {/* 5. PANDUAN KESELAMATAN & EDUKASI */}
             <section className="py-20 lg:py-24 bg-[#F6F5F2] border-t border-black/5">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
-                        <div>
-                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1B4332]/10 text-[#1B4332] text-xs font-bold uppercase tracking-wider mb-3">
-                                <Shield className="w-3.5 h-3.5" />
-                                <span>Kesiapsiagaan Masyarakat</span>
-                            </div>
+                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-stone-300/80 mb-10">
+                        <div className="max-w-2xl">
+                            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#1B4332] mb-2">
+                                Kesiapsiagaan Masyarakat
+                            </p>
                             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#1E242B] font-display leading-tight">
                                 Panduan Perlindungan Diri &amp; Konservasi
                             </h2>
+                            <p className="mt-2.5 text-sm sm:text-base text-[#52525B] leading-relaxed">
+                                Prosedur praktis menghadapi kabut asap, pelaporan titik api, dan perlindungan kelompok rentan di sekitar kawasan rawan karhutla.
+                            </p>
                         </div>
-                        <Button href="/panduan" variant="outline" size="sm" className="min-h-[44px]">
+                        <Button
+                            href="/panduan"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-[44px] self-start md:self-auto shrink-0 border-stone-300 text-[#1E242B] hover:border-[#1B4332] hover:text-[#1B4332]"
+                        >
                             <span>Lihat Semua Panduan</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
                         </Button>
                     </div>
 
-                    {publishedGuides.length > 0 ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                            {publishedGuides.map((guide) => (
-                                <Link
-                                    key={guide.id}
-                                    href={`/panduan/${guide.slug}`}
-                                    className="rounded-3xl border border-stone-200/90 bg-white p-6 flex flex-col justify-between group hover:border-[#1B4332]/40 hover:shadow-lg transition-all duration-300 cursor-pointer"
+                    {publishedGuides.length > 0 ? (() => {
+                        const [featuredGuide, ...otherGuides] = publishedGuides;
+                        const hasSecondaryGuides = otherGuides.length > 0;
+
+                        return (
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+                                <article
+                                    className={`${hasSecondaryGuides ? 'lg:col-span-5' : 'lg:col-span-12'} relative rounded-2xl bg-[#1B4332] text-white p-7 sm:p-9 flex flex-col justify-between min-h-[340px] border border-[#143326] transition-shadow duration-200 hover:shadow-xl focus-within:ring-2 focus-within:ring-[#1B4332] focus-within:ring-offset-2 focus-within:ring-offset-[#F6F5F2] group`}
                                 >
                                     <div>
-                                        <div className="flex items-center justify-between gap-2 mb-4">
-                                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F6F5F2] text-[#1B4332] text-[11px] font-bold">
-                                                <FileText className="w-3.5 h-3.5 text-[#B8431B]" />
-                                                <span>{guide.category_label || 'Panduan'}</span>
+                                        <div className="text-xs text-[#D8E8DF] pb-5 mb-6 border-b border-white/15">
+                                            <span className="font-semibold uppercase tracking-wider">
+                                                01 / {featuredGuide.category_label || 'Panduan Utama'}
                                             </span>
-                                            {guide.reading_time_minutes && (
-                                                <span className="text-[11px] font-medium text-stone-600 inline-flex items-center gap-1">
-                                                    <Clock className="w-3 h-3" />
-                                                    <span>{guide.reading_time_minutes} mnt</span>
-                                                </span>
-                                            )}
                                         </div>
 
-                                        <h3 className="font-bold text-base sm:text-lg text-[#1E242B] font-display group-hover:text-[#1B4332] transition-colors mb-2">
-                                            {guide.title}
+                                        <h3 className="font-display font-bold text-xl sm:text-2xl leading-snug text-white mb-4">
+                                            <Link
+                                                href={`/panduan/${featuredGuide.slug}`}
+                                                className="after:absolute after:inset-0 focus-visible:outline-none group-hover:underline decoration-white/60 underline-offset-4"
+                                            >
+                                                {featuredGuide.title}
+                                            </Link>
                                         </h3>
 
-                                        <p className="text-xs text-stone-600 leading-relaxed line-clamp-3 mb-5">
-                                            {guide.summary}
+                                        <p className="text-sm text-[#D8E8DF] leading-relaxed mb-8">
+                                            {featuredGuide.summary}
                                         </p>
                                     </div>
 
-                                    <div className="pt-4 border-t border-stone-100 flex items-center justify-between text-xs font-bold text-[#B8431B]">
-                                        <span>Pelajari Panduan</span>
-                                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                                    <div className="pt-5 border-t border-white/15 flex items-center justify-between text-sm font-semibold text-white">
+                                        <span>Baca panduan utama</span>
+                                        <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                                     </div>
-                                </Link>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="rounded-3xl bg-white border border-dashed border-stone-300 p-8 sm:p-10 text-center">
-                            <BookOpen className="w-10 h-10 text-stone-400 mx-auto mb-3" />
+                                </article>
+
+                                {hasSecondaryGuides && (
+                                    <div className="lg:col-span-7 divide-y divide-stone-300/80 border-y border-stone-300/80">
+                                        {otherGuides.map((guide, index) => (
+                                            <article
+                                                key={guide.id}
+                                                className="relative py-6 first:pt-2 last:pb-2 sm:px-3 transition-colors duration-150 hover:bg-white/70 focus-within:bg-white/90 focus-within:ring-2 focus-within:ring-[#1B4332] rounded-lg group"
+                                            >
+                                                <div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-5">
+                                                    <span className="font-mono text-xs font-bold text-[#9A3412] tabular-nums shrink-0">
+                                                        {String(index + 2).padStart(2, '0')}
+                                                    </span>
+
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="text-xs font-semibold text-[#1B4332] mb-1.5">
+                                                            {guide.category_label || 'Panduan'}
+                                                        </p>
+
+                                                        <h3 className="font-display font-bold text-lg text-[#1E242B] leading-snug mb-1.5 group-hover:text-[#1B4332] transition-colors">
+                                                            <Link
+                                                                href={`/panduan/${guide.slug}`}
+                                                                className="after:absolute after:inset-0 focus-visible:outline-none"
+                                                            >
+                                                                {guide.title}
+                                                            </Link>
+                                                        </h3>
+
+                                                        <p className="text-sm text-[#52525B] leading-relaxed line-clamp-2">
+                                                            {guide.summary}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </article>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })() : (
+                        <div className="rounded-2xl bg-white border border-dashed border-stone-300 p-8 sm:p-10 text-center">
+                            <BookOpen className="w-10 h-10 text-stone-400 mx-auto mb-3" aria-hidden="true" />
                             <h3 className="text-base sm:text-lg font-bold text-[#1E242B] font-display mb-1">
                                 Panduan Keselamatan Belum Dipublikasikan
                             </h3>

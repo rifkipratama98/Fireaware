@@ -78,7 +78,7 @@
                 </div>
                 <div class="col-md-3">
                     <label for="filter_role" class="form-label small fw-semibold mb-1">Peran Admin</label>
-                    <select id="filter_role" name="peran" class="form-select" style="min-height: 44px;">
+                    <select id="filter_role" name="peran" class="form-select" style="min-height: 44px;" onchange="this.form.submit()">
                         <option value="">Semua Peran</option>
                         @foreach ($roles as $roleKey => $meta)
                             <option value="{{ $roleKey }}" {{ $roleFilter === $roleKey ? 'selected' : '' }}>
@@ -89,7 +89,7 @@
                 </div>
                 <div class="col-md-3">
                     <label for="filter_province" class="form-label small fw-semibold mb-1">Provinsi Wilayah</label>
-                    <select id="filter_province" name="provinsi_id" class="form-select" style="min-height: 44px;">
+                    <select id="filter_province" name="provinsi_id" class="form-select" style="min-height: 44px;" onchange="this.form.submit()">
                         <option value="">Semua Provinsi</option>
                         @foreach ($provinces as $prov)
                             <option value="{{ $prov->id }}" {{ (string) $provinceFilter === (string) $prov->id ? 'selected' : '' }}>
@@ -101,7 +101,7 @@
                 <div class="col-md-2 d-flex gap-2">
                     <button type="submit" class="btn btn-primary flex-grow-1" style="min-height: 44px;">Filter</button>
                     @if ($search !== '' || $roleFilter !== '' || $provinceFilter !== '')
-                        <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center" style="min-height: 44px;" title="Reset Filter">
+                        <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center" style="min-height: 44px; min-width: 44px;" title="Reset Filter" aria-label="Reset filter">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                         </a>
                     @endif
@@ -170,7 +170,10 @@
                                             <span>{{ $account->province->name }}</span>
                                         </span>
                                     @else
-                                        <span class="badge bg-danger bg-opacity-10 text-danger">Belum Ditugaskan</span>
+                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                                            <span>Belum Ditugaskan (Perlu Provinsi)</span>
+                                        </span>
                                     @endif
                                 </td>
                                 <td class="small text-secondary-soft">

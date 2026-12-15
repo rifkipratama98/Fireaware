@@ -8,7 +8,7 @@
     </div>
 
     {{-- Master Switch --}}
-    <div class="notify-switch-card mb-4 {{ old('is_enabled', $setting->is_enabled) ? 'is-active' : '' }}">
+    <div id="masterSwitchCard" class="notify-switch-card mb-4 {{ old('is_enabled', $setting->is_enabled) ? 'is-active' : '' }}">
         <div class="d-flex align-items-center justify-content-between">
             <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 cursor-pointer mb-0" for="is_enabled">
                 <i class="bi bi-power text-primary fs-5"></i>
@@ -23,7 +23,8 @@
         </p>
     </div>
 
-    <div class="d-flex flex-column gap-3">
+    <fieldset class="border-0 p-0 m-0 d-flex flex-column gap-3">
+        <legend class="visually-hidden">Kanal Pengiriman Notifikasi</legend>
         {{-- Kanal 1: Browser (Masyarakat) --}}
         <div class="p-3 rounded-3 border border-soft bg-light">
             <div class="d-flex align-items-center justify-content-between mb-1">
@@ -56,19 +57,21 @@
             </p>
             <div>
                 <label for="email_recipients" class="form-label small fw-semibold text-dark mb-1">
-                    Daftar Email Penerima Posko <span class="text-danger">*</span>
+                    Daftar Email Penerima Posko <span id="emailRequiredStar" class="text-danger {{ old('email_enabled', $setting->email_enabled) ? '' : 'd-none' }}">*</span>
                 </label>
                 <input type="text"
                        name="email_recipients"
                        id="email_recipients"
+                       aria-describedby="email-recipients-help"
                        class="form-control @error('email_recipients') is-invalid @enderror"
                        style="min-height: 44px;"
                        value="{{ old('email_recipients', $setting->email_recipients) }}"
-                       placeholder="posko-siaga@fireaware.id, bpbd-kalsel@example.com">
+                       placeholder="posko-siaga@fireaware.id, bpbd-kalsel@example.com"
+                       @if (old('email_enabled', $setting->email_enabled)) required @endif>
                 @error('email_recipients')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
-                <div class="form-text small" style="font-size: .75rem;">
+                <div id="email-recipients-help" class="form-text small" style="font-size: .75rem;">
                     Pisahkan beberapa alamat email dengan tanda koma (,). Wajib diisi jika kanal email diaktifkan.
                 </div>
             </div>
@@ -90,22 +93,24 @@
             </p>
             <div>
                 <label for="webhook_url" class="form-label small fw-semibold text-dark mb-1">
-                    URL Endpoint Webhook Posko <span class="text-danger">*</span>
+                    URL Endpoint Webhook Posko <span id="webhookRequiredStar" class="text-danger {{ old('webhook_enabled', $setting->webhook_enabled) ? '' : 'd-none' }}">*</span>
                 </label>
                 <input type="url"
                        name="webhook_url"
                        id="webhook_url"
+                       aria-describedby="webhook-url-help"
                        class="form-control font-monospace @error('webhook_url') is-invalid @enderror"
                        style="min-height: 44px;"
                        value="{{ old('webhook_url', $setting->webhook_url) }}"
-                       placeholder="https://posko.example.go.id/api/v1/alerts">
+                       placeholder="https://posko.example.go.id/api/v1/alerts"
+                       @if (old('webhook_enabled', $setting->webhook_enabled)) required @endif>
                 @error('webhook_url')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
-                <div class="form-text small" style="font-size: .75rem;">
+                <div id="webhook-url-help" class="form-text small" style="font-size: .75rem;">
                     Sistem akan mengirimkan payload JSON event peringatan dengan batas waktu 5 detik. Wajib diisi jika kanal webhook diaktifkan.
                 </div>
             </div>
         </div>
-    </div>
+    </fieldset>
 </div>

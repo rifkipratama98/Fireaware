@@ -22,7 +22,32 @@ class NotificationSettingRequest extends FormRequest
             'browser_enabled' => ['nullable', 'boolean'],
             'email_enabled' => ['nullable', 'boolean'],
             'webhook_enabled' => ['nullable', 'boolean'],
-            'email_recipients' => ['nullable', 'string', 'max:1000', 'required_if_accepted:email_enabled'],
+            'email_recipients' => [
+                'nullable',
+                'string',
+                'max:1000',
+                'required_if_accepted:email_enabled',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! filled($value)) {
+                        return;
+                    }
+
+                    $parts = preg_split('/[,;\r\n]+/', (string) $value) ?: [];
+                    $emails = array_values(array_filter(array_map('trim', $parts), fn (string $e) => $e !== ''));
+
+                    if ($emails === []) {
+                        $fail('Alamat email posko penerima wajib mencantumkan minimal satu alamat email valid.');
+                        return;
+                    }
+
+                    foreach ($emails as $email) {
+                        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                            $fail("Alamat email '{$email}' tidak valid. Pastikan setiap alamat dipisahkan koma dengan format email yang benar.");
+                            return;
+                        }
+                    }
+                },
+            ],
             'webhook_url' => [
                 'nullable',
                 'url',
@@ -54,8 +79,8 @@ class NotificationSettingRequest extends FormRequest
 
             'frequency_limit_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
             'quiet_hours_enabled' => ['nullable', 'boolean'],
-            'quiet_hours_start' => ['nullable', 'string', 'max:5', 'required_if_accepted:quiet_hours_enabled'],
-            'quiet_hours_end' => ['nullable', 'string', 'max:5', 'required_if_accepted:quiet_hours_enabled'],
+            'quiet_hours_start' => ['nullable', 'date_format:H:i', 'required_if_accepted:quiet_hours_enabled'],
+            'quiet_hours_end' => ['nullable', 'date_format:H:i', 'required_if_accepted:quiet_hours_enabled'],
         ];
     }
 
@@ -73,6 +98,10 @@ class NotificationSettingRequest extends FormRequest
             'air_quality_min_pm25.required' => 'Ambang batas minimum PM2.5 wajib ditentukan.',
             'frequency_limit_minutes.required' => 'Batas frekuensi minimum antar notifikasi wajib diisi.',
             'frequency_limit_minutes.min' => 'Batas frekuensi minimal 5 menit untuk mencegah lonjakan spam.',
+            'quiet_hours_start.date_format' => 'Jam mulai hening harus menggunakan format HH:MM (misal 22:00).',
+            'quiet_hours_start.required_if_accepted' => 'Jam mulai hening wajib diisi saat jam hening diaktifkan.',
+            'quiet_hours_end.date_format' => 'Jam selesai hening harus menggunakan format HH:MM (misal 06:00).',
+            'quiet_hours_end.required_if_accepted' => 'Jam selesai hening wajib diisi saat jam hening diaktifkan.',
         ];
     }
 }

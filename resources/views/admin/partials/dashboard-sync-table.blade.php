@@ -1,6 +1,6 @@
 {{-- Ringkasan Status Sinkronisasi Telemetri --}}
 <div class="row g-2 g-md-3 mb-3">
-    <div class="col-6 col-md-3">
+    <div class="col-12 col-sm-6 col-md-3">
         <div class="stat-card p-3 d-flex align-items-center gap-3">
             <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-arrow-repeat"></i></span>
             <div>
@@ -9,7 +9,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-12 col-sm-6 col-md-3">
         <div class="stat-card p-3 d-flex align-items-center gap-3">
             <span class="stat-icon bg-success bg-opacity-10 text-success fs-5" aria-hidden="true"><i class="bi bi-check-circle"></i></span>
             <div>
@@ -18,7 +18,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-12 col-sm-6 col-md-3">
         <div class="stat-card p-3 d-flex align-items-center gap-3">
             <span class="stat-icon bg-danger bg-opacity-10 text-danger fs-5" aria-hidden="true"><i class="bi bi-exclamation-octagon"></i></span>
             <div>
@@ -27,7 +27,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-12 col-sm-6 col-md-3">
         <div class="stat-card p-3 d-flex align-items-center gap-3">
             <span class="stat-icon bg-secondary bg-opacity-10 text-secondary fs-5" aria-hidden="true"><i class="bi bi-gear"></i></span>
             <div>
@@ -64,7 +64,7 @@
                     </td>
                     <td class="py-3">
                         <span class="badge {{ $log->statusBadgeClass() }} d-inline-flex align-items-center gap-1 px-2 py-1">
-                            <i class="bi {{ $log->statusIcon() }}"></i>
+                            <i class="bi {{ $log->statusIcon() }}" aria-hidden="true"></i>
                             <span>{{ $log->statusLabel() }}</span>
                         </span>
                     </td>
@@ -74,9 +74,20 @@
                             <span class="text-muted">&bull;</span>
                             <span class="text-secondary">{{ number_format($log->records_updated) }} diperbarui</span>
                         @elseif ($log->error_message)
-                            <span class="text-danger small" title="{{ $log->error_message }}">
-                                <i class="bi bi-info-circle me-1"></i>{{ \Illuminate\Support\Str::limit($log->error_message, 45) }}
-                            </span>
+                            @if (\Illuminate\Support\Str::length($log->error_message) > 45)
+                                <details class="small text-danger">
+                                    <summary class="fw-medium" style="cursor: pointer;">
+                                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ \Illuminate\Support\Str::limit($log->error_message, 45) }}
+                                    </summary>
+                                    <div class="mt-1 p-2 rounded-2 bg-danger bg-opacity-10 border border-danger border-opacity-25 text-break">
+                                        {{ $log->error_message }}
+                                    </div>
+                                </details>
+                            @else
+                                <span class="text-danger small">
+                                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ $log->error_message }}
+                                </span>
+                            @endif
                         @else
                             <span class="text-muted small fst-italic">Tidak ada penambahan data</span>
                         @endif

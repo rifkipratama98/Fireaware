@@ -327,4 +327,88 @@ class AdminRoleManagementTest extends TestCase
             ->assertDontSee('warga.nonadmin@fireaware.id')
             ->assertDontSee('Pengguna Non Admin');
     }
+
+    public function test_super_admin_cannot_manage_non_admin_user_and_province_change_rotates_token(): void
+    {
+        $superAdmin = User::factory()->superAdmin()->create();
+        $warga = User::factory()->create([
+            'role' => 'user',
+            'email' => 'warga.biasa@fireaware.id',
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.users.edit', $warga))
+            ->assertForbidden();
+
+        $this->actingAs($superAdmin)
+            ->put(route('admin.users.update', $warga), [
+                'name' => 'Warga Diedit',
+                'email' => 'warga.biasa@fireaware.id',
+                'role' => User::ROLE_SUPER_ADMIN,
+                'province_id' => null,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($superAdmin)
+            ->delete(route('admin.users.destroy', $warga))
+            ->assertForbidden();
+
+        $riau = Province::create(['name' => 'Riau', 'slug' => 'riau', 'code' => 'RIAU']);
+        $jambi = Province::create(['name' => 'Jambi', 'slug' => 'jambi', 'code' => 'JAMBI']);
+        $regionalAdmin = User::factory()->regionalAdmin($riau)->create([
+            'remember_token' => 'initial-remember-token',
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->put(route('admin.users.update', $regionalAdmin), [
+                'name' => $regionalAdmin->name,
+                'email' => $regionalAdmin->email,
+                'role' => User::ROLE_REGIONAL_ADMIN,
+                'province_id' => $jambi->id,
+            ])
+            ->assertRedirect(route('admin.users.index'));
+
+        $regionalAdmin->refresh();
+        $this->assertEquals($jambi->id, $regionalAdmin->province_id);
+        $this->assertNotEquals('initial-remember-token', $regionalAdmin->remember_token);
+    }
+
+    public function test_region_validation_rejects_out_of_indonesia_or_unpaired_coordinates(): void
+    {
+        $superAdmin = User::factory()->superAdmin()->create();
+        $riau = Province::create([
+            'name' => 'Riau',
+            'slug' => 'riau',
+            'code' => 'RIAU',
+            'center_lat' => 0.50,
+            'center_lng' => 101.45,
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->post(route('admin.regions.store'), [
+                'name' => 'Wilayah Invalid Lat',
+                'code' => 'INV',
+                'center_lat' => 45.0,
+                'center_lng' => 114.0,
+            ])
+            ->assertSessionHasErrors('center_lat');
+
+        $this->actingAs($superAdmin)
+            ->post(route('admin.regions.store'), [
+                'name' => 'Wilayah Unpaired',
+                'code' => 'UNP',
+                'center_lat' => -1.5,
+                'center_lng' => null,
+            ])
+            ->assertSessionHasErrors('center_lng');
+
+        $this->actingAs($superAdmin)
+            ->put(route('admin.regions.update', $riau), [
+                'name' => 'Riau',
+                'code' => 'RIAU',
+                'center_lat' => -1.5,
+                'center_lng' => 10.0,
+            ])
+            ->assertSessionHasErrors('center_lng');
+    }
 }

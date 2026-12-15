@@ -288,16 +288,85 @@
 // Lencana Status Terstandar
 .badge-status-published {
     background-color: rgba($leaf-green, 0.12) !important;
-    color: shade-color($leaf-green, 20%) !important;
+    color: #2D5A3D !important;
     border: 1px solid rgba($leaf-green, 0.3) !important;
     font-weight: 600;
 }
 
 .badge-status-draft {
     background-color: rgba($warning, 0.14) !important;
-    color: shade-color($warning, 35%) !important;
+    color: #8A5100 !important;
     border: 1px solid rgba($warning, 0.35) !important;
     font-weight: 600;
+}
+
+.badge-status-scheduled {
+    background-color: rgba(#2E655A, 0.12) !important;
+    color: #17392D !important;
+    border: 1px solid rgba(#2E655A, 0.3) !important;
+    font-weight: 600;
+}
+
+.badge-soft-draft {
+    background-color: rgba($warning, 0.16);
+    color: #8A5100;
+    border: 1px solid rgba($warning, 0.4);
+    font-weight: 600;
+}
+
+.badge-soft-active {
+    background-color: rgba($leaf-green, 0.14);
+    color: #2D5A3D;
+    border: 1px solid rgba($leaf-green, 0.35);
+    font-weight: 600;
+}
+
+.admin-body .admin-main .text-warning {
+    color: #8A5100 !important;
+}
+
+.admin-body .text-success {
+    color: #2D5A3D !important;
+}
+
+.article-body {
+    line-height: 1.75;
+    color: $text-main;
+    font-size: 0.96rem;
+    word-break: break-word;
+
+    h1, h2, h3, h4 {
+        color: $text-main;
+        font-weight: 700;
+        margin-top: 1.35rem;
+        margin-bottom: 0.6rem;
+    }
+
+    p {
+        margin-bottom: 0.9rem;
+    }
+
+    ul, ol {
+        padding-left: 1.25rem;
+        margin-bottom: 0.95rem;
+    }
+
+    blockquote {
+        border-left: 3px solid $primary;
+        padding: 0.5rem 0 0.5rem 1rem;
+        margin: 1rem 0;
+        color: $text-secondary;
+        background-color: rgba($primary, 0.04);
+        border-radius: 0 0.375rem 0.375rem 0;
+    }
+}
+
+.btn-touch-sm {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 // Tombol Aksi Tabel
@@ -443,7 +512,7 @@
 
 .badge-infra-connected {
     background-color: rgba($leaf-green, 0.12) !important;
-    color: shade-color($leaf-green, 20%) !important;
+    color: #2D5A3D !important;
     border: 1px solid rgba($leaf-green, 0.3) !important;
     font-weight: 650;
     letter-spacing: 0.01em;
@@ -459,7 +528,7 @@
 
 .badge-infra-stale {
     background-color: rgba($warning, 0.14) !important;
-    color: shade-color($warning, 35%) !important;
+    color: #8A5100 !important;
     border: 1px solid rgba($warning, 0.35) !important;
     font-weight: 650;
     letter-spacing: 0.01em;

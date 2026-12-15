@@ -7,7 +7,8 @@
         <span class="badge bg-mist text-primary border border-soft small">Grup 2</span>
     </div>
 
-    <div class="d-flex flex-column gap-3">
+    <fieldset class="border-0 p-0 m-0 d-flex flex-column gap-3">
+        <legend class="visually-hidden">Kriteria dan Ambang Batas Peringatan</legend>
         {{-- Kriteria 1: Deteksi Titik Panas Satelit (Hotspot) --}}
         <div class="p-3 rounded-3 border border-soft bg-light">
             <div class="d-flex align-items-center justify-content-between mb-2">
@@ -23,7 +24,7 @@
                 Memicu notifikasi saat anomali termal satelit NASA FIRMS melampaui ambang batas kepercayaan dan intensitas daya api.
             </p>
             <div class="row g-2">
-                <div class="col-6">
+                <div class="col-12 col-sm-6">
                     <label for="hotspot_min_confidence" class="form-label small fw-semibold text-dark mb-1">
                         Min. Kepercayaan (%) <span class="text-danger">*</span>
                     </label>
@@ -42,7 +43,7 @@
                         <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
                 </div>
-                <div class="col-6">
+                <div class="col-12 col-sm-6">
                     <label for="hotspot_min_frp" class="form-label small fw-semibold text-dark mb-1">
                         Min. Daya FRP (MW) <span class="text-danger">*</span>
                     </label>
@@ -139,5 +140,5 @@
                 </div>
             </div>
         </div>
-    </div>
+    </fieldset>
 </div>

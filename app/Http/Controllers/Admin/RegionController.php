@@ -78,12 +78,19 @@ class RegionController extends Controller
             'name'       => ['required', 'string', 'max:100', 'unique:provinces,name'],
             'slug'       => ['nullable', 'string', 'max:100', 'unique:provinces,slug'],
             'code'       => ['nullable', 'string', 'max:10'],
-            'center_lat' => ['nullable', 'numeric', 'between:-90,90'],
-            'center_lng' => ['nullable', 'numeric', 'between:-180,180'],
+            'center_lat' => ['nullable', 'required_with:center_lng', 'numeric', 'between:-11.5,7.0'],
+            'center_lng' => ['nullable', 'required_with:center_lat', 'numeric', 'between:94.0,142.0'],
+        ], [
+            'center_lat.required_with' => 'Latitude dan Longitude wilayah harus diisi berpasangan.',
+            'center_lng.required_with' => 'Latitude dan Longitude wilayah harus diisi berpasangan.',
+            'center_lat.between' => 'Koordinat Latitude harus berada dalam cakupan wilayah Indonesia (-11.5 s/d 7.0).',
+            'center_lng.between' => 'Koordinat Longitude harus berada dalam cakupan wilayah Indonesia (94.0 s/d 142.0).',
         ]);
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['name']);
+        } else {
+            $validated['slug'] = Str::slug($validated['slug']);
         }
 
         $baseSlug = $validated['slug'] ?: 'wilayah';
@@ -116,13 +123,23 @@ class RegionController extends Controller
             $validated = $request->validate([
                 'name'       => ['required', 'string', 'max:100', 'unique:provinces,name,' . $province->id],
                 'code'       => ['nullable', 'string', 'max:10'],
-                'center_lat' => ['nullable', 'numeric', 'between:-90,90'],
-                'center_lng' => ['nullable', 'numeric', 'between:-180,180'],
+                'center_lat' => ['nullable', 'required_with:center_lng', 'numeric', 'between:-11.5,7.0'],
+                'center_lng' => ['nullable', 'required_with:center_lat', 'numeric', 'between:94.0,142.0'],
+            ], [
+                'center_lat.required_with' => 'Latitude dan Longitude wilayah harus diisi berpasangan.',
+                'center_lng.required_with' => 'Latitude dan Longitude wilayah harus diisi berpasangan.',
+                'center_lat.between' => 'Koordinat Latitude harus berada dalam cakupan wilayah Indonesia (-11.5 s/d 7.0).',
+                'center_lng.between' => 'Koordinat Longitude harus berada dalam cakupan wilayah Indonesia (94.0 s/d 142.0).',
             ]);
         } else {
             $validated = $request->validate([
-                'center_lat' => ['nullable', 'numeric', 'between:-90,90'],
-                'center_lng' => ['nullable', 'numeric', 'between:-180,180'],
+                'center_lat' => ['nullable', 'required_with:center_lng', 'numeric', 'between:-11.5,7.0'],
+                'center_lng' => ['nullable', 'required_with:center_lat', 'numeric', 'between:94.0,142.0'],
+            ], [
+                'center_lat.required_with' => 'Latitude dan Longitude wilayah harus diisi berpasangan.',
+                'center_lng.required_with' => 'Latitude dan Longitude wilayah harus diisi berpasangan.',
+                'center_lat.between' => 'Koordinat Latitude harus berada dalam cakupan wilayah Indonesia (-11.5 s/d 7.0).',
+                'center_lng.between' => 'Koordinat Longitude harus berada dalam cakupan wilayah Indonesia (94.0 s/d 142.0).',
             ]);
         }
 

@@ -218,6 +218,7 @@
                 @error('published_at')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
+                <div class="form-text small">Jika diisi waktu mendatang, panduan otomatis berstatus Terjadwal hingga waktunya tiba.</div>
             </div>
 
             {{-- Waktu Baca --}}
@@ -231,7 +232,8 @@
                        min="1"
                        max="60"
                        class="form-control @error('reading_time_minutes') is-invalid @enderror"
-                       value="{{ old('reading_time_minutes', $guide->reading_time_minutes ?? 3) }}">
+                       value="{{ old('reading_time_minutes', $isEdit ? $guide->reading_time_minutes : '') }}"
+                       placeholder="Otomatis jika kosong">
                 @error('reading_time_minutes')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror

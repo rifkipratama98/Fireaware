@@ -9,12 +9,12 @@
     {{-- Header Sidebar & Branding --}}
     <div class="sidebar-brand-header px-3 pt-3 pb-2 border-bottom border-white border-opacity-10 d-flex align-items-center justify-content-between">
         <a class="brand sidebar-brand text-decoration-none d-flex align-items-center gap-2" href="{{ route('admin.dashboard') }}">
-            <span class="brand-mark bg-primary text-white d-grid place-items-center rounded-3 p-2 shadow-sm" aria-hidden="true" style="width: 2.5rem; height: 2.5rem;">
+            <span class="brand-mark bg-primary text-white d-inline-flex align-items-center justify-content-center rounded-3 p-2 shadow-sm" aria-hidden="true" style="width: 2.5rem; height: 2.5rem;">
                 <i class="bi bi-tree-fill fs-5"></i>
             </span>
             <span class="brand-text d-flex flex-column lh-1">
                 <span id="adminSidebarLabel" class="brand-name text-white fw-bold fs-6">FireAware</span>
-                <span class="brand-sub text-mist opacity-75 small">
+                <span class="brand-sub small">
                     {{ $isSuperAdminSidebar ? 'Command Center' : 'Posko Wilayah' }}
                 </span>
             </span>
@@ -138,7 +138,7 @@
     {{-- Footer Akun Pengguna Administrator --}}
     <div class="sidebar-user p-3 border-top border-white border-opacity-10">
         <div class="d-flex align-items-start gap-2 px-1 mb-2">
-            <span class="avatar flex-shrink-0 mt-0-5" aria-hidden="true">
+            <span class="avatar flex-shrink-0 mt-1" aria-hidden="true">
                 {{ strtoupper(substr($sidebarUser->name ?? 'AD', 0, 2)) }}
             </span>
             <div class="lh-sm flex-grow-1 min-w-0">

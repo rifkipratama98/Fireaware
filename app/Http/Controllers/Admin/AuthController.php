@@ -94,6 +94,8 @@ class AuthController extends Controller
 
         if (! $request->user()?->isAdmin()) {
             Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
             RateLimiter::hit($this->throttleKey($request), 60);
 
             throw ValidationException::withMessages([

@@ -204,6 +204,19 @@ class Guide extends Model
         return $this->status === self::STATUS_PUBLISHED;
     }
 
+    public function isScheduled(): bool
+    {
+        return $this->isPublished()
+            && $this->published_at !== null
+            && $this->published_at->isFuture();
+    }
+
+    public function isLivePublic(): bool
+    {
+        return $this->isPublished()
+            && ($this->published_at === null || $this->published_at->lte(now()));
+    }
+
     /**
      * Memecah konten menjadi paragraf untuk tampilan bersih.
      * Mendukung baris baru ganda sebagai pemisah paragraf.

@@ -30,9 +30,14 @@ class DashboardController extends Controller
             'contentStats'        => $this->contentStats($provinceId),
             'regionStats'         => $this->regionStats($provinceId),
             'adminStats'          => $isSuperAdmin ? [
-                'total'          => User::whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_REGIONAL_ADMIN, User::ROLE_LEGACY_ADMIN])->count(),
+                'total'          => User::where(function ($q) {
+                    $q->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_LEGACY_ADMIN])
+                      ->orWhere(function ($sub) {
+                          $sub->where('role', User::ROLE_REGIONAL_ADMIN)->whereNotNull('province_id');
+                      });
+                })->count(),
                 'super_admin'    => User::whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_LEGACY_ADMIN])->count(),
-                'regional_admin' => User::where('role', User::ROLE_REGIONAL_ADMIN)->count(),
+                'regional_admin' => User::where('role', User::ROLE_REGIONAL_ADMIN)->whereNotNull('province_id')->count(),
             ] : null,
             'recentAnnouncements' => $provinceId !== null
                 ? Announcement::query()->where('province_id', $provinceId)->orderByDesc('id')->limit(4)->get()

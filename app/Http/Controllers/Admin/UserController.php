@@ -9,6 +9,9 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class UserController extends Controller
 {
@@ -49,7 +52,7 @@ class UserController extends Controller
         $stats = [
             'total' => User::whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_REGIONAL_ADMIN, User::ROLE_LEGACY_ADMIN])->count(),
             'super_admin' => User::whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_LEGACY_ADMIN])->count(),
-            'regional_admin' => User::where('role', User::ROLE_REGIONAL_ADMIN)->count(),
+            'regional_admin' => User::where('role', User::ROLE_REGIONAL_ADMIN)->whereNotNull('province_id')->count(),
         ];
 
         return view('admin.users.index', [
@@ -96,6 +99,8 @@ class UserController extends Controller
 
     public function edit(User $user): View
     {
+        $this->ensureManageableAdmin($user);
+
         return view('admin.users.edit', [
             'targetUser' => $user,
             'provinces' => Province::query()->orderBy('name')->get(),
@@ -106,6 +111,7 @@ class UserController extends Controller
 
     public function update(AdminUserRequest $request, User $user): RedirectResponse
     {
+        $this->ensureManageableAdmin($user);
         $validated = $request->validated();
         $isSelf = (int) $user->id === (int) auth()->id();
 
@@ -118,18 +124,30 @@ class UserController extends Controller
         }
 
         $isSuper = $validated['role'] === User::ROLE_SUPER_ADMIN;
+        $newProvinceId = $isSuper ? null : (int) $validated['province_id'];
+        $roleOrProvinceChanged = $user->role !== $validated['role'] || $user->province_id !== $newProvinceId;
+        $passwordChanged = ! empty($validated['password']);
+
         $payload = [
             'name' => $validated['name'],
             'email' => $validated['email'],
             'role' => $validated['role'],
-            'province_id' => $isSuper ? null : (int) $validated['province_id'],
+            'province_id' => $newProvinceId,
         ];
 
-        if (! empty($validated['password'])) {
+        if ($passwordChanged) {
             $payload['password'] = $validated['password'];
         }
 
-        $user->update($payload);
+        $user->fill($payload);
+        if ($passwordChanged || $roleOrProvinceChanged) {
+            $user->setRememberToken(Str::random(60));
+        }
+        $user->save();
+
+        if (! $isSelf && ($passwordChanged || $roleOrProvinceChanged)) {
+            $this->invalidateUserSessions((int) $user->id);
+        }
 
         return redirect()->route('admin.users.index')
             ->with('success', 'Data akun admin "' . e($user->name) . '" berhasil diperbarui.');
@@ -137,6 +155,8 @@ class UserController extends Controller
 
     public function destroy(User $user): RedirectResponse
     {
+        $this->ensureManageableAdmin($user);
+
         if ((int) $user->id === (int) auth()->id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif.');
         }
@@ -146,10 +166,31 @@ class UserController extends Controller
         }
 
         $name = $user->name;
+        $userId = (int) $user->id;
         $user->delete();
+        $this->invalidateUserSessions($userId);
 
         return redirect()->route('admin.users.index')
             ->with('success', 'Akun admin "' . e($name) . '" berhasil dihapus.');
+    }
+
+    private function ensureManageableAdmin(User $user): void
+    {
+        if (! in_array($user->role, [User::ROLE_SUPER_ADMIN, User::ROLE_REGIONAL_ADMIN, User::ROLE_LEGACY_ADMIN], true)) {
+            abort(403, 'Hanya akun pengelola administrator yang dapat dikelola melalui modul ini.');
+        }
+    }
+
+    private function invalidateUserSessions(int $userId): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        $table = (string) config('session.table', 'sessions');
+        if (Schema::hasTable($table)) {
+            DB::table($table)->where('user_id', $userId)->delete();
+        }
     }
 
     private function superAdminCount(): int

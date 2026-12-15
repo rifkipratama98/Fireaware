@@ -84,6 +84,12 @@ class GuideController extends Controller
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);
+        } else {
+            $validated['slug'] = Str::slug($validated['slug']);
+        }
+
+        if (empty($validated['slug'])) {
+            $validated['slug'] = 'panduan';
         }
 
         // Pastikan slug unik
@@ -137,6 +143,12 @@ class GuideController extends Controller
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);
+        } else {
+            $validated['slug'] = Str::slug($validated['slug']);
+        }
+
+        if (empty($validated['slug'])) {
+            $validated['slug'] = 'panduan';
         }
 
         // Pastikan slug unik kecuali untuk dirinya sendiri
