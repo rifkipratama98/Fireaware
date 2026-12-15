@@ -470,9 +470,9 @@ export default function AirQuality({
                 }
             },
             (err) => {
-                let message = 'Lokasi GPS tidak dapat dideteksi saat ini. Menampilkan stasiun bawaan; Anda tetap dapat memilih daerah secara manual.';
+                let message = 'Lokasi GPS belum bisa dideteksi saat ini. Menampilkan stasiun terdekat sebagai bawaan; Anda tetap bisa memilih daerah secara manual.';
                 if (err?.code === 1) {
-                    message = 'Izin akses lokasi GPS ditolak browser. Menampilkan stasiun bawaan; silakan pilih provinsi dan stasiun secara manual atau aktifkan izin lokasi.';
+                    message = 'Izin akses lokasi GPS ditolak browser. Silakan pilih provinsi dan stasiun secara manual atau aktifkan izin lokasi.';
                 } else if (err?.code === 2) {
                     message = 'Sinyal lokasi GPS perangkat sedang tidak tersedia. Silakan pilih provinsi dan stasiun secara manual.';
                 } else if (err?.code === 3) {
@@ -871,7 +871,7 @@ export default function AirQuality({
                                 Kualitas Udara Indonesia
                             </h1>
                             <p className="mt-3 text-sm sm:text-base text-[#374151] leading-relaxed">
-                                Pantau kebersihan udara di sekitar lokasi Anda atau pilih stasiun pemantau resmi <strong>{dataSourceName}</strong> di seluruh Indonesia berdasarkan standar <strong>Permen LHK No. 14 Tahun 2020</strong>.
+                                Cek kualitas udara di sekitar lokasi Anda atau pilih stasiun pemantau resmi <strong>{dataSourceName}</strong> di seluruh Indonesia sesuai standar <strong>Permen LHK No. 14 Tahun 2020</strong>.
                             </p>
                         </div>
 
@@ -1126,7 +1126,7 @@ export default function AirQuality({
                                     )}
                                 >
                                     <LocateFixed className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                    <span>Lokasi GPS Anda (Riil)</span>
+                                    <span>Lokasi GPS Anda</span>
                                 </button>
 
                                 {(gpsState.stationSlug || activeStation) && (
@@ -1317,10 +1317,10 @@ export default function AirQuality({
                                             >
                                                 <Loader2 className="w-8 h-8 text-[#1B4332] animate-spin mb-3" aria-hidden="true" />
                                                 <h3 className="text-sm font-bold text-[#1E242B] mb-1">
-                                                    Mengambil Data Kualitas Udara di Koordinat Anda
+                                                    Memuat Data Udara di Lokasi Anda
                                                 </h3>
                                                 <p className="text-xs text-[#525866] max-w-sm leading-relaxed">
-                                                    Menghitung skor ISPU dan riwayat 7 hari dari polutan di lokasi GPS Anda.
+                                                    Menghitung skor ISPU dan riwayat 7 hari di titik GPS Anda.
                                                 </p>
                                             </div>
                                         ) : isRealLocationView && pointAqError && !displayedLatest ? (
@@ -1330,7 +1330,7 @@ export default function AirQuality({
                                             >
                                                 <AlertTriangle className="w-8 h-8 text-[#991B1B] mb-2" aria-hidden="true" />
                                                 <h3 className="text-sm font-bold text-[#7F1D1D] mb-1">
-                                                    Data Kualitas Udara Koordinat Tidak Tersedia
+                                                    Data Udara di Lokasi Anda Belum Tersedia
                                                 </h3>
                                                 <p className="text-xs text-[#991B1B] max-w-md leading-relaxed mb-4">
                                                     {pointAqError}
@@ -1376,8 +1376,8 @@ export default function AirQuality({
                                                     <div className="mt-4 w-full p-3 rounded-lg bg-[#F3F4F6] border border-[#D1D5DB] text-xs text-[#374151] flex items-start gap-2.5 text-left">
                                                         <Info className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
                                                         <p className="leading-relaxed">
-                                                            <strong>Catatan Parameter Kritis:</strong> Kategori <strong>{displayedCategory.label}</strong> (ISPU {displayedLatest.aqi_value}) ditentukan oleh parameter pencemar tertinggi pada lokasi ini
-                                                            {displayedLatest.critical_pollutant ? ` (${displayedLatest.critical_pollutant})` : ' (seperti PM10, O3, SO2, CO, atau NO2)'}, sementara konsentrasi PM2.5 berada pada {Number(displayedLatest.value).toFixed(2)} µg/m³ ({displayedLatest.pm25_category_label}).
+                                                            <strong>Catatan Polutan Utama:</strong> Kategori <strong>{displayedCategory.label}</strong> (ISPU {displayedLatest.aqi_value}) ditentukan oleh polutan dengan nilai tertinggi di lokasi ini
+                                                            {displayedLatest.critical_pollutant ? ` (${displayedLatest.critical_pollutant})` : ' (seperti PM10, O3, SO2, CO, atau NO2)'}, sedangkan kadar PM2.5 berada di {Number(displayedLatest.value).toFixed(2)} µg/m³ ({displayedLatest.pm25_category_label}).
                                                         </p>
                                                     </div>
                                                 )}
@@ -1385,7 +1385,7 @@ export default function AirQuality({
                                                 {isRealLocationView && Array.isArray(displayedLatest.pollutants) && displayedLatest.pollutants.length > 0 && (
                                                     <div className="mt-4 w-full">
                                                         <div className="text-[11px] font-bold uppercase tracking-wider text-[#525866] mb-2">
-                                                            Rincian Polutan Model di Koordinat Anda (µg/m³)
+                                                            Rincian Polutan di Lokasi Anda (µg/m³)
                                                         </div>
                                                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                                             {displayedLatest.pollutants.map((pol) => (
@@ -1417,7 +1417,7 @@ export default function AirQuality({
                                                     >
                                                         <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#1D4ED8]" aria-hidden="true" />
                                                         <p className="leading-relaxed">
-                                                            <strong>Keterangan Sumber Data Lokasi Riil:</strong> {displayedLatest.provenance.disclaimer}
+                                                            <strong>Sumber Data Lokasi Anda:</strong> {displayedLatest.provenance.disclaimer}
                                                         </p>
                                                     </div>
                                                 )}
@@ -1429,7 +1429,7 @@ export default function AirQuality({
                                                     Belum Ada Data Observasi untuk Stasiun Ini
                                                 </h3>
                                                 <p className="text-xs text-[#525866] max-w-sm leading-relaxed mb-4">
-                                                    Stasiun belum mengirimkan pembacaan terbaru ke sistem. Pilih stasiun lain atau reset filter untuk melihat seluruh stasiun di Indonesia.
+                                                    Stasiun ini belum memiliki data terbaru. Pilih stasiun lain atau atur ulang filter untuk melihat semua stasiun di Indonesia.
                                                 </p>
                                                 <button
                                                     type="button"
@@ -1522,8 +1522,8 @@ export default function AirQuality({
                                                 </div>
                                                 <figcaption className="mt-2 text-[11px] text-[#525866]">
                                                     {isRealLocationView
-                                                        ? `Berdasarkan ${displayedHistoryStats?.count || displayedHistory.points.length} titik model atmosfer berkala di sekitar koordinat GPS Anda.`
-                                                        : `Berdasarkan ${displayedHistoryStats?.count || displayedHistory.points.length} titik observasi berkala pada stasiun terpilih.`}
+                                                        ? `Berdasarkan ${displayedHistoryStats?.count || displayedHistory.points.length} catatan perkiraan cuaca di sekitar lokasi GPS Anda.`
+                                                        : `Berdasarkan ${displayedHistoryStats?.count || displayedHistory.points.length} catatan pengukuran pada stasiun terpilih.`}
                                                 </figcaption>
                                             </figure>
                                         ) : (
@@ -1533,7 +1533,7 @@ export default function AirQuality({
                                                     {isRealLocationView && pointAqLoading ? 'Memuat Grafik Tren 7 Hari...' : 'Grafik Tren Belum Tersedia'}
                                                 </p>
                                                 <p className="text-[#525866] max-w-xs leading-relaxed">
-                                                    {displayedHistory?.message || 'Diperlukan minimal 3 pembacaan berkala untuk membentuk grafik tren.'}
+                                                    {displayedHistory?.message || 'Perlu minimal 3 data pengukuran untuk menampilkan grafik.'}
                                                 </p>
                                             </div>
                                         )}
@@ -1598,7 +1598,7 @@ export default function AirQuality({
                                                     {isRealLocationView
                                                         ? (displayedLatest?.provenance?.type === 'idw_stations'
                                                             ? 'Interpolasi IDW (Cadangan)'
-                                                            : (pointAqLoading ? 'Memuat...' : 'Model Atmosfer Real-Time'))
+                                                            : (pointAqLoading ? 'Memuat...' : 'Perkiraan Cuaca Langsung'))
                                                         : (syncHealth?.connection_label || (isConfigured ? 'Terhubung' : 'Belum Dikonfigurasi'))}
                                                 </dd>
                                             </div>
@@ -1632,7 +1632,7 @@ export default function AirQuality({
                                     Ringkasan ISPU Seluruh Provinsi Indonesia
                                 </h2>
                                 <p className="text-xs sm:text-sm text-[#374151] mt-1">
-                                    Menampilkan skor ISPU tertinggi pada masing-masing provinsi agar wilayah dengan kewaspadaan lebih tinggi cepat dikenali.
+                                    Menampilkan skor ISPU tertinggi di setiap provinsi agar daerah dengan udara terburuk cepat terlihat.
                                 </p>
                             </div>
 
@@ -1804,7 +1804,7 @@ export default function AirQuality({
                                 Arti Warna dan Tingkatan Kualitas Udara (ISPU)
                             </h2>
                             <p className="text-xs sm:text-sm text-[#374151] leading-relaxed">
-                                Berdasarkan Peraturan Menteri LHK Nomor 14 Tahun 2020, mutu udara di Indonesia diklasifikasikan ke dalam 5 tingkatan warna resmi:
+                                Sesuai Peraturan Menteri LHK Nomor 14 Tahun 2020, kualitas udara di Indonesia dibagi menjadi 5 tingkatan warna resmi:
                             </p>
                         </div>
 
@@ -1885,7 +1885,7 @@ export default function AirQuality({
                                     <strong>ISPU (Indeks Standar Pencemar Udara):</strong> Skala angka resmi pemerintah Indonesia (0 sampai 500) yang menghitung tingkat pencemaran udara berdasarkan 7 parameter (PM2.5, PM10, SO2, CO, O3, NO2, HC). Skor akhir diambil dari parameter tertinggi (parameter kritis).
                                 </p>
                                 <p>
-                                    <strong>PM2.5 (Partikulat Halus):</strong> Partikel asap dan debu berukuran sangat halus (kurang dari 2,5 mikrometer) yang dominan dihasilkan kebakaran hutan dan lahan gambut serta dapat menembus saluran pernapasan bagian dalam.
+                                    <strong>PM2.5 (Partikulat Halus):</strong> Partikel asap dan debu sangat halus (kurang dari 2,5 mikrometer) yang paling banyak muncul dari kebakaran hutan dan lahan gambut, serta bisa masuk hingga saluran napas bagian dalam.
                                 </p>
                             </div>
                         </div>
@@ -1960,7 +1960,7 @@ export default function AirQuality({
                                 </p>
                             </div>
                             <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-xs font-bold text-[#92400E]">
-                                Segera berobat bila muncul sesak napas akut
+                                Segera ke dokter jika mulai sesak napas
                             </div>
                         </div>
                     </div>
@@ -2016,16 +2016,16 @@ export default function AirQuality({
                     <div className="p-6 rounded-xl bg-[#1E242B] text-white text-xs sm:text-sm leading-relaxed">
                         <div className="flex items-center gap-2 mb-2 text-white font-bold text-sm">
                             <ShieldCheck className="w-4 h-4 text-[#52B788]" aria-hidden="true" />
-                            <h2 id="transparency-heading">Transparansi &amp; Sumber Data FireAware Indonesia</h2>
+                            <h2 id="transparency-heading">Kejelasan Sumber Data FireAware Indonesia</h2>
                         </div>
                         <p className="mb-2 text-[#E5E7EB] leading-relaxed">
-                            Data stasiun pemantau pada halaman ini bersumber dari jaringan sensor darat resmi <strong>{dataSourceName}</strong> (rata-rata 24 jam) yang diklasifikasikan menggunakan standar <strong>Indeks Standar Pencemar Udara (ISPU)</strong> Permen LHK Nomor 14 Tahun 2020.
+                            Data stasiun di halaman ini berasal dari jaringan sensor darat resmi <strong>{dataSourceName}</strong> (rata-rata 24 jam) dan dikelompokkan mengikuti standar <strong>Indeks Standar Pencemar Udara (ISPU)</strong> Permen LHK Nomor 14 Tahun 2020.
                         </p>
                         <p className="mb-2 text-[#E5E7EB] leading-relaxed">
-                            Saat Anda menggunakan mode <strong>Lokasi GPS Anda (Riil)</strong>, sistem mengambil estimasi konsentrasi polutan per jam untuk koordinat GPS Anda dari <strong>Open-Meteo Air Quality API</strong> (atau melakukan interpolasi spasial IDW dari stasiun KLHK terdekat dalam radius 150 km jika model sedang tidak terjangkau), lalu mengonversinya ke skala ISPU.
+                            Saat Anda memilih mode <strong>Lokasi GPS Anda</strong>, sistem mengambil perkiraan polutan per jam untuk lokasi tersebut dari <strong>Open-Meteo Air Quality API</strong> (atau menghitung rata-rata dari stasiun KLHK terdekat dalam radius 150 km bila layanan utama sedang terputus), lalu mengubahnya ke angka ISPU.
                         </p>
                         <p className="text-[#D1D5DB] text-xs leading-relaxed">
-                            Koordinat GPS hanya diproses sementara di browser Anda dan tidak pernah disimpan ke basis data. FireAware selalu membedakan label estimasi koordinat dari pengukuran sensor darat KLHK tanpa angka rekaan.
+                            Koordinat GPS hanya dipakai sementara di browser dan tidak pernah disimpan ke database. FireAware selalu membedakan mana perkiraan lokasi GPS dan mana hasil pengukuran langsung stasiun KLHK.
                         </p>
                     </div>
                 </section>

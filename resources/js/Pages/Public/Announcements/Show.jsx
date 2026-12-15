@@ -177,7 +177,7 @@ export default function AnnouncementShow({
                         {(announcement.level_description || actionSteps.length > 0) && (
                             <div className={cn('rounded-xl border p-5 mb-7', theme.calloutClass)}>
                                 <h2 className="text-sm font-bold mb-1.5">
-                                    Apa artinya &amp; langkah yang disarankan
+                                    Arti Status &amp; Langkah yang Disarankan
                                 </h2>
                                 {announcement.level_description && (
                                     <p className="text-xs sm:text-sm leading-relaxed mb-3">
@@ -238,7 +238,7 @@ export default function AnnouncementShow({
                     {recentAnnouncements && recentAnnouncements.length > 0 && (
                         <section aria-labelledby="recent-heading" className="pt-6 border-t border-[#D1D5DB]">
                             <h2 id="recent-heading" className="text-sm font-bold text-[#1E242B] mb-3">
-                                Peringatan Dini Terbaru Lainnya
+                                Peringatan Dini Lainnya
                             </h2>
 
                             <ul className="divide-y divide-[#E5E7EB] bg-white rounded-xl border border-[#D1D5DB]">

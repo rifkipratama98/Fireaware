@@ -183,38 +183,38 @@ export default function EducationIndex({
 
     const heroMeta = {
         semua: {
-            eyebrow: 'Pusat Literasi & Kesiapsiagaan Masyarakat',
+            eyebrow: 'Edukasi & Keselamatan Warga',
             eyebrowColor: 'text-[#1B4332]',
             title: 'Edukasi & Panduan Karhutla',
             description:
-                'Pusat informasi terpadu untuk memahami karakteristik ekosistem gambut, penyebab kebakaran hutan dan lahan, serta protokol praktis keselamatan diri dan keluarga saat terjadi paparan kabut asap.',
+                'Kumpulan bacaan tentang sifat lahan gambut, penyebab kebakaran hutan dan lahan, serta cara melindungi diri dan keluarga saat kabut asap datang.',
             image: '/images/forest-canopy.jpg',
-            imageCaption: 'Perlindungan ekosistem hutan, lahan gambut, dan kesiapsiagaan masyarakat Indonesia',
+            imageCaption: 'Menjaga hutan, lahan gambut, dan keselamatan warga Indonesia',
         },
         edukasi: {
-            eyebrow: 'Platform Literasi Lingkungan',
+            eyebrow: 'Pengetahuan Lingkungan',
             eyebrowColor: 'text-[#1B4332]',
             title: 'Edukasi & Literasi Karhutla',
             description:
-                'Memahami penyebab kebakaran hutan dan lahan, karakteristik ekosistem gambut Indonesia, dampak ekologis, serta langkah nyata pencegahan dan pemulihan lingkungan.',
+                'Mengenal penyebab kebakaran hutan dan lahan, sifat lahan gambut di Indonesia, dampaknya bagi alam, serta cara pencegahan dan pemulihannya.',
             image: '/images/forest-canopy.jpg',
-            imageCaption: 'Kanopi hutan tropis dan ekosistem lahan gambut Indonesia',
+            imageCaption: 'Kanopi hutan tropis dan lahan gambut Indonesia',
         },
         panduan: {
-            eyebrow: 'Protokol Mitigasi & Kesiapsiagaan',
+            eyebrow: 'Langkah Keselamatan Warga',
             eyebrowColor: 'text-[#B93F14]',
             title: 'Panduan Keselamatan Karhutla',
             description:
-                'Langkah perlindungan diri, keluarga, dan lingkungan dari risiko kebakaran hutan, lahan gambut, serta paparan kabut asap berbahaya berdasarkan rujukan resmi.',
+                'Panduan praktis menjaga diri, keluarga, dan rumah dari bahaya kebakaran hutan, lahan gambut, serta kabut asap pekat berdasarkan rujukan resmi.',
             image: '/images/smoke-haze.jpg',
-            imageCaption: 'Protokol perlindungan pernapasan dan kesiapsiagaan darurat asap',
+            imageCaption: 'Cara melindungi pernapasan dan bersiap menghadapi darurat asap',
         },
     }[selectedType] || {
-        eyebrow: 'Pusat Literasi & Kesiapsiagaan Masyarakat',
+        eyebrow: 'Edukasi & Keselamatan Warga',
         eyebrowColor: 'text-[#1B4332]',
         title: 'Edukasi & Panduan Karhutla',
         description:
-            'Pusat informasi terpadu untuk memahami ekosistem gambut dan protokol keselamatan masyarakat.',
+            'Kumpulan bacaan untuk memahami sifat lahan gambut dan langkah keselamatan warga.',
         image: '/images/forest-canopy.jpg',
         imageCaption: 'Edukasi dan Panduan Keselamatan FireAware Indonesia',
     };
@@ -370,7 +370,7 @@ export default function EducationIndex({
                                             className="w-full min-h-[44px] text-sm py-2 px-3 rounded-xl bg-white border border-[#6B7280] text-[#1E242B] font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B4332]"
                                         >
                                             <option value="terbaru">Urutkan: Terbaru</option>
-                                            <option value="populer">Urutkan: Waktu Baca Terpanjang</option>
+                                            <option value="populer">Urutkan: Paling Lengkap</option>
                                             <option value="terlama">Urutkan: Terlama</option>
                                         </select>
                                     </div>
@@ -393,7 +393,7 @@ export default function EducationIndex({
                             {categories.length > 0 && (
                                 <div className="pt-1">
                                     <p className="text-xs font-semibold text-[#4B5563] mb-2">
-                                        Filter Topik Pembahasan:
+                                        Pilih Topik:
                                     </p>
                                     <div className="flex items-center gap-2 overflow-x-auto pb-1">
                                         {categories.map((cat) => {
@@ -438,7 +438,7 @@ export default function EducationIndex({
                                     ) : (
                                         <>
                                             Menampilkan <strong className="text-[#1E242B]">{totalResults}</strong> materi
-                                            {hasActiveFilters ? ' sesuai filter aktif' : ''}.
+                                            {hasActiveFilters ? ' sesuai pilihan Anda' : ''}.
                                         </>
                                     )}
                                 </span>
@@ -509,10 +509,6 @@ export default function EducationIndex({
                                                 <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
                                                 <span className="font-medium text-[#4B5563]">
                                                     {featuredArticle.category_label}
-                                                </span>
-                                                <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
-                                                <span className="text-[#525866] tabular-nums">
-                                                    {featuredArticle.reading_time_minutes} mnt baca
                                                 </span>
                                             </p>
 
@@ -670,9 +666,6 @@ export default function EducationIndex({
                                                                     {item.category_label}
                                                                 </span>
                                                             </div>
-                                                            <span className="text-[#525866] tabular-nums shrink-0">
-                                                                {item.reading_time_minutes} mnt baca
-                                                            </span>
                                                         </div>
 
                                                         <h3 className="font-display text-lg font-bold text-[#1E242B] leading-snug text-balance">

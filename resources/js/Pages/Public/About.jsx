@@ -24,47 +24,47 @@ import { formatIndonesiaDateTime } from '@/Lib/ispu';
 
 const PRIORITY_PROVINCE_CONTEXT = {
     'kalimantan-barat': {
-        highlight: 'Bentang kubah gambut pesisir yang luas dan koridor perbatasan darat dengan ekosistem rawa gambut signifikan di sisi barat Borneo.',
-        characteristics: 'Kawasan rawan kebakaran lahan di dataran rendah gambut dan pesisir saat musim kemarau.',
+        highlight: 'Kawasan kubah gambut pesisir yang luas dan wilayah perbatasan darat di sisi barat Kalimantan.',
+        characteristics: 'Rentan terhadap kebakaran lahan di dataran rendah gambut dan pesisir saat musim kemarau.',
     },
     'kalimantan-tengah': {
-        highlight: 'Salah satu pusat kubah gambut terdalam di Indonesia (hingga > 7 meter), bentang hidrologis Sungai Kahayan, dan zona prioritas restorasi sekat kanal BRGM.',
-        characteristics: 'Rentan terhadap kebakaran bawah tanah (ground fire) dan kabut asap pekat berkepanjangan saat kemarau panjang.',
+        highlight: 'Memiliki kubah gambut terdalam di Indonesia (hingga lebih dari 7 meter), aliran Sungai Kahayan, serta area pemulihan sekat kanal BRGM.',
+        characteristics: 'Rentan terhadap bara api di bawah permukaan tanah dan kabut asap pekat saat kemarau panjang.',
     },
     'kalimantan-selatan': {
-        highlight: 'Dataran aluvial rawa pasang surut, zona penyangga kawasan bandara, serta koridor transportasi padat penduduk.',
-        characteristics: 'Kerentanan kabut asap permukaan yang dapat menurunkan jarak pandang serta kualitas udara harian.',
+        highlight: 'Dataran rawa pasang surut, kawasan sekitar bandara, dan jalur utama yang padat penduduk.',
+        characteristics: 'Kabut asap tipis hingga pekat sering mengganggu jarak pandang dan kualitas udara harian.',
     },
     'kalimantan-timur': {
-        highlight: 'Bentang kanopi hutan hujan tropis, perbukitan karst, DAS Mahakam, dan wilayah penyangga Ibu Kota Nusantara.',
-        characteristics: 'Potensi kebakaran semak belukar kering dan area terbuka di sekitar kawasan konsesi dan permukiman.',
+        highlight: 'Wilayah hutan hujan tropis, perbukitan karst, DAS Mahakam, dan kawasan sekitar Ibu Kota Nusantara.',
+        characteristics: 'Berpotensi mengalami kebakaran semak belukar kering dan lahan terbuka di sekitar permukiman.',
     },
     'kalimantan-utara': {
-        highlight: 'Kanopi hutan primer dataran tinggi, kawasan konservasi Kayan Mentarang, dan koridor perbatasan utara.',
-        characteristics: 'Tutupan hutan lebat yang penting dijaga kelembapannya dari risiko pembukaan lahan kering.',
+        highlight: 'Hutan dataran tinggi, kawasan konservasi Kayan Mentarang, dan wilayah perbatasan utara.',
+        characteristics: 'Tutupan hutan yang masih lebat perlu dijaga kelembapannya agar terhindar dari kebakaran lahan kering.',
     },
     riau: {
-        highlight: 'Koridor utama ekosistem gambut Sumatera bagian tengah dengan kawasan pulau-pulau pesisir dan lahan rawa.',
-        characteristics: 'Memiliki sejarah kerentanan tinggi terhadap karhutla musiman di lahan gambut terdrainase.',
+        highlight: 'Hamparan lahan gambut di Sumatera bagian tengah dengan gugusan pulau pesisir dan kawasan rawa.',
+        characteristics: 'Sering menghadapi kebakaran lahan musiman di area gambut yang mengering.',
     },
     jambi: {
         highlight: 'Cekungan lahan gambut di bagian timur serta taman nasional hutan dataran rendah.',
-        characteristics: 'Rawan bara api gambut bawah permukaan saat muka air tanah turun melewati batas aman.',
+        characteristics: 'Rawan bara api di dalam gambut ketika muka air tanah turun melewati batas aman.',
     },
     'sumatera-selatan': {
-        highlight: 'Hamparan rawa gambut pasang surut di bagian timur dengan peran vital pengendalian asap lintas provinsi.',
-        characteristics: 'Prioritas nasional pembasahan gambut dan pemantauan sebaran asap saat angin muson tenggara.',
+        highlight: 'Hamparan rawa gambut pasang surut di bagian timur yang berpengaruh pada sebaran asap antarprovinsi.',
+        characteristics: 'Menjadi fokus pembasahan gambut dan pantauan arah asap saat angin muson tenggara.',
     },
 };
 
 const SOURCE_DETAILS = {
     nasa_firms: {
         title: 'NASA FIRMS',
-        subtitle: 'Deteksi Anomali Termal Satelit Global',
-        description: 'Data titik panas diproses dari sensor VIIRS (resolusi 375 m pada satelit Suomi-NPP dan NOAA-20) serta sensor MODIS (1 km pada satelit Terra & Aqua).',
+        subtitle: 'Deteksi Titik Panas Satelit Global',
+        description: 'Data titik panas berasal dari sensor VIIRS (ketajaman 375 m di satelit Suomi-NPP dan NOAA-20) serta sensor MODIS (1 km di satelit Terra dan Aqua).',
         bullets: [
-            'Koordinat lintang dan bujur WGS84 wilayah Indonesia',
-            'Tingkat kepercayaan deteksi dan daya radiasi termal (FRP)',
+            'Koordinat lintang dan bujur wilayah Indonesia',
+            'Tingkat kepercayaan deteksi dan daya radiasi panas (FRP)',
         ],
         linkLabel: 'Portal Resmi NASA FIRMS',
         linkUrl: 'https://firms.modaps.eosdis.nasa.gov/',
@@ -72,11 +72,11 @@ const SOURCE_DETAILS = {
     },
     air_quality: {
         title: 'ISPU Net KLHK',
-        subtitle: 'Pengukuran Stasiun Resmi & Baku Mutu Udara',
-        description: 'Data stasiun darat Kementerian Lingkungan Hidup / KLHK mengacu pada Permen LHK No. 14 Tahun 2020 untuk 5 kategori resmi ISPU nasional.',
+        subtitle: 'Pengukuran Stasiun Resmi & Standar Udara',
+        description: 'Data stasiun darat Kementerian Lingkungan Hidup / KLHK mengacu pada Permen LHK No. 14 Tahun 2020 dengan 5 kategori resmi ISPU nasional.',
         bullets: [
-            'Konsentrasi PM2.5 dan parameter kritis stasiun permukaan',
-            'Konversi baku mutu 5 kategori ISPU resmi nasional',
+            'Kadar PM2.5 dan polutan utama di stasiun darat',
+            'Pengelompokan 5 kategori ISPU resmi nasional',
         ],
         linkLabel: 'Portal SIPONGI & KLHK',
         linkUrl: 'https://sipongi.menlhk.go.id/',
@@ -85,10 +85,10 @@ const SOURCE_DETAILS = {
     bmkg_karhutla: {
         title: 'BMKG Indonesia',
         subtitle: 'Informasi Cuaca & Peringatan Dini Karhutla',
-        description: 'Rujukan buletin cuaca ekstrem, tingkat kemudahan terbakar, dan informasi kewaspadaan kebencanaan yang diteruskan bersama rilis BPBD.',
+        description: 'Rujukan informasi cuaca ekstrem, tingkat kemudahan terbakar, dan peringatan dini yang diteruskan bersama info BPBD.',
         bullets: [
-            'Peringatan dini potensi cuaca kering dan kemudahan terbakar',
-            'Sinergi informasi siaga daerah lintas provinsi',
+            'Peringatan dini cuaca kering dan potensi kebakaran',
+            'Informasi status siaga daerah antarprovinsi',
         ],
         linkLabel: 'Portal BMKG Indonesia',
         linkUrl: 'https://www.bmkg.go.id/',
@@ -139,26 +139,26 @@ export default function About({
     const workflowSteps = [
         {
             num: '01',
-            title: 'Pengambilan Data Sumber',
-            desc: 'Menyerap deteksi termal NASA FIRMS, pengukuran stasiun ISPU Net KLHK, buletin BMKG, serta model atmosfer Open-Meteo untuk titik GPS pengguna.',
+            title: 'Pengambilan Data',
+            desc: 'Mengambil data titik panas dari NASA FIRMS, pengukuran stasiun ISPU Net KLHK, info BMKG, serta perkiraan cuaca Open-Meteo untuk lokasi GPS Anda.',
             icon: Satellite,
         },
         {
             num: '02',
-            title: 'Validasi & Baku Mutu',
-            desc: 'Memverifikasi batas koordinat geografis Indonesia (WGS84), tingkat kepercayaan deteksi, dan menstandarkan indeks ke baku mutu ISPU Permen LHK 14/2020.',
+            title: 'Pengecekan & Standar',
+            desc: 'Memastikan koordinat masuk wilayah Indonesia, mengecek tingkat kepercayaan deteksi, dan menyesuaikan angka indeks dengan aturan ISPU Permen LHK 14/2020.',
             icon: Layers,
         },
         {
             num: '03',
-            title: 'Pemetaan & Peringatan Dini',
-            desc: 'Menyajikan peta titik panas interaktif, kualitas udara di lokasi riil, arah sebaran angin, serta warta kewaspadaan per provinsi secara terbuka.',
+            title: 'Peta & Peringatan Dini',
+            desc: 'Menampilkan peta titik panas, kualitas udara di sekitar Anda, arah angin, serta pengumuman status siaga per provinsi.',
             icon: Eye,
         },
         {
             num: '04',
-            title: 'Edukasi & Tindakan Warga',
-            desc: 'Menghubungkan data pemantauan dengan panduan praktis masker N95, ruang bersih di rumah, dan pelaporan darurat ke posko 112/BPBD.',
+            title: 'Panduan & Tindakan',
+            desc: 'Melengkapi data pantauan dengan panduan pemakaian masker N95, cara menjaga ruang bersih di rumah, dan nomor darurat 112/BPBD.',
             icon: ShieldCheck,
         },
     ];
@@ -173,28 +173,28 @@ export default function About({
         },
         {
             title: 'Kualitas Udara & GPS',
-            desc: 'Pantau indeks ISPU di stasiun resmi KLHK dan estimasi kondisi udara langsung di titik GPS Anda.',
+            desc: 'Cek angka ISPU di stasiun resmi KLHK dan perkiraan kondisi udara langsung di lokasi GPS Anda.',
             href: '/kualitas-udara',
             cta: 'Cek Kualitas Udara',
             icon: Wind,
         },
         {
             title: 'Peringatan Dini Karhutla',
-            desc: 'Siaran status kewaspadaan per provinsi dan langkah keselamatan cepat bagi warga terdampak.',
+            desc: 'Informasi status siaga per provinsi dan langkah keselamatan cepat bagi warga terdampak.',
             href: '/peringatan-dini',
             cta: 'Lihat Peringatan Dini',
             icon: Radio,
         },
         {
-            title: 'Edukasi Ekologi Karhutla',
-            desc: 'Artikel mekanisme kebakaran lahan gambut, hukum lingkungan, mitos vs fakta, dan kuis literasi.',
+            title: 'Edukasi Karhutla',
+            desc: 'Bacaan tentang penyebab kebakaran lahan gambut, aturan hukum, mitos vs fakta, dan tanya jawab singkat.',
             href: '/edukasi',
             cta: 'Baca Edukasi',
             icon: BookOpen,
         },
         {
             title: 'Panduan Keselamatan',
-            desc: 'Protokol sebelum, saat, dan sesudah karhutla, daftar periksa keluarga, serta kontak darurat.',
+            desc: 'Langkah sebelum, saat, dan sesudah karhutla, perlengkapan keluarga, serta kontak darurat.',
             href: '/panduan',
             cta: 'Buka Panduan',
             icon: ShieldCheck,
@@ -213,36 +213,36 @@ export default function About({
     const technicalLimits = [
         {
             num: '1',
-            title: 'Deteksi Termal Bukan Kepastian Api Aktif di Lapangan',
+            title: 'Titik Panas Belum Tentu Api Aktif di Lapangan',
             desc: (
                 <>
-                    Hotspot adalah anomali suhu termal permukaan bumi saat satelit melintas. Verifikasi lapangan (<em>groundcheck</em>) oleh petugas berwenang tetap diperlukan.
+                    Hotspot menunjukkan suhu permukaan yang tinggi saat satelit melintas. Pengecekan langsung di lapangan (<em>groundcheck</em>) oleh petugas tetap diperlukan.
                 </>
             ),
         },
         {
             num: '2',
-            title: 'Jumlah Hotspot Tidak Linier dengan Kepekatan Asap',
-            desc: 'Banyaknya titik panas tidak selalu mencerminkan tingkat asap di permukiman tertentu karena dipengaruhi kecepatan angin, arah angin, dan kelembapan udara.',
+            title: 'Banyaknya Titik Panas Tidak Selalu Sama dengan Tebalnya Asap',
+            desc: 'Jumlah titik panas tidak selalu menggambarkan kondisi asap di permukiman, karena sebaran asap sangat dipengaruhi kecepatan angin, arah angin, dan kelembapan udara.',
         },
         {
             num: '3',
-            title: 'Perbedaan Data Stasiun Resmi dan Estimasi Titik GPS',
-            desc: 'Pengukuran stasiun darat berasal dari ISPU Net KLHK, sedangkan analisis pada titik koordinat bebas pengguna menggunakan model atmosfer Open-Meteo atau interpolasi sekitar.',
+            title: 'Beda Data Stasiun Resmi dan Perkiraan Titik GPS',
+            desc: 'Data stasiun darat berasal dari ISPU Net KLHK, sedangkan pengecekan di titik GPS bebas memakai perkiraan cuaca Open-Meteo atau rata-rata stasiun terdekat.',
         },
         {
             num: '4',
-            title: 'Jeda Lintas Orbit Satelit (Latency)',
+            title: 'Jeda Waktu Lintas Satelit',
             desc: (
                 <>
-                    Satelit pengamat polar melintas secara berkala setiap hari. Data merefleksikan rekaman waktu lintas terbaru, bukan siaran video waktu nyata (<em>real-time video</em>).
+                    Satelit melintas di atas Indonesia secara berkala setiap hari. Data menampilkan hasil rekaman lintas terbaru, bukan tayangan langsung tanpa jeda.
                 </>
             ),
         },
         {
             num: '5',
-            title: 'Bukan Pengganti Instruksi Otoritas Kedaruratan',
-            desc: 'FireAware tidak menggantikan arahan resmi BNPB, BPBD, KLHK Manggala Agni, maupun BMKG. Saat kondisi darurat, utamakan koordinasi dengan 112 atau posko daerah.',
+            title: 'Bukan Pengganti Arahan Petugas Darurat',
+            desc: 'FireAware tidak menggantikan instruksi resmi BNPB, BPBD, KLHK Manggala Agni, maupun BMKG. Saat keadaan darurat, segera hubungi 112 atau posko daerah setempat.',
         },
     ];
 
@@ -265,13 +265,13 @@ export default function About({
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pb-8 border-b border-[#D1D5DB]">
                         <div className="lg:col-span-7">
                             <p className="text-xs font-bold uppercase tracking-wider text-[#1B4332] mb-2">
-                                Profil Platform &amp; Keterbukaan Data
+                                Tentang Platform
                             </p>
                             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#1E242B] tracking-tight leading-tight mb-4">
                                 Mengenal FireAware Indonesia
                             </h1>
                             <p className="text-sm sm:text-base text-[#374151] leading-relaxed max-w-prose mb-5">
-                                Platform informasi lingkungan publik yang menyatukan pantauan titik panas satelit, pengukuran kualitas udara ISPU, peringatan dini karhutla, dan panduan keselamatan warga secara transparan di seluruh wilayah Indonesia.
+                                Layanan informasi publik yang mengumpulkan data titik panas satelit, kualitas udara ISPU, peringatan dini karhutla, dan panduan keselamatan warga di seluruh Indonesia.
                             </p>
 
                             {/* Metrik Nyata Basis Data */}
@@ -322,7 +322,7 @@ export default function About({
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
                                 <figcaption className="absolute bottom-3 left-3.5 right-3.5 text-xs text-white font-medium leading-snug">
-                                    Keterbukaan data lingkungan untuk perlindungan hutan, gambut, dan kesehatan warga Indonesia.
+                                    Data terbuka untuk menjaga hutan, lahan gambut, dan kesehatan warga Indonesia.
                                 </figcaption>
                             </figure>
                         </div>
@@ -339,7 +339,7 @@ export default function About({
                             Bagaimana FireAware Bekerja?
                         </h2>
                         <p className="text-sm text-[#374151] leading-relaxed max-w-prose">
-                            Dari pengamatan satelit dan stasiun kualitas udara hingga menjadi informasi mitigasi yang praktis dibaca masyarakat saat risiko kebakaran gambut dan kabut asap meningkat.
+                            Bagaimana data satelit dan stasiun udara diolah menjadi informasi keselamatan yang mudah dibaca saat risiko kebakaran gambut dan kabut asap meningkat.
                         </p>
                     </div>
 
@@ -590,13 +590,13 @@ export default function About({
                 <section aria-labelledby="sources-heading" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-14">
                     <div className="mb-6">
                         <p className="text-xs font-bold uppercase tracking-wider text-[#9A3412] mb-1">
-                            Transparansi &amp; Integritas Sumber Data
+                            Kejelasan Sumber Data
                         </p>
                         <h2 id="sources-heading" className="font-display text-2xl sm:text-3xl font-extrabold text-[#1E242B] tracking-tight mb-2">
-                            Sumber Data &amp; Status Integrasi Resmi
+                            Sumber Data &amp; Status Pembaruan
                         </h2>
                         <p className="text-sm text-[#374151] leading-relaxed max-w-prose">
-                            Status integrasi di bawah mencerminkan kondisi konfigurasi dan sinkronisasi aktual pada server FireAware saat halaman ini dimuat.
+                            Status di bawah menunjukkan kondisi koneksi dan pembaruan data terakhir di sistem FireAware saat halaman ini dibuka.
                         </p>
                     </div>
 
@@ -664,10 +664,10 @@ export default function About({
                     {/* Layanan Pendukung Koordinat GPS */}
                     <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] text-xs sm:text-sm text-[#374151]">
                         <h3 className="font-display font-bold text-sm text-[#1E242B] mb-2">
-                            Layanan Pendukung Titik GPS &amp; Fallback Kualitas Udara
+                            Layanan Tambahan untuk Titik GPS &amp; Cadangan Data Udara
                         </h3>
                         <p className="leading-relaxed max-w-prose">
-                            Pada fitur lokasi riil pengguna di halaman <Link href="/kualitas-udara" className="font-semibold text-[#1B4332] underline hover:text-[#143326]">Kualitas Udara</Link>, FireAware memanfaatkan <strong>Open-Meteo Air Quality &amp; Wind API</strong> untuk estimasi model atmosfer serta telemetri arah angin, <strong>OpenStreetMap Nominatim</strong> untuk penamaan wilayah administratif secara anonim di memori/cache grid tanpa menyimpan koordinat pribadi pengguna ke database, serta dukungan jalur cadangan <strong>OpenAQ v3</strong> apabila diaktifkan oleh administrator.
+                            Saat Anda mengecek lokasi GPS di halaman <Link href="/kualitas-udara" className="font-semibold text-[#1B4332] underline hover:text-[#143326]">Kualitas Udara</Link>, FireAware memakai <strong>Open-Meteo Air Quality &amp; Wind API</strong> untuk perkiraan polutan dan arah angin, <strong>OpenStreetMap Nominatim</strong> untuk menamai daerah tanpa menyimpan koordinat pribadi Anda ke database, serta dukungan jalur cadangan <strong>OpenAQ v3</strong> bila diaktifkan.
                         </p>
                     </div>
                 </section>
@@ -685,25 +685,25 @@ export default function About({
                             </h2>
 
                             <blockquote className="p-4 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-sm sm:text-base font-medium text-[#1E242B] leading-relaxed mb-5">
-                                &ldquo;Menjadi platform informasi lingkungan yang mendukung kesadaran masyarakat dan upaya pencegahan kebakaran hutan serta lahan di seluruh Indonesia.&rdquo;
+                                &ldquo;Menjadi sumber informasi lingkungan yang membantu masyarakat lebih waspada dan ikut mencegah kebakaran hutan serta lahan di Indonesia.&rdquo;
                             </blockquote>
 
                             <ol className="space-y-3 text-xs sm:text-sm text-[#374151]">
                                 <li className="flex items-start gap-2.5">
                                     <span className="font-bold text-[#1B4332] shrink-0">1.</span>
-                                    <span>Menyajikan deteksi hotspot satelit NASA FIRMS secara terbuka dan mudah dibaca warga.</span>
+                                    <span>Menampilkan titik panas satelit NASA FIRMS secara terbuka dan mudah dipahami warga.</span>
                                 </li>
                                 <li className="flex items-start gap-2.5">
                                     <span className="font-bold text-[#1B4332] shrink-0">2.</span>
-                                    <span>Menyampaikan mutu udara faktual sesuai standar baku mutu ISPU Permen LHK No. 14/2020.</span>
+                                    <span>Menyampaikan kondisi udara sesuai aturan ISPU Permen LHK No. 14/2020.</span>
                                 </li>
                                 <li className="flex items-start gap-2.5">
                                     <span className="font-bold text-[#1B4332] shrink-0">3.</span>
-                                    <span>Meneruskan peringatan dini resmi dari BMKG dan pemerintah daerah secara cepat.</span>
+                                    <span>Meneruskan peringatan dini resmi dari BMKG dan pemerintah daerah secepat mungkin.</span>
                                 </li>
                                 <li className="flex items-start gap-2.5">
                                     <span className="font-bold text-[#1B4332] shrink-0">4.</span>
-                                    <span>Mendorong literasi pelestarian gambut, hukum pencegahan karhutla, dan keselamatan keluarga.</span>
+                                    <span>Berbagi pengetahuan tentang pelestarian gambut, hukum karhutla, dan keselamatan keluarga.</span>
                                 </li>
                             </ol>
                         </div>
@@ -719,7 +719,7 @@ export default function About({
                                 Media Pemantauan Publik, Bukan Sistem Prediksi Kebakaran
                             </h3>
                             <p className="text-xs sm:text-sm text-[#374151] leading-relaxed mb-5 max-w-prose">
-                                FireAware menyajikan kondisi berbasis pengamatan sensor dan rilis otoritas yang tersedia. Harap pahami batasan berikut saat membaca data:
+                                FireAware menampilkan kondisi berdasarkan hasil bacaan sensor dan pengumuman instansi resmi yang tersedia. Perhatikan beberapa batasan berikut saat membaca data:
                             </p>
 
                             <div className="space-y-3 text-xs sm:text-sm text-[#374151]">

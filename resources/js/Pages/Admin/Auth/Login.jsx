@@ -193,7 +193,7 @@ export default function Login({
                     />
 
                     <div className="relative z-10 p-4 sm:p-6 lg:p-8 inline-flex items-center">
-                        <div className="inline-flex items-center gap-2.5 rounded-xl bg-[#1E242B]/92 border border-white/15 px-3.5 py-2 select-none">
+                        <div className="inline-flex items-center gap-2.5 select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
                             <span
                                 className="w-8 h-8 rounded-lg bg-[#C2410C] text-white flex items-center justify-center shrink-0"
                                 aria-hidden="true"
@@ -204,7 +204,7 @@ export default function Login({
                                 <span className="font-display font-extrabold text-sm sm:text-base tracking-tight text-white">
                                     FireAware
                                 </span>
-                                <span className="mt-0.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.16em] text-[#F4A261]">
+                                <span className="mt-0.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.16em] text-[#FDBA74]">
                                     Indonesia
                                 </span>
                             </div>
@@ -215,8 +215,14 @@ export default function Login({
                 <main
                     id="main-content"
                     aria-labelledby="admin-login-heading"
-                    className="relative z-10 lg:col-span-6 flex flex-col justify-center lg:justify-start items-center lg:items-start px-6 py-6 sm:px-10 sm:py-8 lg:pt-6 xl:pt-12 lg:pb-4 lg:pl-12 xl:pl-20 lg:pr-8"
+                    className="relative z-10 lg:col-span-6 flex flex-col justify-center lg:justify-start items-center lg:items-start px-6 py-6 sm:px-10 sm:py-8 lg:pt-14 xl:pt-16 lg:pb-4 lg:pl-12 xl:pl-20 lg:pr-8"
                 >
+                    <Link
+                        href="/"
+                        className="self-end mb-2 lg:mb-0 lg:absolute lg:top-6 lg:right-8 inline-flex items-center min-h-[44px] px-3 py-1.5 text-xs font-semibold text-[#9A3412] hover:text-[#7C2D12] hover:underline transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C2410C] rounded-lg"
+                    >
+                        Kembali ke Beranda
+                    </Link>
                     <div className="w-full max-w-[340px] mx-auto lg:mx-0 bg-transparent">
                         <header className="text-center mb-3.5">
                             <h1
@@ -372,7 +378,7 @@ export default function Login({
                                 )}
                             </div>
 
-                            <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center">
                                 <label
                                     htmlFor="remember"
                                     className="inline-flex items-center gap-2 min-h-[44px] py-1 text-xs text-[#1C2822] font-medium select-none"
@@ -388,13 +394,6 @@ export default function Login({
                                     />
                                     <span>Ingat saya</span>
                                 </label>
-
-                                <Link
-                                    href="/"
-                                    className="inline-flex items-center min-h-[44px] px-1 text-xs font-semibold text-[#9A3412] hover:text-[#7C2D12] hover:underline transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C2410C] rounded"
-                                >
-                                    Kembali ke Beranda
-                                </Link>
                             </div>
 
                             <button

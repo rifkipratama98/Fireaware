@@ -136,9 +136,6 @@ export default function GuideShow({
                                         • Diperbarui: {guide.updated_date_formatted}
                                     </span>
                                 )}
-                                <span className="text-[#4B5563] font-medium">
-                                    • {guide.reading_time_minutes} menit baca
-                                </span>
                             </div>
 
                             <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1E242B] tracking-tight leading-tight mb-4">
@@ -178,7 +175,7 @@ export default function GuideShow({
                                         Peringatan Keselamatan: Dilarang Mendekati Titik Api
                                     </strong>
                                     <p className="leading-relaxed text-[#1E242B] max-w-prose">
-                                        Masyarakat dilarang mendekati api atau mencoba memadamkan kebakaran gambut secara mandiri. Tanah gambut dapat runtuh membara di kedalaman. Catat patokan lokasi aman dan segera hubungi <strong>112</strong> atau posko BPBD.
+                                        Jangan mendekati api atau mencoba memadamkan kebakaran gambut sendiri. Tanah gambut bisa ambles dan menyimpan bara api di bawah permukaan. Catat patokan lokasi yang aman lalu segera hubungi <strong>112</strong> atau posko BPBD.
                                     </p>
                                 </div>
                             </div>
@@ -289,7 +286,7 @@ export default function GuideShow({
                         {showSummary && (
                             <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] border-l-4 border-l-[#B93F14]">
                                 <p className="text-xs font-bold uppercase tracking-wider text-[#9A3412] mb-1.5">
-                                    Ringkasan Protokol
+                                    Ringkasan Panduan
                                 </p>
                                 <p className="text-base text-[#1E242B] font-medium leading-relaxed max-w-prose text-pretty break-words">
                                     {guide.summary}
@@ -324,9 +321,6 @@ export default function GuideShow({
                                                 <div className="flex flex-wrap items-center gap-2 text-xs mb-0.5">
                                                     <span className="font-semibold text-[#9A3412]">
                                                         {item.category_label}
-                                                    </span>
-                                                    <span className="text-[#4B5563]">
-                                                        • {item.reading_time_minutes} mnt baca
                                                     </span>
                                                     {item.video_url && (
                                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold bg-[#FEE2E2] text-[#991B1B]">
@@ -384,7 +378,7 @@ export default function GuideShow({
                         <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] border-l-4 border-l-[#B93F14] space-y-3">
                             <div>
                                 <span className="text-xs font-bold uppercase tracking-wider text-[#9A3412] block mb-1">
-                                    Rujukan Standar Operasional Resmi
+                                    Sumber Panduan Resmi
                                 </span>
                                 <p className="text-sm sm:text-base font-bold text-[#1E242B] leading-snug">
                                     {guide.source_name}
@@ -417,10 +411,10 @@ export default function GuideShow({
                         <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] space-y-3">
                             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#991B1B]">
                                 <PhoneCall className="w-4 h-4" aria-hidden="true" />
-                                <span>Bantuan Darurat &amp; Pantauan</span>
+                                <span>Kontak Darurat</span>
                             </div>
                             <p className="text-xs text-[#374151] leading-relaxed">
-                                Bila terjadi ancaman kebakaran atau sesak napas darurat, segera hubungi <strong>112</strong> (bebas pulsa), <strong>113</strong> (Damkar), atau posko BPBD setempat.
+                                Jika ada bahaya kebakaran atau sesak napas mendadak, segera hubungi <strong>112</strong> (bebas pulsa), <strong>113</strong> (Damkar), atau posko BPBD terdekat.
                             </p>
                             <div className="flex flex-col gap-2">
                                 {guide.video_url && (

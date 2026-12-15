@@ -145,7 +145,7 @@ export default function Home({
                             variants={itemVariants}
                             className="mt-6 text-sm sm:text-base lg:text-[17px] text-[#F8F9FA]/85 leading-[1.65] font-normal max-w-2xl"
                         >
-                            Platform informasi dan pemantauan kebakaran hutan dan lahan untuk membantu masyarakat mengenali kondisi lingkungan serta meningkatkan kewaspadaan berbasis telemetri satelit NASA dan BMKG.
+                            Pantau titik panas, kualitas udara, dan peringatan dini kebakaran hutan dan lahan di seluruh Indonesia dari data satelit NASA dan BMKG.
                         </motion.p>
 
                         {/* Call To Action Buttons */}
@@ -272,7 +272,7 @@ export default function Home({
                         <div className="lg:col-span-5 flex flex-col items-start">
                             <Badge variant="burnt" className="mb-3">
                                 <Satellite className="w-3.5 h-3.5 mr-1" />
-                                Telemetri Spasial Satelit
+                                Data Satelit
                             </Badge>
 
                             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#1E242B] font-display leading-tight">
@@ -280,7 +280,7 @@ export default function Home({
                             </h2>
 
                             <p className="mt-4 text-sm sm:text-base text-[#1E242B]/75 leading-relaxed">
-                                Peta ini memvisualisasikan deteksi anomali suhu permukaan bumi yang terekam oleh instrumen satelit polar NASA VIIRS (375m) dan MODIS (1km) saat melintas di atas hutan dan lahan seluruh Indonesia.
+                                Peta ini menampilkan titik panas yang terekam satelit NASA VIIRS (375 m) dan MODIS (1 km) saat melintas di atas wilayah hutan dan lahan Indonesia.
                             </p>
 
                             {/* Key Highlights */}
@@ -289,15 +289,15 @@ export default function Home({
                                     <CheckCircle2 className="w-5 h-5 text-[#2A9D8F] shrink-0 mt-0.5" />
                                     <div className="text-xs text-[#1E242B]/80 leading-relaxed">
                                         <strong className="block text-[#1E242B] font-semibold">Sensor Resolusi 375 Meter:</strong>
-                                        Mendeteksi api bawah tanah gambut bahkan sebelum asap tebal membubung.
+                                        Mendeteksi panas permukaan lebih detail, termasuk di lahan gambut sebelum asap membesar.
                                     </div>
                                 </div>
 
                                 <div className="flex items-start gap-3 p-3 rounded-xl bg-white border border-black/5">
                                     <Shield className="w-5 h-5 text-[#52B788] shrink-0 mt-0.5" />
                                     <div className="text-xs text-[#1E242B]/80 leading-relaxed">
-                                        <strong className="block text-[#1E242B] font-semibold">Integrasi Resmi NASA FIRMS:</strong>
-                                        Sinkronisasi telemetri berkala tanpa pengubahan nilai sensor.
+                                        <strong className="block text-[#1E242B] font-semibold">Sumber Resmi NASA FIRMS:</strong>
+                                        Data diambil langsung dari satelit secara berkala tanpa diubah.
                                     </div>
                                 </div>
                             </div>
@@ -335,10 +335,10 @@ export default function Home({
                                 </div>
 
                                 <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#1E242B] font-display mb-2">
-                                    Pemantauan Mutu Udara Terbaru
+                                    Kualitas Udara Terbaru
                                 </h2>
                                 <p className="text-xs sm:text-sm text-stone-600 leading-relaxed mb-6">
-                                    Rekaman sensor PM2.5 dan Indeks Standar Pencemar Udara (ISPU) mengacu pada baku mutu Permen LHK 14/2020.
+                                    Data PM2.5 dan Indeks Standar Pencemar Udara (ISPU) mengacu pada aturan Permen LHK 14/2020.
                                 </p>
 
                                 {latestAirQuality ? (
@@ -403,7 +403,7 @@ export default function Home({
                                             Data Sensor Belum Tersedia
                                         </p>
                                         <p className="text-xs text-stone-600 mt-1">
-                                            Belum ada rekaman kualitas udara terbaru untuk cakupan wilayah ini.
+                                            Belum ada data kualitas udara terbaru untuk wilayah ini.
                                         </p>
                                     </div>
                                 )}
@@ -480,7 +480,7 @@ export default function Home({
                                             Belum Ada Peringatan Dini Aktif
                                         </p>
                                         <p className="text-xs text-stone-600 mt-1 max-w-md mx-auto">
-                                            Saat ini belum terdapat pengumuman darurat atau rilis siaga baru dari instansi berwenang.
+                                            Belum ada pengumuman darurat atau status siaga baru saat ini.
                                         </p>
                                     </div>
                                 )}
@@ -502,7 +502,7 @@ export default function Home({
                                 Panduan Perlindungan Diri &amp; Konservasi
                             </h2>
                             <p className="mt-2.5 text-sm sm:text-base text-[#52525B] leading-relaxed">
-                                Prosedur praktis menghadapi kabut asap, pelaporan titik api, dan perlindungan kelompok rentan di sekitar kawasan rawan karhutla.
+                                Langkah praktis menghadapi kabut asap, cara melapor titik api, dan menjaga kelompok rentan di daerah rawan karhutla.
                             </p>
                         </div>
                         <Button
@@ -595,7 +595,7 @@ export default function Home({
                                 Panduan Keselamatan Belum Dipublikasikan
                             </h3>
                             <p className="text-xs sm:text-sm text-stone-600 max-w-lg mx-auto mb-6">
-                                Belum ada panduan keselamatan terbit di basis data. Jelajahi modul edukasi atau direktori kesiapsiagaan yang tersedia.
+                                Belum ada panduan yang diterbitkan. Silakan buka halaman edukasi atau daftar panduan yang tersedia.
                             </p>
                             <div className="flex flex-wrap items-center justify-center gap-3">
                                 <Button href="/panduan" variant="primary" size="md" className="min-h-[44px]">

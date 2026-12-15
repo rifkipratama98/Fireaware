@@ -119,9 +119,6 @@ export default function EducationShow({
                                 <span className="text-[#4B5563] font-medium">
                                     {formattedDateTime}
                                 </span>
-                                <span className="text-[#4B5563] font-medium">
-                                    • {article.reading_time_minutes} menit baca
-                                </span>
                             </div>
 
                             <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1E242B] tracking-tight leading-tight mb-4">
@@ -135,7 +132,7 @@ export default function EducationShow({
                                 </span>
                                 {(article.source_name || article.source_url) && (
                                     <span className="inline-flex flex-wrap items-center gap-1.5">
-                                        <span>Sumber Terpercaya:</span>
+                                        <span>Sumber Rujukan:</span>
                                         <strong className="text-[#1E242B] font-semibold">
                                             {article.source_name || 'Instansi / Rujukan Resmi'}
                                         </strong>
@@ -207,7 +204,7 @@ export default function EducationShow({
                         {showSummary && (
                             <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] border-l-4 border-l-[#1B4332]">
                                 <p className="text-xs font-bold uppercase tracking-wider text-[#1B4332] mb-1.5">
-                                    Inti Pembahasan
+                                    Ringkasan Singkat
                                 </p>
                                 <p className="text-base text-[#1E242B] font-medium leading-relaxed max-w-prose text-pretty break-words">
                                     {article.summary}
@@ -228,7 +225,7 @@ export default function EducationShow({
                         {relatedArticles && relatedArticles.length > 0 && (
                             <section aria-labelledby="related-heading" className="pt-6 border-t border-[#D1D5DB]">
                                 <h2 id="related-heading" className="font-display text-lg font-bold text-[#1E242B] mb-4">
-                                    Modul Edukasi Terkait
+                                    Bacaan Terkait
                                 </h2>
 
                                 <div className="space-y-3">
@@ -242,9 +239,6 @@ export default function EducationShow({
                                                 <div className="flex flex-wrap items-center gap-2 text-xs mb-0.5">
                                                     <span className="font-semibold text-[#166534]">
                                                         {item.category_label}
-                                                    </span>
-                                                    <span className="text-[#4B5563]">
-                                                        • {item.reading_time_minutes} mnt baca
                                                     </span>
                                                 </div>
                                                 <span className="text-sm font-bold text-[#1E242B] group-hover:underline">
@@ -296,7 +290,7 @@ export default function EducationShow({
                         <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] border-l-4 border-l-[#1B4332] space-y-3">
                             <div>
                                 <span className="text-xs font-bold uppercase tracking-wider text-[#1B4332] block mb-1">
-                                    Sumber Rujukan Terpercaya
+                                    Sumber Rujukan
                                 </span>
                                 <p className="text-sm sm:text-base font-bold text-[#1E242B] leading-snug">
                                     {article.source_name || 'Tim Riset Ekologi FireAware'}
@@ -323,10 +317,10 @@ export default function EducationShow({
                         {/* Langkah Lanjutan */}
                         <div className="p-5 rounded-2xl bg-white border border-[#D1D5DB] space-y-3">
                             <p className="text-xs font-bold uppercase tracking-wider text-[#4B5563]">
-                                Terapkan &amp; Pantau
+                                Langkah Selanjutnya
                             </p>
                             <p className="text-xs text-[#374151] leading-relaxed">
-                                Pelajari langkah praktis kesiapsiagaan keluarga atau cek sebaran titik panas terkini di wilayah Anda.
+                                Baca panduan keselamatan keluarga atau cek sebaran titik panas terbaru di daerah Anda.
                             </p>
                             <div className="flex flex-col gap-2">
                                 <Link

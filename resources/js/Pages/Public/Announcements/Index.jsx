@@ -186,7 +186,7 @@ export default function AnnouncementsIndex({
                                     Peringatan Dini Karhutla
                                 </h1>
                                 <p className="text-sm sm:text-base text-[#374151] leading-relaxed max-w-prose text-pretty">
-                                    Rilis status siaga kebakaran hutan, lahan, dan kabut asap dari BPBD, BMKG, serta instansi kebencanaan daerah.
+                                    Informasi status siaga kebakaran hutan, lahan, dan kabut asap dari BPBD, BMKG, serta pemerintah daerah.
                                 </p>
                             </div>
 
@@ -366,7 +366,7 @@ export default function AnnouncementsIndex({
 
                                 {featuredActionHint && (
                                     <p className="text-xs sm:text-sm text-[#1E242B] bg-[#F8F9FA] border border-[#E5E7EB] rounded-lg px-4 py-3 mb-5 max-w-prose leading-relaxed">
-                                        <strong>Anjuran warga:</strong> {featuredActionHint}
+                                        <strong>Anjuran untuk warga:</strong> {featuredActionHint}
                                     </p>
                                 )}
 
@@ -430,7 +430,7 @@ export default function AnnouncementsIndex({
                             </div>
                         ) : visibleItems.length === 0 && showFeaturedBanner ? (
                             <div className="bg-white rounded-xl border border-[#D1D5DB] px-5 py-4 text-xs sm:text-sm text-[#374151]">
-                                Seluruh rilis aktif saat ini sudah ditampilkan pada blok <strong>Peringatan Utama</strong> di atas.
+                                Semua pengumuman aktif saat ini sudah tampil pada bagian <strong>Peringatan Utama</strong> di atas.
                             </div>
                         ) : (
                             <div className="bg-white rounded-xl border border-[#D1D5DB] divide-y divide-[#E5E7EB]">

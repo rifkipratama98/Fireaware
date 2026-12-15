@@ -127,7 +127,7 @@ function HotspotFilterFields({
 
             <fieldset>
                 <legend className="block text-xs font-bold text-[#1E242B] mb-1.5">
-                    Preset Rentang Waktu Deteksi
+                    Rentang Waktu Pantauan
                 </legend>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {[
@@ -204,7 +204,7 @@ function HotspotFilterFields({
                     htmlFor={`${idPrefix}-confidence`}
                     className="block text-xs font-bold text-[#1E242B] mb-1.5"
                 >
-                    Tingkat Keyakinan Satelit
+                    Tingkat Kepercayaan Satelit
                 </label>
                 <select
                     id={`${idPrefix}-confidence`}
@@ -213,7 +213,7 @@ function HotspotFilterFields({
                     onChange={(e) => onConfidenceChange(e.target.value)}
                     className="w-full min-h-[44px] text-base lg:text-xs font-medium text-[#1E242B] bg-white border border-[#767676] rounded-lg px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E242B] cursor-pointer"
                 >
-                    <option value="all">Semua Ambang Batas (0-100%)</option>
+                    <option value="all">Semua Tingkat (0-100%)</option>
                     <option value="high">Tinggi (&gt;= 80%)</option>
                     <option value="nominal">Sedang (60-79%)</option>
                     <option value="low">Rendah (&lt; 60%)</option>
@@ -710,7 +710,7 @@ export default function HotspotMap({
                             </h1>
 
                             <p className="mt-1.5 text-xs sm:text-sm text-[#374151] max-w-3xl leading-relaxed">
-                                Pemantauan spasial terpadu anomali termal satelit NASA FIRMS (VIIRS/MODIS) dan jaringan stasiun resmi ISPU Net KLHK di seluruh wilayah Indonesia.
+                                Peta sebaran titik panas satelit NASA FIRMS (VIIRS/MODIS) dan stasiun kualitas udara resmi ISPU Net KLHK di seluruh Indonesia.
                             </p>
                         </div>
 
@@ -740,7 +740,7 @@ export default function HotspotMap({
                                 className="lg:hidden inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-lg bg-[#C2410C] text-white font-bold text-xs hover:bg-[#9A3412] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B]"
                             >
                                 <Sliders className="w-4 h-4" aria-hidden="true" />
-                                <span>Filter Parameter</span>
+                                <span>Filter Peta</span>
                             </button>
                         </div>
                     </div>
@@ -908,7 +908,7 @@ export default function HotspotMap({
                                 <div className="flex items-center gap-1.5">
                                     <Shield className="w-3.5 h-3.5 text-[#116A5F]" aria-hidden="true" />
                                     <span>
-                                        {meta.attribution || 'Telemetri NASA FIRMS NRT & ISPU Net KLHK diproyeksikan dengan datum WGS 84 (EPSG:4326).'}
+                                        {meta.attribution || 'Data satelit NASA FIRMS NRT & ISPU Net KLHK memakai koordinat peta WGS 84.'}
                                     </span>
                                 </div>
                                 <span className="font-mono text-[11px] text-[#525866]">Peta Nasional Indonesia</span>
@@ -966,7 +966,7 @@ export default function HotspotMap({
                                     <div className="flex items-center gap-2">
                                         <MapPin className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
                                         <h2 className="text-sm font-bold text-[#1E242B] font-display">
-                                            Telemetri Titik Panas
+                                            Detail Titik Panas
                                         </h2>
                                     </div>
                                     {selectedHotspot && (
@@ -1009,7 +1009,7 @@ export default function HotspotMap({
                                             <>
                                                 <Crosshair className="w-7 h-7 text-[#525866] mb-2" aria-hidden="true" />
                                                 <p className="text-xs font-medium max-w-[220px] leading-relaxed">
-                                                    Pilih salah satu penanda titik panas pada peta untuk membaca koordinat, sensor, dan daya termal (FRP).
+                                                    Klik salah satu titik panas di peta untuk melihat koordinat, sensor satelit, dan intensitas panasnya (FRP).
                                                 </p>
                                             </>
                                         )}
@@ -1043,7 +1043,7 @@ export default function HotspotMap({
                             <div className="flex items-center gap-2">
                                 <Sliders className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
                                 <h2 id="mobile-filter-heading" className="font-bold text-base font-display text-[#1E242B]">
-                                    Filter Parameter Wilayah
+                                    Filter Wilayah &amp; Waktu
                                 </h2>
                             </div>
                             <button
@@ -1106,7 +1106,7 @@ export default function HotspotMap({
                             <div className="flex items-center gap-2">
                                 <MapPin className="w-4 h-4 text-[#B93F14]" aria-hidden="true" />
                                 <h2 id="mobile-detail-heading" className="font-bold text-base font-display text-[#1E242B]">
-                                    Telemetri Titik Panas
+                                    Detail Titik Panas
                                 </h2>
                             </div>
                             <button
