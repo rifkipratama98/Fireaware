@@ -1,9 +1,9 @@
 {{-- Kotak Pedoman Redaksi / Editor Safety Rules --}}
-<div class="alert alert-info border-info border-opacity-25 bg-soft p-3 mb-4 rounded-3">
+<div class="alert alert-info p-3 mb-4 rounded-3">
     <div class="d-flex gap-2">
-        <i class="bi bi-shield-check text-primary fs-5 mt-1"></i>
+        <i class="bi bi-shield-check text-info fs-5 mt-1" aria-hidden="true"></i>
         <div class="small">
-            <strong class="d-block text-primary-dark mb-1">Pedoman Redaksi Panduan Keselamatan FireAware:</strong>
+            <strong class="d-block text-dark mb-1">Pedoman Redaksi Panduan Keselamatan FireAware:</strong>
             <ul class="mb-0 ps-3 text-secondary-soft">
                 <li><strong>Wajib Berdasar Rujukan:</strong> Setiap panduan wajib mencantumkan sumber rujukan resmi/kredibel (mis. Kemenkes, BMKG, KLHK SIPONGI, BNPB, WHO). Jangan membuat konten tanpa rujukan.</li>
                 <li><strong>Larangan Tindakan Berbahaya:</strong> Jangan menyarankan masyarakat mendekati api atau mencoba memadamkan kebakaran lahan secara mandiri. Utamakan evakuasi diri dan pelaporan ke nomor darurat (112, BPBD, atau Manggala Agni).</li>

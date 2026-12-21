@@ -24,7 +24,7 @@
         <div class="col-sm-4">
             <div class="stat-card p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary">
+                    <span class="stat-icon stat-icon-pine" aria-hidden="true">
                         <i class="bi bi-book"></i>
                     </span>
                     <div>
@@ -37,7 +37,7 @@
         <div class="col-sm-4">
             <div class="stat-card p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-success">
+                    <span class="stat-icon stat-icon-aman" aria-hidden="true">
                         <i class="bi bi-check-circle"></i>
                     </span>
                     <div>
@@ -50,7 +50,7 @@
         <div class="col-sm-4">
             <div class="stat-card p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-warning">
+                    <span class="stat-icon stat-icon-waspada" aria-hidden="true">
                         <i class="bi bi-pencil-square"></i>
                     </span>
                     <div>
@@ -81,7 +81,7 @@
             </div>
 
             <div class="col-md-3">
-                <select name="kategori" class="form-select" style="min-height: 44px;" aria-label="Filter kategori edukasi" onchange="this.form.submit()">
+                <select name="kategori" class="form-select" style="min-height: 44px;" aria-label="Filter kategori edukasi">
                     <option value="">Semua Kategori</option>
                     @foreach ($categories as $slug => $meta)
                         <option value="{{ $slug }}" {{ $filterCategory === $slug ? 'selected' : '' }}>
@@ -92,7 +92,7 @@
             </div>
 
             <div class="col-md-3">
-                <select name="status" class="form-select" style="min-height: 44px;" aria-label="Filter status edukasi" onchange="this.form.submit()">
+                <select name="status" class="form-select" style="min-height: 44px;" aria-label="Filter status edukasi">
                     <option value="">Semua Status</option>
                     <option value="published" {{ $filterStatus === 'published' ? 'selected' : '' }}>Published</option>
                     <option value="draft" {{ $filterStatus === 'draft' ? 'selected' : '' }}>Draft</option>
@@ -114,12 +114,12 @@
     <div class="panel overflow-hidden">
         <div class="px-3 py-3 border-bottom border-soft d-flex align-items-center justify-content-between gap-2">
             <h2 id="education-table-heading" class="h6 fw-bold mb-0 text-dark">Daftar Artikel Edukasi Karhutla</h2>
-            <span class="badge bg-mist text-primary border border-soft">{{ $articles->total() }} Artikel</span>
+            <span class="badge bg-soft text-dark border border-soft">{{ $articles->total() }} Artikel</span>
         </div>
         @if ($articles->isNotEmpty())
             <div tabindex="0" role="region" aria-labelledby="education-table-heading" class="table-responsive">
                 <table class="table align-middle mb-0">
-                    <thead class="bg-soft">
+                    <thead>
                         <tr>
                             <th scope="col" style="width: 80px;" class="ps-3 text-center">Visual</th>
                             <th scope="col" style="min-width: 280px;">Judul &amp; Penulis</th>

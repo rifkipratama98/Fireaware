@@ -5,13 +5,13 @@
 
 @section('content')
     @if ($isSuperAdmin ?? true)
-        {{-- Hero Status Bar: Pusat Komando Nasional --}}
+        {{-- Hero Status Bar: Pusat Komando Nasional (Charcoal Ash + Burnt Orange) --}}
         <section class="command-hero-national mb-4" aria-labelledby="dashboard-hero-title">
             <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-3">
                 <div class="min-w-0">
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <span class="command-status-pill">
-                            <span class="pulse-indicator" aria-hidden="true"></span>
+                        <span class="command-status-pill is-accent">
+                            <i class="bi bi-broadcast" aria-hidden="true"></i>
                             <span>Pusat Komando Nasional</span>
                         </span>
                         <span class="command-status-pill">
@@ -20,8 +20,8 @@
                         </span>
                     </div>
                     <h1 id="dashboard-hero-title" class="h3 mb-1 fw-bold text-white">Dashboard Pengelola</h1>
-                    <p class="mb-0 small" style="color: #E7EFE7;">
-                        Ringkasan publikasi konten nasional, distribusi titik panas Indonesia, dan kesehatan telemetri sumber data.
+                    <p class="mb-0 small" style="color: rgba(248, 249, 250, 0.85);">
+                        Ringkasan pemantauan nasional, distribusi titik panas Indonesia, publikasi konten, dan status telemetri API.
                     </p>
                 </div>
 
@@ -30,7 +30,7 @@
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>
                         <span>Portal Publik</span>
                     </a>
-                    <a href="{{ route('admin.users.create') }}" class="btn btn-light text-dark fw-semibold btn-touch px-3 rounded-3">
+                    <a href="{{ route('admin.users.create') }}" class="btn btn-primary btn-touch px-3 rounded-3 fw-semibold">
                         <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>
                         <span>Tambah Akun Admin</span>
                     </a>
@@ -44,10 +44,10 @@
                         $isConfigured = $src['is_configured'] ?? ($src['connection_status'] === 'Terkonfigurasi');
                         $lastLog = $src['last_log'] ?? null;
                         $hasErr = $lastLog && in_array($lastLog->status, [\App\Models\SyncLog::STATUS_FAILED, \App\Models\SyncLog::STATUS_TIMEOUT]);
-                        $dotClass = ! $isConfigured ? 'bg-secondary' : ($hasErr ? 'bg-danger' : 'bg-success');
+                        $dotColor = ! $isConfigured ? '#94A3B8' : ($hasErr ? '#E63946' : '#2A9D8F');
                     @endphp
                     <a href="{{ route('admin.integrations.index', ['sumber' => $src['key']]) }}" class="command-status-pill text-decoration-none">
-                        <span class="rounded-circle d-inline-block {{ $dotClass }}" style="width: 8px; height: 8px;" aria-hidden="true"></span>
+                        <span class="rounded-circle d-inline-block" style="width: 8px; height: 8px; background-color: {{ $dotColor }};" aria-hidden="true"></span>
                         <span>{{ $src['name'] }}:</span>
                         <span class="fw-bold">{{ $src['sync_status'] ?? 'Siap' }}</span>
                     </a>
@@ -55,19 +55,19 @@
             </div>
         </section>
 
-        {{-- KPI Baris 1: Fokus Operasional Nasional & Tata Kelola --}}
-        <div class="row g-3 mb-3">
+        {{-- KPI Baris Utama (Maksimal 4 Kartu Paling Penting) --}}
+        <div class="row g-3 mb-4">
             <div class="col-sm-6 col-xl-3">
                 <a href="{{ route('admin.regions.index') }}" class="dash-stat-link h-100">
                     <div class="stat-card p-3 h-100">
                         <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-danger bg-opacity-10 text-danger" aria-hidden="true"><i class="bi bi-fire"></i></span>
+                            <span class="stat-icon stat-icon-darurat" aria-hidden="true"><i class="bi bi-fire"></i></span>
                             <div>
                                 <div class="stat-value text-danger">{{ number_format($regionStats['hotspots']['recent']) }}</div>
                                 <div class="stat-label">Hotspot (7 Hari Nasional)</div>
                             </div>
                         </div>
-                        <div class="stat-sub mt-2 text-muted small">Arsip total: {{ number_format($regionStats['hotspots']['total']) }} titik</div>
+                        <div class="stat-sub mt-2 small">Arsip total: {{ number_format($regionStats['hotspots']['total']) }} titik</div>
                     </div>
                 </a>
             </div>
@@ -76,13 +76,13 @@
                 <a href="{{ route('admin.announcements.index') }}" class="dash-stat-link h-100">
                     <div class="stat-card p-3 h-100">
                         <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-mist text-primary" aria-hidden="true"><i class="bi bi-megaphone"></i></span>
+                            <span class="stat-icon stat-icon-ember" aria-hidden="true"><i class="bi bi-megaphone"></i></span>
                             <div>
                                 <div class="stat-value">{{ $contentStats['announcements']['active'] }}</div>
                                 <div class="stat-label">Pengumuman Aktif</div>
                             </div>
                         </div>
-                        <div class="stat-sub mt-2 small {{ $contentStats['announcements']['draft'] > 0 ? 'text-warning fw-medium' : 'text-muted' }}">
+                        <div class="stat-sub mt-2 small {{ $contentStats['announcements']['draft'] > 0 ? 'text-warning fw-medium' : '' }}">
                             {{ $contentStats['announcements']['draft'] > 0 ? $contentStats['announcements']['draft'] . ' draf menunggu terbit' : 'Seluruh siaran terkini aktif' }}
                         </div>
                     </div>
@@ -93,13 +93,13 @@
                 <a href="{{ route('admin.integrations.index') }}" class="dash-stat-link h-100">
                     <div class="stat-card p-3 h-100">
                         <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-mist text-primary" aria-hidden="true"><i class="bi bi-wind"></i></span>
+                            <span class="stat-icon stat-icon-aman" aria-hidden="true"><i class="bi bi-wind"></i></span>
                             <div>
                                 <div class="stat-value">{{ $regionStats['stations'] }}</div>
                                 <div class="stat-label">Stasiun Sensor Aktif</div>
                             </div>
                         </div>
-                        <div class="stat-sub mt-2 text-muted small">Pemantauan ISPU &amp; PM2.5 nasional</div>
+                        <div class="stat-sub mt-2 small">Pemantauan ISPU &amp; PM2.5 nasional</div>
                     </div>
                 </a>
             </div>
@@ -108,61 +108,14 @@
                 <a href="{{ route('admin.users.index') }}" class="dash-stat-link h-100">
                     <div class="stat-card p-3 h-100">
                         <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-mist text-primary" aria-hidden="true"><i class="bi bi-people"></i></span>
+                            <span class="stat-icon stat-icon-neutral" aria-hidden="true"><i class="bi bi-people"></i></span>
                             <div>
                                 <div class="stat-value">{{ $adminStats['total'] ?? 0 }}</div>
                                 <div class="stat-label">Akun Pengelola Admin</div>
                             </div>
                         </div>
-                        <div class="stat-sub mt-2 text-muted small">
+                        <div class="stat-sub mt-2 small">
                             {{ $adminStats['super_admin'] ?? 0 }} Super Admin &bull; {{ $adminStats['regional_admin'] ?? 0 }} Wilayah
-                        </div>
-                    </div>
-                </a>
-            </div>
-        </div>
-
-        {{-- KPI Baris 2: Konten Publikasi Nasional --}}
-        <div class="row g-3 mb-4">
-            <div class="col-md-6">
-                <a href="{{ route('admin.guides.index') }}" class="dash-stat-link h-100">
-                    <div class="stat-card p-3 h-100 d-flex flex-wrap align-items-center justify-content-between gap-3">
-                        <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-mist text-primary" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
-                            <div>
-                                <div class="stat-value">{{ $contentStats['guides']['published'] }}</div>
-                                <div class="stat-label">Panduan Published</div>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            @if ($contentStats['guides']['draft'] > 0)
-                                <span class="badge badge-soft-draft px-2 py-1">{{ $contentStats['guides']['draft'] }} draf</span>
-                            @else
-                                <span class="badge badge-soft-active px-2 py-1">Semua Terbit</span>
-                            @endif
-                            <i class="bi bi-chevron-right text-secondary" aria-hidden="true"></i>
-                        </div>
-                    </div>
-                </a>
-            </div>
-
-            <div class="col-md-6">
-                <a href="{{ route('admin.education.index') }}" class="dash-stat-link h-100">
-                    <div class="stat-card p-3 h-100 d-flex flex-wrap align-items-center justify-content-between gap-3">
-                        <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-mist text-primary" aria-hidden="true"><i class="bi bi-mortarboard"></i></span>
-                            <div>
-                                <div class="stat-value">{{ $contentStats['education']['published'] }}</div>
-                                <div class="stat-label">Artikel Edukasi</div>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            @if ($contentStats['education']['draft'] > 0)
-                                <span class="badge badge-soft-draft px-2 py-1">{{ $contentStats['education']['draft'] }} draf</span>
-                            @else
-                                <span class="badge badge-soft-active px-2 py-1">Semua Terbit</span>
-                            @endif
-                            <i class="bi bi-chevron-right text-secondary" aria-hidden="true"></i>
                         </div>
                     </div>
                 </a>
@@ -178,8 +131,8 @@
                             <h2 class="h6 fw-bold mb-0 text-dark">Tren Titik Panas (7 Hari Terakhir)</h2>
                             <span class="small text-secondary">Aktivitas deteksi satelit NASA FIRMS &amp; BMKG di seluruh Indonesia</span>
                         </div>
-                        <span class="badge bg-mist text-primary border border-soft px-2 py-1 small">
-                            <i class="bi bi-database-check me-1" aria-hidden="true"></i>Basis Data Aktual
+                        <span class="badge bg-soft text-dark border border-soft px-2 py-1 small">
+                            <i class="bi bi-database-check me-1 text-primary" aria-hidden="true"></i>Basis Data Aktual
                         </span>
                     </div>
                     <div style="height: 270px; position: relative;">
@@ -193,7 +146,7 @@
                     <div>
                         <div class="d-flex align-items-center justify-content-between mb-3">
                             <h2 class="h6 fw-bold mb-0 text-dark">Peringkat Provinsi Hotspot</h2>
-                            <span class="badge bg-light text-secondary border border-soft small">7 Hari</span>
+                            <span class="badge bg-soft text-secondary border border-soft small">7 Hari</span>
                         </div>
 
                         <ul class="list-group list-group-flush small mb-3">
@@ -208,24 +161,24 @@
                         </ul>
 
                         @if ($provinceHotspots->isNotEmpty())
-                            <div class="border-top pt-2">
+                            <div class="border-top border-soft pt-2">
                                 <div class="text-secondary small fw-semibold mb-2">Sebaran Hotspot per Wilayah:</div>
                                 <div class="admin-top-provinces-scroll">
                                     @foreach ($provinceHotspots as $prov)
                                         <div class="mb-2">
                                             <div class="d-flex justify-content-between small mb-1 gap-2">
                                                 <span class="text-dark text-truncate">{{ $prov->name }}</span>
-                                                <span class="fw-semibold flex-shrink-0 {{ $prov->hotspots_count > 0 ? 'text-danger' : 'text-muted' }}">
+                                                <span class="fw-semibold flex-shrink-0 {{ $prov->hotspots_count > 0 ? 'text-danger' : 'text-secondary' }}">
                                                     {{ number_format($prov->hotspots_count) }} titik
                                                 </span>
                                             </div>
-                                            <div class="progress" style="height: 4px;">
+                                            <div class="progress bg-soft" style="height: 5px;">
                                                 @php
                                                     $pct = $regionStats['hotspots']['recent'] > 0
                                                         ? min(100, round(($prov->hotspots_count / $regionStats['hotspots']['recent']) * 100))
                                                         : 0;
                                                 @endphp
-                                                <div class="progress-bar bg-danger" role="progressbar" style="width: {{ $pct }}%" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                                <div class="progress-bar" role="progressbar" style="width: {{ $pct }}%; background-color: #E05A2B;" aria-label="{{ $prov->name }}: {{ number_format($prov->hotspots_count) }} titik" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100"></div>
                                             </div>
                                         </div>
                                     @endforeach
@@ -233,12 +186,65 @@
                             </div>
                         @endif
                     </div>
-                    <div class="pt-3 border-top mt-3">
+                    <div class="pt-3 border-top border-soft mt-3">
                         <a href="{{ route('admin.regions.index') }}" class="btn btn-outline-primary btn-touch w-100 d-flex align-items-center justify-content-center gap-1 rounded-3">
                             <span>Lihat Distribusi Wilayah Lengkap</span>
-                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
                         </a>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Ringkasan Sekunder: Publikasi Konten Edukasi & Panduan --}}
+        <div class="panel p-3 p-md-4 mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <h2 class="h6 fw-bold mb-0 text-dark">Publikasi Konten Nasional</h2>
+                    <span class="small text-secondary">Status materi keselamatan dan literasi yang tayang di portal publik</span>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <a href="{{ route('admin.guides.index') }}" class="d-flex align-items-center justify-content-between gap-3 p-3 rounded-3 bg-soft border border-soft text-decoration-none text-dark">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="d-grid place-items-center rounded-3 bg-white border border-soft text-primary" style="width: 2.5rem; height: 2.5rem; display: grid; place-items: center;" aria-hidden="true">
+                                <i class="bi bi-shield-check fs-5"></i>
+                            </span>
+                            <div>
+                                <div class="fw-bold text-dark">Panduan Published: {{ $contentStats['guides']['published'] }}</div>
+                                <div class="small text-secondary">Prosedur keselamatan masyarakat</div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            @if ($contentStats['guides']['draft'] > 0)
+                                <span class="badge badge-soft-draft px-2 py-1">{{ $contentStats['guides']['draft'] }} draf</span>
+                            @else
+                                <span class="badge badge-soft-active px-2 py-1">Semua Terbit</span>
+                            @endif
+                            <i class="bi bi-chevron-right text-secondary" aria-hidden="true"></i>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6">
+                    <a href="{{ route('admin.education.index') }}" class="d-flex align-items-center justify-content-between gap-3 p-3 rounded-3 bg-soft border border-soft text-decoration-none text-dark">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="d-grid place-items-center rounded-3 bg-white border border-soft text-info" style="width: 2.5rem; height: 2.5rem; display: grid; place-items: center;" aria-hidden="true">
+                                <i class="bi bi-mortarboard fs-5"></i>
+                            </span>
+                            <div>
+                                <div class="fw-bold text-dark">Artikel Edukasi: {{ $contentStats['education']['published'] }}</div>
+                                <div class="small text-secondary">Literasi sains &amp; pencegahan karhutla</div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            @if ($contentStats['education']['draft'] > 0)
+                                <span class="badge badge-soft-draft px-2 py-1">{{ $contentStats['education']['draft'] }} draf</span>
+                            @else
+                                <span class="badge badge-soft-active px-2 py-1">Semua Terbit</span>
+                            @endif
+                            <i class="bi bi-chevron-right text-secondary" aria-hidden="true"></i>
+                        </div>
+                    </a>
                 </div>
             </div>
         </div>
@@ -286,19 +292,16 @@
             @include('admin.partials.dashboard-sync-table')
         </div>
     @else
-        {{-- Hero Status Bar: Posko Operasional Provinsi --}}
+        {{-- Hero Status Bar: Posko Wilayah (Deep Pine) --}}
         <section class="command-hero-regional mb-4" aria-labelledby="regional-hero-title">
             <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-3">
                 <div class="min-w-0">
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <span class="badge bg-mist text-primary border border-soft px-2 py-1 fw-semibold">
-                            <i class="bi bi-shield-fill-check me-1" aria-hidden="true"></i>Posko Operasional Provinsi
+                        <span class="badge badge-role-regional px-2 py-1">
+                            <i class="bi bi-geo-alt-fill me-1" aria-hidden="true"></i>Posko Wilayah {{ $assignedProvince?->name ?? 'Provinsi' }}
                         </span>
-                        <span class="badge bg-primary text-white px-2 py-1 fw-semibold">
-                            <i class="bi bi-geo-alt-fill me-1" aria-hidden="true"></i>Wilayah: {{ $assignedProvince?->name ?? 'Provinsi' }}
-                        </span>
-                        <span class="badge bg-light text-dark border border-soft px-2 py-1 fw-bold">
-                            {{ $assignedProvince?->code ?? 'PROV' }}
+                        <span class="badge bg-soft text-dark border border-soft px-2 py-1 fw-bold">
+                            Wilayah: {{ $assignedProvince?->name ?? 'Provinsi' }} ({{ $assignedProvince?->code ?? 'PROV' }})
                         </span>
                     </div>
                     <h1 id="regional-hero-title" class="h3 mb-1 fw-bold text-dark">Dashboard Pengelola</h1>
@@ -306,7 +309,7 @@
                         Pemantauan titik panas, kualitas udara, koordinat posko, dan pengumuman resmi untuk {{ $assignedProvince?->name ?? 'Provinsi Anda' }}.
                         @if ($assignedProvince?->center_lat && $assignedProvince?->center_lng)
                             <span class="d-inline-block ms-sm-2 text-dark fw-medium">
-                                <i class="bi bi-crosshair me-1 text-primary" aria-hidden="true"></i>Titik Pusat: {{ $assignedProvince->center_lat }}, {{ $assignedProvince->center_lng }}
+                                <i class="bi bi-crosshair me-1 text-info" aria-hidden="true"></i>Titik Pusat: {{ $assignedProvince->center_lat }}, {{ $assignedProvince->center_lng }}
                             </span>
                         @endif
                     </p>
@@ -317,7 +320,7 @@
                         <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
                         <span>Terbitkan Pengumuman Wilayah</span>
                     </a>
-                    <a href="{{ route('admin.regions.index') }}" class="btn btn-outline-primary btn-touch px-3 rounded-3">
+                    <a href="{{ route('admin.regions.index') }}" class="btn btn-outline-pine btn-touch px-3 rounded-3">
                         <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>
                         <span>Perbarui Koordinat Wilayah</span>
                     </a>
@@ -325,19 +328,19 @@
             </div>
         </section>
 
-        {{-- Baris KPI Provinsi --}}
+        {{-- Baris KPI Provinsi (Maksimal 4 Kartu) --}}
         <div class="row g-3 mb-4">
             <div class="col-sm-6 col-lg-3">
                 <a href="{{ route('admin.regions.index') }}" class="dash-stat-link h-100">
                     <div class="stat-card p-3 h-100">
                         <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-danger bg-opacity-10 text-danger" aria-hidden="true"><i class="bi bi-fire"></i></span>
+                            <span class="stat-icon stat-icon-darurat" aria-hidden="true"><i class="bi bi-fire"></i></span>
                             <div>
                                 <div class="stat-value text-danger">{{ number_format($regionStats['hotspots']['recent']) }}</div>
                                 <div class="stat-label">Hotspot 7 Hari Provinsi</div>
                             </div>
                         </div>
-                        <div class="stat-sub mt-2 text-muted small">Arsip wilayah: {{ number_format($regionStats['hotspots']['total']) }} titik</div>
+                        <div class="stat-sub mt-2 small">Arsip wilayah: {{ number_format($regionStats['hotspots']['total']) }} titik</div>
                     </div>
                 </a>
             </div>
@@ -346,13 +349,13 @@
                 <a href="{{ route('admin.announcements.index') }}" class="dash-stat-link h-100">
                     <div class="stat-card p-3 h-100">
                         <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-mist text-primary" aria-hidden="true"><i class="bi bi-megaphone"></i></span>
+                            <span class="stat-icon stat-icon-ember" aria-hidden="true"><i class="bi bi-megaphone"></i></span>
                             <div>
                                 <div class="stat-value">{{ $contentStats['announcements']['active'] }}</div>
                                 <div class="stat-label">Pengumuman Aktif</div>
                             </div>
                         </div>
-                        <div class="stat-sub mt-2 small {{ $contentStats['announcements']['draft'] > 0 ? 'text-warning fw-medium' : 'text-muted' }}">
+                        <div class="stat-sub mt-2 small {{ $contentStats['announcements']['draft'] > 0 ? 'text-warning fw-medium' : '' }}">
                             {{ $contentStats['announcements']['draft'] > 0 ? $contentStats['announcements']['draft'] . ' draf wilayah' : 'Publikasi wilayah mutakhir' }}
                         </div>
                     </div>
@@ -363,13 +366,13 @@
                 <a href="{{ route('admin.regions.index') }}" class="dash-stat-link h-100">
                     <div class="stat-card p-3 h-100">
                         <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-mist text-primary" aria-hidden="true"><i class="bi bi-wind"></i></span>
+                            <span class="stat-icon stat-icon-aman" aria-hidden="true"><i class="bi bi-wind"></i></span>
                             <div>
                                 <div class="stat-value">{{ $regionStats['stations'] }}</div>
                                 <div class="stat-label">Stasiun Sensor Aktif</div>
                             </div>
                         </div>
-                        <div class="stat-sub mt-2 text-muted small">Pemantauan ISPU &amp; PM2.5 provinsi</div>
+                        <div class="stat-sub mt-2 small">Pemantauan ISPU &amp; PM2.5 provinsi</div>
                     </div>
                 </a>
             </div>
@@ -381,13 +384,13 @@
                             $hasCenter = ! empty($assignedProvince?->center_lat) && ! empty($assignedProvince?->center_lng);
                         @endphp
                         <div class="d-flex align-items-center gap-3">
-                            <span class="stat-icon bg-mist text-primary" aria-hidden="true"><i class="bi bi-crosshair"></i></span>
+                            <span class="stat-icon stat-icon-pine" aria-hidden="true"><i class="bi bi-crosshair"></i></span>
                             <div>
                                 <div class="stat-value fs-5">{{ $hasCenter ? 'Terkalibrasi' : 'Perlu Atur' }}</div>
                                 <div class="stat-label">Status Koordinat Wilayah</div>
                             </div>
                         </div>
-                        <div class="stat-sub mt-2 text-muted small">
+                        <div class="stat-sub mt-2 small">
                             {{ $hasCenter ? $assignedProvince->center_lat . ', ' . $assignedProvince->center_lng : 'Belum diatur pada peta posko' }}
                         </div>
                     </div>
@@ -404,7 +407,7 @@
                             <h2 class="h6 fw-bold mb-0 text-dark">Tren Titik Panas (7 Hari Terakhir)</h2>
                             <span class="small text-secondary">Deteksi satelit NASA FIRMS &amp; BMKG di {{ $assignedProvince?->name ?? 'Provinsi Anda' }}</span>
                         </div>
-                        <span class="badge bg-mist text-primary border border-soft px-2 py-1 small">
+                        <span class="badge badge-role-regional px-2 py-1 small">
                             <i class="bi bi-database-check me-1" aria-hidden="true"></i>Data Wilayah
                         </span>
                     </div>
@@ -458,10 +461,10 @@
                         </div>
                     </div>
 
-                    <div class="pt-3 border-top mt-3 d-flex flex-column gap-2">
+                    <div class="pt-3 border-top border-soft mt-3 d-flex flex-column gap-2">
                         @if ($assignedProvince?->slug)
                             <a href="{{ route('hotspot.map', ['provinsi' => $assignedProvince->slug]) }}" target="_blank" rel="noopener"
-                               class="btn btn-outline-primary btn-touch w-100 d-flex align-items-center justify-content-center gap-2 rounded-3">
+                               class="btn btn-outline-pine btn-touch w-100 d-flex align-items-center justify-content-center gap-2 rounded-3">
                                 <i class="bi bi-map" aria-hidden="true"></i>
                                 <span>Lihat Peta Publik {{ $assignedProvince->name }}</span>
                                 <i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i>
@@ -522,7 +525,7 @@
                             <h2 class="h6 fw-bold mb-0 text-dark">Riwayat Peringatan Dini Provinsi</h2>
                             <span class="small text-secondary">Catatan siaran peringatan otomatis untuk {{ $assignedProvince?->name ?? 'provinsi Anda' }}</span>
                         </div>
-                        <span class="badge bg-mist text-primary border border-soft small">Baca-Saja</span>
+                        <span class="badge bg-soft text-secondary border border-soft small">Baca-Saja</span>
                     </div>
 
                     <div class="list-group list-group-flush">
@@ -563,7 +566,7 @@
         if (typeof Chart === 'undefined') {
             const wrapper = ctx.parentElement;
             if (wrapper) {
-                wrapper.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center h-100 text-center text-secondary p-3 bg-light rounded-3 border border-soft"><i class="bi bi-bar-chart-line fs-3 mb-2" aria-hidden="true"></i><div class="small fw-semibold text-dark">Grafik tren tidak dapat dimuat</div><div class="small">Pustaka grafik tidak tersedia. Periksa koneksi internet lalu muat ulang halaman.</div></div>';
+                wrapper.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center h-100 text-center text-secondary p-3 bg-soft rounded-3 border border-soft"><i class="bi bi-bar-chart-line fs-3 mb-2" aria-hidden="true"></i><div class="small fw-semibold text-dark">Grafik tren tidak dapat dimuat</div><div class="small">Pustaka grafik tidak tersedia. Periksa koneksi internet lalu muat ulang halaman.</div></div>';
             }
             return;
         }
@@ -577,12 +580,12 @@
                 datasets: [{
                     label: 'Jumlah Titik Panas',
                     data: trendData.values,
-                    borderColor: '#214D3A',
-                    backgroundColor: 'rgba(33, 77, 58, 0.08)',
+                    borderColor: '#E05A2B',
+                    backgroundColor: 'rgba(224, 90, 43, 0.10)',
                     fill: true,
                     tension: 0.3,
-                    borderWidth: 2,
-                    pointBackgroundColor: '#214D3A',
+                    borderWidth: 2.5,
+                    pointBackgroundColor: '#C2410C',
                     pointRadius: 4,
                     pointHoverRadius: 6,
                 }]
@@ -593,7 +596,7 @@
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        backgroundColor: '#17392D',
+                        backgroundColor: '#1E242B',
                         padding: 10,
                         callbacks: {
                             label: (context) => `${context.parsed.y} titik panas`
@@ -607,7 +610,7 @@
                             precision: 0,
                             font: { size: 11, family: 'Inter' }
                         },
-                        grid: { color: 'rgba(0, 0, 0, 0.05)' }
+                        grid: { color: 'rgba(30, 36, 43, 0.06)' }
                     },
                     x: {
                         ticks: {

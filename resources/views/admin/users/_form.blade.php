@@ -126,7 +126,7 @@
                 <div class="d-flex flex-column gap-2">
                     @foreach ($roles as $roleKey => $meta)
                         <label for="role_{{ $roleKey }}"
-                               class="border rounded-3 p-3 d-block {{ $selectedRole === $roleKey ? 'border-primary bg-mist' : 'border-soft bg-white' }}"
+                               class="border rounded-3 p-3 d-block {{ $selectedRole === $roleKey ? 'border-primary bg-ember-soft' : 'border-soft bg-white' }}"
                                style="cursor: pointer;"
                                data-role-card="{{ $roleKey }}">
                             <div class="form-check mb-1">
@@ -209,7 +209,7 @@
             roleCards.forEach(function (card) {
                 const isCardActive = activeInput && card.getAttribute('data-role-card') === activeInput.value;
                 card.classList.toggle('border-primary', isCardActive);
-                card.classList.toggle('bg-mist', isCardActive);
+                card.classList.toggle('bg-ember-soft', isCardActive);
                 card.classList.toggle('border-soft', !isCardActive);
                 card.classList.toggle('bg-white', !isCardActive);
             });

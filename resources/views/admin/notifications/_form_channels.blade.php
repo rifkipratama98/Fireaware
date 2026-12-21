@@ -1,17 +1,16 @@
 <div class="panel p-4 h-100">
     <div class="d-flex align-items-center justify-content-between pb-2 border-bottom border-soft mb-3">
         <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-toggle2-on text-primary"></i>
+            <i class="bi bi-toggle2-on text-primary" aria-hidden="true"></i>
             <span>Sakelar Utama &amp; Kanal Pengiriman</span>
         </h2>
-        <span class="badge bg-mist text-primary border border-soft small">Grup 1</span>
     </div>
 
     {{-- Master Switch --}}
     <div id="masterSwitchCard" class="notify-switch-card mb-4 {{ old('is_enabled', $setting->is_enabled) ? 'is-active' : '' }}">
         <div class="d-flex align-items-center justify-content-between">
-            <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 cursor-pointer mb-0" for="is_enabled">
-                <i class="bi bi-power text-primary fs-5"></i>
+            <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 mb-0" for="is_enabled">
+                <i class="bi bi-power text-primary fs-5" aria-hidden="true"></i>
                 <span>Sakelar Master Notifikasi Sistem</span>
             </label>
             <div class="form-check form-switch m-0">
@@ -26,10 +25,10 @@
     <fieldset class="border-0 p-0 m-0 d-flex flex-column gap-3">
         <legend class="visually-hidden">Kanal Pengiriman Notifikasi</legend>
         {{-- Kanal 1: Browser (Masyarakat) --}}
-        <div class="p-3 rounded-3 border border-soft bg-light">
+        <div class="p-3 rounded-3 border border-soft bg-soft">
             <div class="d-flex align-items-center justify-content-between mb-1">
                 <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 mb-0" for="browser_enabled">
-                    <i class="bi bi-broadcast text-primary"></i>
+                    <i class="bi bi-broadcast text-primary" aria-hidden="true"></i>
                     <span>Siaran Peramban Web (Browser Notification API)</span>
                 </label>
                 <div class="form-check form-switch m-0">
@@ -42,10 +41,10 @@
         </div>
 
         {{-- Kanal 2: Email Posko --}}
-        <div class="p-3 rounded-3 border border-soft bg-light">
+        <div class="p-3 rounded-3 border border-soft bg-soft">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 mb-0" for="email_enabled">
-                    <i class="bi bi-envelope-at text-primary"></i>
+                    <i class="bi bi-envelope-at text-primary" aria-hidden="true"></i>
                     <span>Notifikasi Email Posko Operasi</span>
                 </label>
                 <div class="form-check form-switch m-0">
@@ -78,10 +77,10 @@
         </div>
 
         {{-- Kanal 3: Webhook Koordinasi --}}
-        <div class="p-3 rounded-3 border border-soft bg-light">
+        <div class="p-3 rounded-3 border border-soft bg-soft">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 mb-0" for="webhook_enabled">
-                    <i class="bi bi-hdd-network text-primary"></i>
+                    <i class="bi bi-hdd-network text-primary" aria-hidden="true"></i>
                     <span>Integrasi Webhook Eksternal (HTTP POST)</span>
                 </label>
                 <div class="form-check form-switch m-0">

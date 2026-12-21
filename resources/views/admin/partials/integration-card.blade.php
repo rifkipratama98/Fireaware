@@ -44,11 +44,11 @@
     $dataClass = $totalRec > 0 ? 'status-ok' : 'status-empty';
 @endphp
 
-<div class="stat-card p-3 p-md-4 h-100 d-flex flex-column shadow-sm">
+<div class="stat-card p-3 p-md-4 h-100 d-flex flex-column">
     {{-- Header Sumber Data & Status Badge Infrastruktur --}}
     <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
         <div class="d-flex align-items-center gap-2 min-w-0">
-            <span class="stat-icon bg-mist text-primary fs-5 flex-shrink-0" aria-hidden="true">
+            <span class="stat-icon stat-icon-ember fs-5 flex-shrink-0" aria-hidden="true">
                 <i class="bi {{ $src['icon'] }}"></i>
             </span>
             <div class="min-w-0">
@@ -57,7 +57,7 @@
             </div>
         </div>
         <span class="badge {{ $infraStatusClass }} px-2 py-1 small flex-shrink-0 d-inline-flex align-items-center gap-1" title="Kondisi Status Infrastruktur Data">
-            <i class="bi {{ $infraStatusIcon }}"></i>
+            <i class="bi {{ $infraStatusIcon }}" aria-hidden="true"></i>
             <span>{{ $infraStatusLabel }}</span>
         </span>
     </div>

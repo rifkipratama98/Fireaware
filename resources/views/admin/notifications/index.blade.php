@@ -4,11 +4,15 @@
 @section('page_title', 'Konfigurasi Notifikasi')
 
 @section('content')
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    @php
+        $showHistoryTab = request()->hasAny(['kanal', 'kategori', 'status', 'page']) || request('tab') === 'riwayat';
+    @endphp
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
         <div>
-            <h1 class="h4 mb-1 fw-semibold text-dark">Konfigurasi Notifikasi &amp; Peringatan Dini</h1>
-            <p class="text-secondary-soft mb-0">
-                Pengaturan sakelar kanal, kriteria informasi layak beritahu, wilayah pantauan, aturan frekuensi, dan riwayat pengiriman.
+            <h1 class="h4 mb-1 fw-bold text-dark">Konfigurasi Notifikasi &amp; Peringatan Dini</h1>
+            <p class="text-secondary-soft small mb-0">
+                Pengaturan kanal siaran publik (Web Notification API tanpa login warga), ambang batas bahaya, wilayah pantauan, dan riwayat pengiriman.
             </p>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
@@ -18,104 +22,131 @@
                 <i class="bi bi-broadcast" aria-hidden="true"></i>
                 <span>Kirim Notifikasi Uji Coba</span>
             </button>
-            <button type="button" class="btn btn-primary btn-touch px-3 d-inline-flex align-items-center gap-1 rounded-3 shadow-sm" onclick="document.getElementById('btnOpenSaveConfirmModal')?.click()">
+            <button type="button" class="btn btn-primary btn-touch px-3 d-inline-flex align-items-center gap-1 rounded-3" data-trigger-save-notify>
                 <i class="bi bi-check-lg" aria-hidden="true"></i>
                 <span>Simpan Konfigurasi</span>
             </button>
         </div>
     </div>
 
-    {{-- Penjelasan Aturan Masyarakat Tanpa Login --}}
-    <div class="alert alert-info py-2 px-3 small d-flex align-items-start gap-2 mb-4 rounded-3 border-info border-opacity-25 bg-soft" role="alert">
-        <i class="bi bi-shield-check fs-5 text-primary mt-1 flex-shrink-0" aria-hidden="true"></i>
-        <div class="lh-sm">
-            <strong class="text-dark d-block mb-1">Prinsip Notifikasi Masyarakat:</strong>
-            <span class="text-secondary">Pengguna publik (Masyarakat Indonesia) tidak memiliki akun login. Notifikasi publik disiarkan melalui peramban web (Web Notification API) saat membuka portal, tanpa menyimpan data pribadi warga di basis data.</span>
-        </div>
-    </div>
-
-    {{-- Ringkasan Statistik Log Pengiriman --}}
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-sm-6 col-md-3">
-            <div class="stat-card p-3 h-100">
-                <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-bell"></i></span>
-                    <div>
-                        <div class="stat-value">{{ number_format($stats['total']) }}</div>
-                        <div class="stat-label">Total Evaluasi</div>
-                    </div>
-                </div>
-                <div class="stat-sub mt-2 text-muted small">Event peringatan diproses</div>
-            </div>
-        </div>
-        <div class="col-12 col-sm-6 col-md-3">
-            <div class="stat-card p-3 h-100">
-                <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-success bg-opacity-10 text-success fs-5" aria-hidden="true"><i class="bi bi-send-check"></i></span>
-                    <div>
-                        <div class="stat-value text-success">{{ number_format($stats['sent']) }}</div>
-                        <div class="stat-label">Terkirim</div>
-                    </div>
-                </div>
-                <div class="stat-sub mt-2 text-muted small">Berhasil disiarkan ke kanal</div>
-            </div>
-        </div>
-        <div class="col-12 col-sm-6 col-md-3">
-            <div class="stat-card p-3 h-100">
-                <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-warning bg-opacity-10 text-warning fs-5" aria-hidden="true"><i class="bi bi-slash-circle"></i></span>
-                    <div>
-                        <div class="stat-value text-warning">{{ number_format($stats['suppressed']) }}</div>
-                        <div class="stat-label">Ditekan Anti-Spam</div>
-                    </div>
-                </div>
-                <div class="stat-sub mt-2 text-muted small">Jeda cooldown / jam hening</div>
-            </div>
-        </div>
-        <div class="col-12 col-sm-6 col-md-3">
-            <div class="stat-card p-3 h-100">
-                <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-danger bg-opacity-10 text-danger fs-5" aria-hidden="true"><i class="bi bi-exclamation-octagon"></i></span>
-                    <div>
-                        <div class="stat-value text-danger">{{ number_format($stats['failed']) }}</div>
-                        <div class="stat-label">Gagal Kirim</div>
-                    </div>
-                </div>
-                <div class="stat-sub mt-2 text-muted small">Kendala SMTP atau webhook</div>
-            </div>
-        </div>
-    </div>
-
     <div id="unsavedNotifyNotice" class="alert alert-warning d-none py-2 px-3 small mb-3 rounded-3 d-flex align-items-center justify-content-between gap-2" role="status">
         <div>
             <i class="bi bi-exclamation-triangle-fill me-1 text-warning" aria-hidden="true"></i>
-            <strong>Perubahan belum disimpan:</strong> Terapkan konfigurasi sebelum memfilter riwayat atau meninggalkan halaman agar perubahan tidak hilang.
+            <strong>Perubahan belum disimpan:</strong> Terapkan konfigurasi sebelum berpindah atau meninggalkan halaman agar perubahan tidak hilang.
         </div>
-        <button type="button" class="btn btn-sm btn-warning fw-semibold flex-shrink-0" onclick="document.getElementById('btnOpenSaveConfirmModal')?.click()">
+        <button type="button" class="btn btn-sm btn-warning fw-semibold flex-shrink-0" data-trigger-save-notify>
             Simpan Sekarang
         </button>
     </div>
 
-    {{-- Formulir Konfigurasi Notifikasi --}}
-    <form id="notificationSettingForm" action="{{ route('admin.notifications.update') }}" method="POST">
-        @csrf
-        @method('PUT')
-
-        <div class="row g-4 mb-4">
-            <div class="col-lg-6">
-                @include('admin.notifications._form_channels')
-            </div>
-            <div class="col-lg-6">
-                @include('admin.notifications._form_thresholds')
+    {{-- Tab Switcher: Pengaturan vs Riwayat Pengiriman --}}
+    <div class="panel p-0 overflow-hidden mb-4">
+        <div class="px-3 px-md-4 pt-2 bg-white">
+            <div class="admin-tablist" role="tablist" aria-label="Bagian konfigurasi dan riwayat notifikasi">
+                <button type="button"
+                        class="admin-tab-btn"
+                        role="tab"
+                        id="tab-notify-settings"
+                        aria-selected="{{ $showHistoryTab ? 'false' : 'true' }}"
+                        tabindex="{{ $showHistoryTab ? '-1' : '0' }}"
+                        data-tab-target="panel-notify-settings">
+                    <i class="bi bi-sliders" aria-hidden="true"></i>
+                    <span>Pengaturan Kanal &amp; Ambang Batas</span>
+                </button>
+                <button type="button"
+                        class="admin-tab-btn"
+                        role="tab"
+                        id="tab-notify-history"
+                        aria-selected="{{ $showHistoryTab ? 'true' : 'false' }}"
+                        tabindex="{{ $showHistoryTab ? '0' : '-1' }}"
+                        data-tab-target="panel-notify-history">
+                    <i class="bi bi-journal-text" aria-hidden="true"></i>
+                    <span>Riwayat Log Pengiriman</span>
+                    <span class="badge bg-soft text-dark border border-soft ms-1">{{ number_format($stats['total']) }}</span>
+                </button>
             </div>
         </div>
 
-        @include('admin.notifications._form_frequency_regions')
-    </form>
+        <div id="panel-notify-settings" role="tabpanel" aria-labelledby="tab-notify-settings" @if ($showHistoryTab) hidden @else tabindex="0" @endif>
+            <div class="p-3 p-md-4 bg-soft">
+                {{-- Formulir Konfigurasi Notifikasi --}}
+                <form id="notificationSettingForm" action="{{ route('admin.notifications.update') }}" method="POST">
+                    @csrf
+                    @method('PUT')
 
+                    <div class="row g-4 mb-4">
+                        <div class="col-lg-6">
+                            @include('admin.notifications._form_channels')
+                        </div>
+                        <div class="col-lg-6">
+                            @include('admin.notifications._form_thresholds')
+                        </div>
+                    </div>
 
-    {{-- Bagian Riwayat Pengiriman Notifikasi --}}
-    @include('admin.notifications._history_panel')
+                    @include('admin.notifications._form_frequency_regions')
+                </form>
+            </div>
+        </div>
+
+        <div id="panel-notify-history" role="tabpanel" aria-labelledby="tab-notify-history" @if (! $showHistoryTab) hidden @else tabindex="0" @endif>
+            <div class="p-3 p-md-4">
+                {{-- Ringkasan Statistik Log Pengiriman (4 Kartu) --}}
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-md-3">
+                        <div class="stat-card p-3 h-100">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="stat-icon stat-icon-neutral fs-5" aria-hidden="true"><i class="bi bi-bell"></i></span>
+                                <div>
+                                    <div class="stat-value">{{ number_format($stats['total']) }}</div>
+                                    <div class="stat-label">Total Evaluasi</div>
+                                </div>
+                            </div>
+                            <div class="stat-sub mt-2 small">Event peringatan diproses</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="stat-card p-3 h-100">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="stat-icon stat-icon-aman fs-5" aria-hidden="true"><i class="bi bi-send-check"></i></span>
+                                <div>
+                                    <div class="stat-value text-success">{{ number_format($stats['sent']) }}</div>
+                                    <div class="stat-label">Terkirim</div>
+                                </div>
+                            </div>
+                            <div class="stat-sub mt-2 small">Berhasil disiarkan</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="stat-card p-3 h-100">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="stat-icon stat-icon-waspada fs-5" aria-hidden="true"><i class="bi bi-slash-circle"></i></span>
+                                <div>
+                                    <div class="stat-value text-warning">{{ number_format($stats['suppressed']) }}</div>
+                                    <div class="stat-label">Ditekan Anti-Spam</div>
+                                </div>
+                            </div>
+                            <div class="stat-sub mt-2 small">Jeda cooldown / jam hening</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="stat-card p-3 h-100">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="stat-icon stat-icon-darurat fs-5" aria-hidden="true"><i class="bi bi-exclamation-octagon"></i></span>
+                                <div>
+                                    <div class="stat-value text-danger">{{ number_format($stats['failed']) }}</div>
+                                    <div class="stat-label">Gagal Kirim</div>
+                                </div>
+                            </div>
+                            <div class="stat-sub mt-2 small">Kendala SMTP / webhook</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Bagian Riwayat Pengiriman Notifikasi --}}
+                @include('admin.notifications._history_panel')
+            </div>
+        </div>
+    </div>
 
     {{-- Modal Konfirmasi Perubahan Konfigurasi Penting --}}
     <div class="modal fade" id="saveConfirmModal" tabindex="-1" aria-labelledby="saveConfirmModalLabel" aria-hidden="true">
@@ -293,15 +324,60 @@
 
             const historyFilterForm = document.getElementById('historyFilterForm');
             if (historyFilterForm) {
-                historyFilterForm.querySelectorAll('.history-filter-select').forEach(function (sel) {
-                    sel.addEventListener('change', function () {
-                        if (isFormDirty && !confirm('Anda memiliki perubahan konfigurasi yang belum disimpan. Lanjutkan filter riwayat dan abaikan perubahan?')) {
-                            return;
-                        }
-                        historyFilterForm.submit();
-                    });
+                historyFilterForm.addEventListener('submit', function (e) {
+                    if (isFormDirty && !confirm('Anda memiliki perubahan konfigurasi yang belum disimpan. Lanjutkan filter riwayat dan abaikan perubahan?')) {
+                        e.preventDefault();
+                    }
                 });
             }
+
+            const settingsTabBtn = document.getElementById('tab-notify-settings');
+            const settingsPanelEl = document.getElementById('panel-notify-settings');
+            const tabButtons = Array.from(document.querySelectorAll('[data-tab-target]'));
+            const activateTab = function (btn) {
+                tabButtons.forEach(function (other) {
+                    const otherId = other.getAttribute('data-tab-target');
+                    const isMatch = other === btn;
+                    other.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+                    other.setAttribute('tabindex', isMatch ? '0' : '-1');
+                    const panel = otherId ? document.getElementById(otherId) : null;
+                    if (panel) {
+                        panel.hidden = !isMatch;
+                        if (isMatch) panel.setAttribute('tabindex', '0');
+                        else panel.removeAttribute('tabindex');
+                    }
+                });
+            };
+
+            document.querySelectorAll('[data-trigger-save-notify]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    if (settingsPanelEl && settingsPanelEl.hidden && settingsTabBtn) {
+                        activateTab(settingsTabBtn);
+                    }
+                    openModalBtn?.click();
+                });
+            });
+
+            tabButtons.forEach(function (tabBtn) {
+                tabBtn.addEventListener('click', function () {
+                    activateTab(tabBtn);
+                });
+
+                tabBtn.addEventListener('keydown', function (e) {
+                    const idx = tabButtons.indexOf(tabBtn);
+                    let nextIdx = -1;
+                    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabButtons.length;
+                    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+                    else if (e.key === 'Home') nextIdx = 0;
+                    else if (e.key === 'End') nextIdx = tabButtons.length - 1;
+                    if (nextIdx !== -1) {
+                        e.preventDefault();
+                        const nextTab = tabButtons[nextIdx];
+                        nextTab.focus();
+                        activateTab(nextTab);
+                    }
+                });
+            });
 
             const selectAllBtn = document.getElementById('btnSelectAllProvinces');
             const clearAllBtn = document.getElementById('btnClearAllProvinces');

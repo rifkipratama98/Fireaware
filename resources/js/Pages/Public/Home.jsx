@@ -42,7 +42,7 @@ export default function Home({
 
         videoEl.defaultMuted = true;
         videoEl.muted = true;
-        videoEl.play().catch(() => {});
+        videoEl.play().catch(() => { });
     }, []);
 
     const handleProvinceChange = (e) => {
@@ -431,10 +431,10 @@ export default function Home({
                                         </h2>
                                     </div>
                                     <Link
-                                        href="/pengumuman"
+                                        href="/peringatan-dini"
                                         className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-bold text-[#1B4332] hover:text-[#B8431B] transition-colors shrink-0 cursor-pointer"
                                     >
-                                        <span>Semua Pengumuman</span>
+                                        <span>Semua Peringatan Dini</span>
                                         <ArrowRight className="w-3.5 h-3.5" />
                                     </Link>
                                 </div>
@@ -444,7 +444,7 @@ export default function Home({
                                         {announcements.map((item) => (
                                             <Link
                                                 key={item.id}
-                                                href={`/pengumuman/${item.slug}`}
+                                                href={`/peringatan-dini/${item.slug}`}
                                                 className="block rounded-2xl bg-white border border-stone-200/90 p-5 hover:border-[#1B4332]/40 hover:shadow-md transition-all group cursor-pointer"
                                             >
                                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">

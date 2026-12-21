@@ -283,4 +283,47 @@ class AnnouncementTest extends TestCase
 
         $response->assertSessionHasErrors(['title', 'body', 'level', 'source_name', 'status']);
     }
+
+    public function test_public_categories_counts_scope_to_active_province_and_expose_demo_metadata(): void
+    {
+        $kalsel = Province::create(['name' => 'Kalimantan Selatan', 'slug' => 'kalimantan-selatan']);
+        $riau = Province::create(['name' => 'Riau', 'slug' => 'riau']);
+
+        $ann = Announcement::create([
+            'title' => 'Siaga Darurat Kalsel',
+            'slug' => 'siaga-darurat-kalsel',
+            'summary' => 'Ringkasan siaga darurat kalsel.',
+            'body' => 'Status darurat asap di Banjarbaru.',
+            'level' => Announcement::LEVEL_DARURAT,
+            'province_id' => $kalsel->id,
+            'source_name' => 'BPBD Kalsel',
+            'source_url' => 'https://bpbd.kalselprov.go.id/rilis-1',
+            'status' => Announcement::STATUS_PUBLISHED,
+            'is_demo' => true,
+            'is_active' => true,
+            'published_at' => now()->subHour(),
+        ]);
+
+        // Filter provinsi Riau (0 peringatan) harus menghitung categories sesuai provinsi tersebut
+        $riauRes = $this->get(route('early-warnings.index', ['provinsi' => $riau->slug]));
+        $riauRes->assertStatus(200)
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Announcements/Index')
+                ->where('hasDemoContent', true)
+                ->where('categories.0.count', 0)
+                ->where('categories.1.count', 0)
+                ->where('categories.2.count', 0)
+                ->where('categories.3.count', 0)
+                ->where('stats.darurat', 1)
+            );
+
+        // Detail halaman mengekspor source_host dan is_demo
+        $showRes = $this->get(route('early-warnings.show', $ann->slug));
+        $showRes->assertStatus(200)
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Public/Announcements/Show')
+                ->where('announcement.is_demo', true)
+                ->where('announcement.source_host', 'bpbd.kalselprov.go.id')
+            );
+    }
 }

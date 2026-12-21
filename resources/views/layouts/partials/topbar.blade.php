@@ -4,14 +4,15 @@
     $topbarProvince = $topbarUser?->province;
 @endphp
 
-<header class="topbar d-flex align-items-center gap-2 gap-md-3 px-3 px-md-4 py-2 bg-white border-bottom border-soft shadow-sm sticky-top">
+<header class="topbar d-flex align-items-center gap-2 gap-md-3 px-3 px-md-4 py-2 bg-white border-bottom border-soft sticky-top">
 
     {{-- Tombol Buka Menu Mobile (Offcanvas) --}}
-    <button class="btn btn-outline-secondary d-lg-none p-2 rounded-3 border-soft d-inline-flex align-items-center justify-content-center"
+    <button class="btn btn-outline-secondary d-lg-none px-2 py-2 rounded-3 border-soft d-inline-flex align-items-center justify-content-center gap-1"
             style="min-width: 44px; min-height: 44px;"
             type="button" data-bs-toggle="offcanvas" data-bs-target="#adminSidebar"
             aria-controls="adminSidebar" aria-label="Buka menu navigasi">
         <i class="bi bi-list fs-5 lh-1" aria-hidden="true"></i>
+        <span class="d-none d-sm-inline small fw-semibold">Menu</span>
     </button>
 
     {{-- Tombol Ciutkan Sidebar Desktop --}}
@@ -22,13 +23,13 @@
         <i class="bi bi-layout-sidebar-inset fs-5 lh-1" aria-hidden="true"></i>
     </button>
 
-    {{-- Breadcrumb Kontekstual & Judul Halaman --}}
+    {{-- Breadcrumb Ringkas & Judul Halaman --}}
     <div class="me-auto min-w-0">
         <nav class="admin-breadcrumb" aria-label="Breadcrumbs">
             <ol class="flex-wrap">
                 <li>
                     <a href="{{ route('admin.dashboard') }}">
-                        {{ $isTopbarSuper ? 'Super Admin' : 'Posko ' . ($topbarProvince?->code ?? 'Wilayah') }}
+                        {{ $isTopbarSuper ? 'Pusat Nasional' : 'Posko ' . ($topbarProvince?->code ?? 'Wilayah') }}
                     </a>
                 </li>
                 @hasSection('breadcrumbs')
@@ -44,23 +45,8 @@
                 @endif
             </ol>
         </nav>
-        <div class="h6 mb-0 fw-bold text-dark text-truncate">@yield('page_title', 'Dashboard')</div>
+        <div class="topbar-page-title text-truncate">@yield('page_title', 'Dashboard')</div>
     </div>
-
-    {{-- Status Pill Peran (Desktop XL) --}}
-    <div class="d-none d-xl-flex align-items-center gap-2 px-3 py-2 rounded-pill bg-mist border border-soft text-primary small">
-        <i class="bi {{ $isTopbarSuper ? 'bi-globe-asia-australia' : 'bi-geo-alt-fill' }}" aria-hidden="true"></i>
-        <span class="fw-semibold">
-            {{ $isTopbarSuper ? 'Cakupan: Seluruh Indonesia' : 'Fokus: ' . ($topbarProvince?->name ?? 'Provinsi') }}
-        </span>
-    </div>
-
-    {{-- Badge Scope Ringkas untuk Mobile & Tablet --}}
-    <span class="d-inline-flex d-xl-none align-items-center gap-1 px-2 py-1 rounded-pill bg-mist border border-soft text-primary fw-semibold flex-shrink-0" style="font-size: 0.72rem;">
-        <i class="bi {{ $isTopbarSuper ? 'bi-globe2' : 'bi-geo-alt-fill' }}" aria-hidden="true"></i>
-        <span class="d-none d-sm-inline">{{ $isTopbarSuper ? 'Nasional' : ($topbarProvince?->code ?? 'Wilayah') }}</span>
-        <span class="d-sm-none">{{ $isTopbarSuper ? 'Pusat' : ($topbarProvince?->code ?? 'Wilayah') }}</span>
-    </span>
 
     {{-- Quick-Action CTA Sesuai Peran --}}
     @if ($isTopbarSuper)
@@ -81,28 +67,24 @@
 
     {{-- Dropdown Informasi Akun Admin --}}
     <div class="dropdown">
-        <a href="#" class="d-flex align-items-center gap-2 text-decoration-none dropdown-toggle px-2 py-1 rounded-pill border border-soft bg-light pe-3"
-           style="min-height: 44px;"
-           role="button" data-bs-toggle="dropdown" aria-expanded="false"
-           id="topbar-user-menu" aria-haspopup="true">
-            <span class="avatar avatar-sm shadow-sm" aria-hidden="true">
+        <button type="button"
+                class="btn d-flex align-items-center gap-2 dropdown-toggle px-2 py-1 rounded-3 border border-soft bg-soft pe-3"
+                style="min-height: 44px;"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                id="topbar-user-menu" aria-haspopup="true">
+            <span class="avatar avatar-sm" aria-hidden="true">
                 {{ strtoupper(substr($topbarUser->name ?? 'AD', 0, 2)) }}
             </span>
             <span class="d-none d-sm-inline small fw-semibold text-dark text-truncate" style="max-width: 140px;">
                 {{ $topbarUser->name ?? 'Administrator' }}
             </span>
-        </a>
+        </button>
         <ul class="dropdown-menu dropdown-menu-end shadow-sm border border-soft mt-1 py-2" aria-labelledby="topbar-user-menu" style="min-width: 240px;">
             <li class="px-3 py-2 border-bottom border-soft mb-1">
                 <div class="fw-bold text-dark small text-truncate">{{ $topbarUser->name ?? 'Administrator' }}</div>
-                <div class="text-muted text-truncate" style="font-size: 0.75rem;">{{ $topbarUser->email ?? '' }}</div>
-                <div class="d-flex flex-wrap gap-1 mt-1">
-                    <span class="badge bg-primary bg-opacity-10 text-primary" style="font-size: 0.65rem;">
-                        {{ $topbarUser?->roleLabel() ?? 'Administrator' }}
-                    </span>
-                    <span class="badge bg-light text-secondary border border-soft" style="font-size: 0.65rem;">
-                        {{ $topbarUser?->scopeLabel() ?? 'Indonesia' }}
-                    </span>
+                <div class="text-secondary-soft text-truncate" style="font-size: 0.75rem;">{{ $topbarUser->email ?? '' }}</div>
+                <div class="small mt-1 fw-semibold {{ $isTopbarSuper ? 'text-primary' : 'text-info' }}" style="font-size: 0.72rem;">
+                    {{ $topbarUser?->roleLabel() ?? 'Administrator' }} &bull; {{ $topbarUser?->scopeLabel() ?? 'Indonesia' }}
                 </div>
             </li>
             @if ($isTopbarSuper)
@@ -127,20 +109,20 @@
             @else
                 <li>
                     <a class="dropdown-item small py-2 d-flex align-items-center gap-2" href="{{ route('admin.announcements.index') }}">
-                        <i class="bi bi-megaphone text-primary" aria-hidden="true"></i>
+                        <i class="bi bi-megaphone text-info" aria-hidden="true"></i>
                         <span>Pengumuman Wilayah</span>
                     </a>
                 </li>
                 <li>
                     <a class="dropdown-item small py-2 d-flex align-items-center gap-2" href="{{ route('admin.regions.index') }}">
-                        <i class="bi bi-geo-alt text-primary" aria-hidden="true"></i>
+                        <i class="bi bi-geo-alt text-info" aria-hidden="true"></i>
                         <span>Data &amp; Koordinat Wilayah</span>
                     </a>
                 </li>
             @endif
             <li>
                 <a class="dropdown-item small py-2 d-flex align-items-center gap-2" href="{{ route('home') }}" target="_blank" rel="noopener">
-                    <i class="bi bi-box-arrow-up-right text-primary" aria-hidden="true"></i>
+                    <i class="bi bi-box-arrow-up-right text-secondary" aria-hidden="true"></i>
                     <span>Buka Portal Publik</span>
                 </a>
             </li>

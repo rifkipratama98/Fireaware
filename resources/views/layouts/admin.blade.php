@@ -6,14 +6,18 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Admin - FireAware Indonesia')</title>
 
-    <!-- Font Inter -->
+    <!-- Font Inter & Plus Jakarta Sans (selaras dengan Portal Publik & Login) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
     @vite(['resources/css/app.scss', 'resources/js/app.js'])
 </head>
-<body class="admin-body">
+@php
+    $isLayoutSuperAdmin = auth()->user()?->isSuperAdmin() ?? false;
+@endphp
+<body class="admin-body {{ $isLayoutSuperAdmin ? 'role-super-admin' : 'role-regional-admin' }}">
+    <a href="#admin-main-content" class="admin-skip-link visually-hidden">Lewati ke konten utama</a>
 
     <div class="admin-shell">
 
@@ -28,7 +32,7 @@
 
             @include('layouts.partials.topbar')
 
-            <main class="admin-content flex-fill">
+            <main id="admin-main-content" tabindex="-1" class="admin-content flex-fill">
                 @include('layouts.partials.alert')
                 @yield('content')
             </main>

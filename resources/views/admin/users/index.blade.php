@@ -24,7 +24,7 @@
         <div class="col-sm-4">
             <div class="stat-card p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary" aria-hidden="true">
+                    <span class="stat-icon stat-icon-neutral" aria-hidden="true">
                         <i class="bi bi-people"></i>
                     </span>
                     <div>
@@ -37,11 +37,11 @@
         <div class="col-sm-4">
             <div class="stat-card p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-success" aria-hidden="true">
+                    <span class="stat-icon stat-icon-ember" aria-hidden="true">
                         <i class="bi bi-shield-check"></i>
                     </span>
                     <div>
-                        <div class="stat-value text-success">{{ $stats['super_admin'] }}</div>
+                        <div class="stat-value text-primary">{{ $stats['super_admin'] }}</div>
                         <div class="stat-label text-secondary-soft">Super Admin (Nasional)</div>
                     </div>
                 </div>
@@ -50,11 +50,11 @@
         <div class="col-sm-4">
             <div class="stat-card p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-warning" aria-hidden="true">
+                    <span class="stat-icon stat-icon-pine" aria-hidden="true">
                         <i class="bi bi-geo-alt"></i>
                     </span>
                     <div>
-                        <div class="stat-value text-dark">{{ $stats['regional_admin'] }}</div>
+                        <div class="stat-value text-info">{{ $stats['regional_admin'] }}</div>
                         <div class="stat-label text-secondary-soft">Admin Wilayah (Provinsi)</div>
                     </div>
                 </div>
@@ -78,7 +78,7 @@
                 </div>
                 <div class="col-md-3">
                     <label for="filter_role" class="form-label small fw-semibold mb-1">Peran Admin</label>
-                    <select id="filter_role" name="peran" class="form-select" style="min-height: 44px;" onchange="this.form.submit()">
+                    <select id="filter_role" name="peran" class="form-select" style="min-height: 44px;">
                         <option value="">Semua Peran</option>
                         @foreach ($roles as $roleKey => $meta)
                             <option value="{{ $roleKey }}" {{ $roleFilter === $roleKey ? 'selected' : '' }}>
@@ -89,7 +89,7 @@
                 </div>
                 <div class="col-md-3">
                     <label for="filter_province" class="form-label small fw-semibold mb-1">Provinsi Wilayah</label>
-                    <select id="filter_province" name="provinsi_id" class="form-select" style="min-height: 44px;" onchange="this.form.submit()">
+                    <select id="filter_province" name="provinsi_id" class="form-select" style="min-height: 44px;">
                         <option value="">Semua Provinsi</option>
                         @foreach ($provinces as $prov)
                             <option value="{{ $prov->id }}" {{ (string) $provinceFilter === (string) $prov->id ? 'selected' : '' }}>
@@ -120,7 +120,7 @@
         @if ($users->count() > 0)
             <div tabindex="0" role="region" aria-labelledby="users-table-heading" class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="bg-soft">
+                    <thead>
                         <tr>
                             <th scope="col" class="ps-3 py-3">Nama &amp; Email</th>
                             <th scope="col" class="py-3">Peran</th>
@@ -146,12 +146,12 @@
                                 </th>
                                 <td>
                                     @if ($account->isSuperAdmin())
-                                        <span class="badge badge-status-published d-inline-flex align-items-center gap-1 px-2 py-1">
+                                        <span class="badge badge-role-super d-inline-flex align-items-center gap-1 px-2 py-1">
                                             <i class="bi bi-shield-check" aria-hidden="true"></i>
                                             <span>Super Admin</span>
                                         </span>
                                     @elseif ($account->isRegionalAdmin())
-                                        <span class="badge bg-warning bg-opacity-10 text-dark border border-warning border-opacity-50 d-inline-flex align-items-center gap-1 px-2 py-1">
+                                        <span class="badge badge-role-regional d-inline-flex align-items-center gap-1 px-2 py-1">
                                             <i class="bi bi-geo-alt" aria-hidden="true"></i>
                                             <span>Admin Wilayah</span>
                                         </span>

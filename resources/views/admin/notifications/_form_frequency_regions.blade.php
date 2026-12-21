@@ -1,14 +1,13 @@
-<div class="row g-4 mb-4">
+<div class="row g-4 mb-2">
     {{-- Cakupan Wilayah Pemantauan --}}
     <div class="col-lg-6">
         <div class="panel p-4 h-100 d-flex flex-column justify-content-between">
             <div>
                 <div class="d-flex align-items-center justify-content-between pb-2 border-bottom border-soft mb-3">
                     <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                        <i class="bi bi-geo-alt text-primary"></i>
+                        <i class="bi bi-geo-alt text-info" aria-hidden="true"></i>
                         <span>Cakupan Wilayah Pemantauan</span>
                     </h2>
-                    <span class="badge bg-mist text-primary border border-soft small">Grup 3</span>
                 </div>
                 <p class="small text-secondary mb-3">
                     Tentukan provinsi target penyiaran notifikasi. Bila tidak ada provinsi yang dicentang, sistem otomatis memantau <strong>seluruh wilayah Indonesia</strong>.
@@ -60,14 +59,13 @@
             <div>
                 <div class="d-flex align-items-center justify-content-between pb-2 border-bottom border-soft mb-3">
                     <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                        <i class="bi bi-shield-lock text-primary"></i>
+                        <i class="bi bi-shield-lock text-primary" aria-hidden="true"></i>
                         <span>Aturan Frekuensi Anti-Spam &amp; Jam Hening</span>
                     </h2>
-                    <span class="badge bg-mist text-primary border border-soft small">Grup 4</span>
                 </div>
 
                 {{-- Frekuensi Limit --}}
-                <div class="p-3 bg-light rounded-3 border border-soft mb-3">
+                <div class="p-3 bg-soft rounded-3 border border-soft mb-3">
                     <label for="frequency_limit_minutes" class="form-label small fw-bold text-dark mb-1 d-flex align-items-center gap-2">
                         <i class="bi bi-hourglass-split text-primary"></i>
                         <span>Batas Minimum Jeda Antar Notifikasi Sejenis (Menit) <span class="text-danger">*</span></span>
@@ -93,7 +91,7 @@
                 </div>
 
                 {{-- Jam Hening (Quiet Hours) --}}
-                <div class="p-3 bg-light rounded-3 border border-soft mb-4">
+                <div class="p-3 bg-soft rounded-3 border border-soft mb-4">
                     <div class="d-flex align-items-center justify-content-between mb-2">
                         <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 mb-0" for="quiet_hours_enabled">
                             <i class="bi bi-moon-stars text-primary" aria-hidden="true"></i>

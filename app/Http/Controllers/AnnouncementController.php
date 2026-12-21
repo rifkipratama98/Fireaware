@@ -73,6 +73,24 @@ class AnnouncementController extends Controller
             'last_updated_at' => (clone $publishedQuery)->max('published_at'),
         ];
 
+        $hasDemoContent = (clone $publishedQuery)->where('is_demo', true)->exists();
+
+        // Hitung jumlah per level sesuai provinsi/pencarian aktif agar tab status selalu akurat
+        $scopedLevelCounts = Announcement::query()
+            ->published()
+            ->when($activeProvince, fn ($q) => $q->where('province_id', $activeProvince->id))
+            ->search($search)
+            ->selectRaw('level, COUNT(*) as aggregate_count')
+            ->groupBy('level')
+            ->pluck('aggregate_count', 'level');
+
+        $scopedStats = [
+            'total' => (int) $scopedLevelCounts->sum(),
+            'darurat' => (int) ($scopedLevelCounts->get(Announcement::LEVEL_DARURAT) ?? 0),
+            'waspada' => (int) ($scopedLevelCounts->get(Announcement::LEVEL_WASPADA) ?? 0),
+            'info' => (int) ($scopedLevelCounts->get(Announcement::LEVEL_INFO) ?? 0),
+        ];
+
         // Format waktu pembaruan terakhir
         $lastUpdatedFormatted = null;
         if ($stats['last_updated_at']) {
@@ -143,27 +161,27 @@ class AnnouncementController extends Controller
             ];
         })->values();
 
-        // Kategori navigasi & panduan level yang konsisten
+        // Kategori navigasi mengikuti filter wilayah/pencarian aktif agar jumlah tetap akurat
         $categories = [
             [
                 'key' => 'semua',
                 'label' => 'Semua Peringatan',
-                'count' => $stats['total'],
+                'count' => $scopedStats['total'],
             ],
             [
                 'key' => 'darurat',
                 'label' => 'Siaga Darurat',
-                'count' => $stats['darurat'],
+                'count' => $scopedStats['darurat'],
             ],
             [
                 'key' => 'waspada',
                 'label' => 'Waspada',
-                'count' => $stats['waspada'],
+                'count' => $scopedStats['waspada'],
             ],
             [
                 'key' => 'info',
                 'label' => 'Informasi',
-                'count' => $stats['info'],
+                'count' => $scopedStats['info'],
             ],
         ];
 
@@ -210,6 +228,7 @@ class AnnouncementController extends Controller
             'search' => $search,
             'sort' => $sort,
             'stats' => $stats,
+            'hasDemoContent' => $hasDemoContent,
             'lastUpdatedIso' => $stats['last_updated_at']
                 ? Carbon::parse($stats['last_updated_at'])->toIso8601String()
                 : null,
@@ -329,6 +348,7 @@ class AnnouncementController extends Controller
             'level_icon' => $levelMeta['icon'],
             'source_name' => $item->source_name ?: 'Pemerintah Daerah / Otoritas Kebencanaan',
             'source_url' => $item->source_url,
+            'source_host' => $item->source_url ? (parse_url($item->source_url, PHP_URL_HOST) ?: null) : null,
             'is_demo' => (bool) $item->is_demo,
             'province' => $item->province ? [
                 'id' => $item->province->id,

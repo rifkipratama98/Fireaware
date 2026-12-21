@@ -1,16 +1,15 @@
 <div class="panel p-4 h-100">
     <div class="d-flex align-items-center justify-content-between pb-2 border-bottom border-soft mb-3">
         <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-funnel text-primary"></i>
+            <i class="bi bi-funnel text-primary" aria-hidden="true"></i>
             <span>Kriteria &amp; Ambang Batas Peringatan</span>
         </h2>
-        <span class="badge bg-mist text-primary border border-soft small">Grup 2</span>
     </div>
 
     <fieldset class="border-0 p-0 m-0 d-flex flex-column gap-3">
         <legend class="visually-hidden">Kriteria dan Ambang Batas Peringatan</legend>
         {{-- Kriteria 1: Deteksi Titik Panas Satelit (Hotspot) --}}
-        <div class="p-3 rounded-3 border border-soft bg-light">
+        <div class="p-3 rounded-3 border border-soft bg-soft">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 mb-0" for="notify_hotspots">
                     <i class="bi bi-fire text-danger"></i>
@@ -69,10 +68,10 @@
         </div>
 
         {{-- Kriteria 2: Penurunan Kualitas Udara (PM2.5) --}}
-        <div class="p-3 rounded-3 border border-soft bg-light">
+        <div class="p-3 rounded-3 border border-soft bg-soft">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 mb-0" for="notify_air_quality">
-                    <i class="bi bi-wind text-primary"></i>
+                    <i class="bi bi-wind text-info" aria-hidden="true"></i>
                     <span>Penurunan Kualitas Udara (PM2.5)</span>
                 </label>
                 <div class="form-check form-switch m-0">
@@ -107,10 +106,10 @@
         </div>
 
         {{-- Kriteria 3: Pengumuman & Peringatan Dini Resmi --}}
-        <div class="p-3 rounded-3 border border-soft bg-light">
+        <div class="p-3 rounded-3 border border-soft bg-soft">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <label class="form-check-label fw-bold text-dark d-flex align-items-center gap-2 mb-0" for="notify_announcements">
-                    <i class="bi bi-megaphone text-warning"></i>
+                    <i class="bi bi-megaphone text-warning" aria-hidden="true"></i>
                     <span>Pengumuman &amp; Peringatan Dini Resmi</span>
                 </label>
                 <div class="form-check form-switch m-0">

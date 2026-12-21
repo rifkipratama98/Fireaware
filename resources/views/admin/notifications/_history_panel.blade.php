@@ -1,5 +1,5 @@
 {{-- Bagian Riwayat Pengiriman Notifikasi --}}
-<div class="panel p-3 p-md-4 mb-4">
+<div class="panel p-3 p-md-4 mb-0">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
         <div>
             <h2 id="notifications-history-heading" class="h5 fw-bold mb-1 text-dark d-flex align-items-center gap-2">
@@ -9,8 +9,8 @@
             <p class="text-secondary small mb-0">Catatan pengiriman notifikasi, evaluasi ambang batas bahaya, dan penekanan anti-spam.</p>
         </div>
         <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-mist text-primary border border-soft small">
-                <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Audit Trail Aktif
+            <span class="badge bg-soft text-dark border border-soft small">
+                <i class="bi bi-clock-history me-1 text-primary" aria-hidden="true"></i>Audit Trail Aktif
             </span>
         </div>
     </div>
@@ -47,7 +47,7 @@
             <div class="col-md-3 d-flex gap-2">
                 <button type="submit" class="btn btn-secondary btn-touch w-100 rounded-3">Filter Riwayat</button>
                 @if ($channelFilter !== '' || $statusFilter !== '' || $categoryFilter !== '')
-                    <a href="{{ route('admin.notifications.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3" title="Reset filter" aria-label="Reset filter">
+                    <a href="{{ route('admin.notifications.index', ['tab' => 'riwayat']) }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3" title="Reset filter" aria-label="Reset filter">
                         <i class="bi bi-x-lg" aria-hidden="true"></i>
                     </a>
                 @endif
@@ -58,7 +58,7 @@
     {{-- Tabel Riwayat --}}
     <div tabindex="0" role="region" aria-labelledby="notifications-history-heading" class="table-responsive rounded-3 border border-soft">
         <table class="table align-middle mb-0">
-            <thead class="bg-soft">
+            <thead>
                 <tr>
                     <th scope="col" style="min-width: 170px;" class="ps-3">Waktu Kirim</th>
                     <th scope="col" style="min-width: 260px;">Judul &amp; Pesan</th>

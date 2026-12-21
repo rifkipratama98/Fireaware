@@ -5,21 +5,21 @@
 
 @section('content')
     {{-- Header Pemantauan Infrastruktur Data --}}
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
         <div>
-            <div class="d-flex align-items-center gap-2 small text-secondary mb-1">
-                <span>Infrastruktur Pipeline Data</span>
-                <span class="text-muted">&bull;</span>
+            <div class="d-flex flex-wrap align-items-center gap-2 small text-secondary mb-1">
+                <span>Pipeline Data Eksternal</span>
+                <span class="text-muted" aria-hidden="true">&bull;</span>
                 <span class="badge {{ $healthMetrics['success_rate'] >= 90 ? 'badge-infra-connected' : ($healthMetrics['success_rate'] >= 70 ? 'badge-infra-stale' : 'badge-infra-failed') }} d-inline-flex align-items-center gap-1">
-                    <i class="bi {{ $healthMetrics['success_rate'] >= 90 ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill' }}"></i>
+                    <i class="bi {{ $healthMetrics['success_rate'] >= 90 ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill' }}" aria-hidden="true"></i>
                     <span>{{ $healthMetrics['success_rate'] }}% Tingkat Sukses</span>
                 </span>
-                <span class="text-muted">&bull;</span>
+                <span class="text-muted" aria-hidden="true">&bull;</span>
                 <span class="text-secondary small">Latensi Rata-Rata: <strong>{{ $healthMetrics['avg_duration_ms'] }} ms</strong></span>
             </div>
             <h1 class="h4 mb-1 fw-bold text-dark">Pemantauan Integrasi &amp; Pembaruan Data</h1>
             <p class="text-secondary small mb-0">
-                Pusat pengawasan konektivitas API telemetri Karhutla Indonesia, kepatuhan jadwal sinkronisasi, dan audit aliran data satelit.
+                Pengawasan konektivitas API NASA FIRMS, BMKG Karhutla, dan Kualitas Udara serta audit riwayat sinkronisasi.
             </p>
         </div>
         @php
@@ -29,7 +29,7 @@
         @endphp
         <div class="d-flex align-items-center gap-2">
             <button type="button"
-                    class="btn {{ $hasConfiguredSource ? 'btn-primary' : 'btn-secondary' }} btn-touch px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-sm"
+                    class="btn {{ $hasConfiguredSource ? 'btn-primary' : 'btn-secondary' }} btn-touch px-3 d-inline-flex align-items-center gap-2 rounded-3"
                     data-sync-trigger
                     data-sync-key="all"
                     data-sync-name="Semua Sumber Data (NASA FIRMS, BMKG, Kualitas Udara)"
@@ -42,95 +42,74 @@
         </div>
     </div>
 
-    {{-- Panduan Status Klasifikasi Infrastruktur --}}
-    <div class="alert alert-info py-2 px-3 small d-flex align-items-start gap-2 mb-4 rounded-3 border-info border-opacity-25 bg-soft" role="alert">
-        <i class="bi bi-info-circle-fill fs-5 text-primary mt-1 flex-shrink-0" aria-hidden="true"></i>
-        <div class="lh-sm">
-            <strong class="text-dark d-block mb-1">Pedoman Status Aliran Data Telemetri:</strong>
-            <div class="d-flex flex-wrap gap-2 text-secondary" style="font-size: 0.8rem;">
-                <span><strong class="text-success"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Connected:</strong> Terhubung aktif, kredensial valid, data mutakhir dalam 24 jam.</span>
-                <span><strong class="text-warning"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Stale:</strong> Konfigurasi aktif namun data belum diperbarui &gt; 24 jam.</span>
-                <span><strong class="text-danger"><i class="bi bi-exclamation-octagon-fill me-1" aria-hidden="true"></i>Failed:</strong> Terjadi kendala HTTP, batas waktu timeout, atau parsing payload.</span>
-                <span><strong class="text-secondary"><i class="bi bi-plug me-1" aria-hidden="true"></i>Disconnected:</strong> Kunci API atau URL endpoint belum disetel di file environment (.env).</span>
-            </div>
-        </div>
-    </div>
-
-    {{-- Kartu Ringkasan Metrik Infrastruktur --}}
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
+    {{-- Ringkasan Metrik Inti (Maksimal 4 Kartu) --}}
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
+                    <span class="stat-icon stat-icon-neutral fs-5" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
                     <div>
                         <div class="stat-value">{{ number_format($stats['total']) }}</div>
-                        <div class="stat-label">Total Riwayat</div>
+                        <div class="stat-label">Total Eksekusi</div>
                     </div>
                 </div>
-                <div class="stat-sub mt-2 text-muted small">Log eksekusi tercatat</div>
+                <div class="stat-sub mt-2 small">Latensi rata-rata: {{ $healthMetrics['avg_duration_ms'] }} ms</div>
             </div>
         </div>
-        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
+        <div class="col-6 col-lg-3">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-success bg-opacity-10 text-success fs-5" aria-hidden="true"><i class="bi bi-check-circle"></i></span>
+                    <span class="stat-icon stat-icon-aman fs-5" aria-hidden="true"><i class="bi bi-check-circle"></i></span>
                     <div>
                         <div class="stat-value text-success">{{ number_format($stats['success']) }}</div>
                         <div class="stat-label">Sukses Terhubung</div>
                     </div>
                 </div>
-                <div class="stat-sub mt-2 text-muted small">Aliran data berhasil</div>
+                <div class="stat-sub mt-2 small">Tingkat sukses: {{ $healthMetrics['success_rate'] }}%</div>
             </div>
         </div>
-        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
+        <div class="col-6 col-lg-3">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-danger bg-opacity-10 text-danger fs-5" aria-hidden="true"><i class="bi bi-exclamation-octagon"></i></span>
+                    <span class="stat-icon stat-icon-darurat fs-5" aria-hidden="true"><i class="bi bi-exclamation-octagon"></i></span>
                     <div>
-                        <div class="stat-value text-danger">{{ number_format($stats['failed']) }}</div>
-                        <div class="stat-label">Gagal / Error</div>
+                        <div class="stat-value text-danger">{{ number_format($stats['failed'] + $stats['timeout']) }}</div>
+                        <div class="stat-label">Gagal / Timeout</div>
                     </div>
                 </div>
-                <div class="stat-sub mt-2 text-muted small">Kendala HTTP / payload</div>
+                <div class="stat-sub mt-2 small">{{ number_format($stats['failed']) }} gagal &bull; {{ number_format($stats['timeout']) }} timeout</div>
             </div>
         </div>
-        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
+        <div class="col-6 col-lg-3">
             <div class="stat-card p-3 h-100">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-warning bg-opacity-10 text-warning fs-5" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+                    <span class="stat-icon stat-icon-waspada fs-5" aria-hidden="true"><i class="bi bi-gear"></i></span>
                     <div>
-                        <div class="stat-value text-warning">{{ number_format($stats['timeout']) }}</div>
-                        <div class="stat-label">Batas Waktu (Timeout)</div>
-                    </div>
-                </div>
-                <div class="stat-sub mt-2 text-muted small">Koneksi melebihi batas</div>
-            </div>
-        </div>
-        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
-            <div class="stat-card p-3 h-100">
-                <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-speedometer2"></i></span>
-                    <div>
-                        <div class="stat-value">{{ $healthMetrics['avg_duration_ms'] }} <span style="font-size: 0.9rem; font-weight: 500;">ms</span></div>
-                        <div class="stat-label">Latensi Rata-Rata</div>
-                    </div>
-                </div>
-                <div class="stat-sub mt-2 text-muted small">Respons time endpoint</div>
-            </div>
-        </div>
-        <div class="col-12 col-sm-6 col-md-4 col-xl-2">
-            <div class="stat-card p-3 h-100">
-                <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-secondary bg-opacity-10 text-secondary fs-5" aria-hidden="true"><i class="bi bi-gear"></i></span>
-                    <div>
-                        <div class="stat-value text-secondary">{{ number_format($stats['not_configured']) }}</div>
+                        <div class="stat-value">{{ number_format($stats['not_configured']) }}</div>
                         <div class="stat-label">Belum Diatur</div>
                     </div>
                 </div>
-                <div class="stat-sub mt-2 text-muted small">Parameter env kosong</div>
+                <div class="stat-sub mt-2 small">Parameter <code>.env</code> belum terisi</div>
             </div>
         </div>
     </div>
+
+    {{-- Panduan Status Ringkas (Dapat Dibuka Saat Diperlukan) --}}
+    <details class="panel px-3 py-2 mb-4 small">
+        <summary class="fw-semibold text-dark d-flex align-items-center justify-content-between py-1" style="min-height: 36px;">
+            <span class="d-inline-flex align-items-center gap-2">
+                <i class="bi bi-info-circle text-primary" aria-hidden="true"></i>
+                <span>Pedoman Arti Status Sumber Data</span>
+            </span>
+            <span class="text-secondary fw-normal" style="font-size: 0.78rem;">Klik untuk melihat definisi status</span>
+        </summary>
+        <div class="pt-2 pb-1 mt-1 border-top border-soft d-flex flex-wrap gap-3 text-secondary" style="font-size: 0.8rem;">
+            <span><strong class="text-success">Connected:</strong> Kredensial valid &amp; data mutakhir &lt; 24 jam.</span>
+            <span><strong class="text-warning">Stale:</strong> Terkonfigurasi namun belum diperbarui &gt; 24 jam.</span>
+            <span><strong class="text-danger">Failed:</strong> Kendala HTTP, timeout, atau payload.</span>
+            <span><strong class="text-dark">Disconnected:</strong> Kunci API/URL belum disetel di <code>.env</code>.</span>
+        </div>
+    </details>
 
     {{-- Kartu Integrasi Rinci Tiap Sumber --}}
     <div class="row g-4 mb-4">
@@ -140,133 +119,160 @@
             </div>
         @endforeach
     </div>
-    {{-- Visualisasi Aktivitas Sinkronisasi 7 Hari --}}
-    <div class="panel p-3 p-md-4 mb-4">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-            <div>
-                <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                    <i class="bi bi-activity text-primary"></i>
-                    <span>Aktivitas &amp; Throughput Sinkronisasi Telemetri (7 Hari Terakhir)</span>
+
+    {{-- Tab Switcher: Riwayat & Grafik vs Dokumentasi Scheduler CLI --}}
+    <div class="panel p-0 overflow-hidden mb-4">
+        <div class="px-3 px-md-4 pt-2 bg-white">
+            <div class="admin-tablist" role="tablist" aria-label="Tampilan log dan dokumentasi integrasi">
+                <button type="button"
+                        class="admin-tab-btn"
+                        role="tab"
+                        id="tab-integration-logs"
+                        aria-selected="true"
+                        data-tab-target="panel-integration-logs">
+                    <i class="bi bi-activity" aria-hidden="true"></i>
+                    <span>Aktivitas &amp; Riwayat Log</span>
+                </button>
+                <button type="button"
+                        class="admin-tab-btn"
+                        role="tab"
+                        id="tab-integration-docs"
+                        aria-selected="false"
+                        tabindex="-1"
+                        data-tab-target="panel-integration-docs">
+                    <i class="bi bi-terminal" aria-hidden="true"></i>
+                    <span>Panduan Scheduler &amp; CLI</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="panel-integration-logs" role="tabpanel" aria-labelledby="tab-integration-logs" tabindex="0">
+            <div class="p-3 p-md-4">
+                {{-- Visualisasi Aktivitas Sinkronisasi 7 Hari --}}
+                <div class="pb-4 mb-4 border-bottom border-soft">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                        <div>
+                            <h2 class="h6 fw-bold mb-0 text-dark">Aktivitas Sinkronisasi Telemetri (7 Hari Terakhir)</h2>
+                            <p class="text-secondary small mb-0">Volume eksekusi penarikan data berkala dan rasio keberhasilan endpoint.</p>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 small">
+                            <span class="badge badge-infra-connected px-2 py-1">
+                                <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Sukses: {{ array_sum($chartData['success'] ?? []) }}
+                            </span>
+                            <span class="badge badge-infra-failed px-2 py-1">
+                                <i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i>Kendala: {{ array_sum($chartData['failed'] ?? []) }}
+                            </span>
+                        </div>
+                    </div>
+                    <div style="height: 220px; position: relative;">
+                        <canvas id="syncActivityChart" aria-label="Grafik aktivitas sinkronisasi 7 hari terakhir" role="img"></canvas>
+                    </div>
+                </div>
+
+                {{-- Bagian Riwayat Sinkronisasi Data --}}
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                    <div>
+                        <h2 id="integration-logs-heading" class="h5 fw-bold mb-1 text-dark">Riwayat Log Sinkronisasi</h2>
+                        <p class="text-secondary-soft small mb-0">Catatan eksekusi integrasi data eksternal, waktu observasi, dan rekaman yang diproses.</p>
+                    </div>
+                </div>
+
+                {{-- Toolbar Filter Log --}}
+                <search class="d-block mb-3" aria-label="Filter riwayat log sinkronisasi">
+                    <form method="GET" action="{{ route('admin.integrations.index') }}" class="row g-2 align-items-center">
+                        <div class="col-md-4">
+                            <select name="sumber" class="form-select rounded-3" style="min-height: 44px;" aria-label="Filter sumber data">
+                                <option value="">Semua Sumber Data</option>
+                                <option value="nasa_firms" {{ $sourceFilter === 'nasa_firms' ? 'selected' : '' }}>NASA FIRMS (Titik Panas)</option>
+                                <option value="bmkg_karhutla" {{ $sourceFilter === 'bmkg_karhutla' ? 'selected' : '' }}>BMKG Karhutla</option>
+                                <option value="air_quality" {{ $sourceFilter === 'air_quality' ? 'selected' : '' }}>Kualitas Udara (OpenAQ/ISPU)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <select name="status" class="form-select rounded-3" style="min-height: 44px;" aria-label="Filter status sinkronisasi">
+                                <option value="">Semua Status</option>
+                                <option value="success" {{ $statusFilter === 'success' ? 'selected' : '' }}>Berhasil</option>
+                                <option value="failed" {{ $statusFilter === 'failed' ? 'selected' : '' }}>Gagal</option>
+                                <option value="timeout" {{ $statusFilter === 'timeout' ? 'selected' : '' }}>Timeout</option>
+                                <option value="not_configured" {{ $statusFilter === 'not_configured' ? 'selected' : '' }}>Belum Dikonfigurasi</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 d-flex gap-2">
+                            <button type="submit" class="btn btn-secondary btn-touch w-100 rounded-3">Filter Riwayat</button>
+                            @if ($sourceFilter !== '' || $statusFilter !== '')
+                                <a href="{{ route('admin.integrations.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3" title="Reset filter" aria-label="Reset filter">
+                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                </a>
+                            @endif
+                        </div>
+                    </form>
+                </search>
+
+                {{-- Tabel Log Sinkronisasi --}}
+                <div tabindex="0" role="region" aria-labelledby="integration-logs-heading" class="table-responsive rounded-3 border border-soft">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="ps-3" style="min-width: 170px;">Waktu Eksekusi</th>
+                                <th scope="col">Sumber Data</th>
+                                <th scope="col" class="text-center">Status</th>
+                                <th scope="col" class="text-center">Rekaman Diproses</th>
+                                <th scope="col">Waktu Observasi</th>
+                                <th scope="col">Durasi</th>
+                                <th scope="col">Pemicu</th>
+                                <th scope="col" class="pe-3" style="min-width: 200px;">Keterangan / Error</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @include('admin.integrations._logs_rows')
+                        </tbody>
+                    </table>
+                </div>
+
+                @if ($logs->hasPages())
+                    <div class="pt-3 mt-3 border-top border-soft d-flex justify-content-center">
+                        {{ $logs->links('pagination::bootstrap-5') }}
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        <div id="panel-integration-docs" role="tabpanel" aria-labelledby="tab-integration-docs" hidden>
+            <div class="p-3 p-md-4">
+                <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-calendar-check text-primary" aria-hidden="true"></i>
+                    <span>Dokumentasi Konfigurasi Scheduler &amp; Parameter Spasial</span>
                 </h2>
-                <p class="text-secondary small mb-0">
-                    Visualisasi volume eksekusi penarikan data berkala dan rasio keberhasilan koneksi ke server penyedia.
-                </p>
-            </div>
-            <div class="d-flex align-items-center gap-2 small">
-                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
-                    <i class="bi bi-check-circle-fill me-1"></i>Sukses: {{ array_sum($chartData['success'] ?? []) }}
-                </span>
-                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">
-                    <i class="bi bi-x-circle-fill me-1"></i>Kendala: {{ array_sum($chartData['failed'] ?? []) }}
-                </span>
-            </div>
-        </div>
-        <div style="height: 220px; position: relative;">
-            <canvas id="syncActivityChart"></canvas>
-        </div>
-    </div>
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <div class="small fw-semibold text-dark mb-2">Penjadwalan Otomatis (Cron Server)</div>
+                        <p class="small text-secondary-soft mb-2">
+                            Jadwalkan perintah Laravel Scheduler pada crontab server produksi dengan menambahkan baris:
+                        </p>
+                        <pre class="p-2 bg-soft rounded border border-soft text-dark small mb-3"><code>* * * * * cd /path/to/fireaware-project &amp;&amp; php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code></pre>
+                        <div class="small text-secondary-soft">
+                            <ul class="mb-0 ps-3">
+                                <li><strong>NASA FIRMS:</strong> Dijalankan otomatis tiap 3 jam (<code>everyThreeHours</code>)</li>
+                                <li><strong>BMKG Karhutla:</strong> Dijalankan otomatis tiap 4 jam (<code>everyFourHours</code>)</li>
+                                <li><strong>Kualitas Udara:</strong> Dijalankan otomatis tiap 1 jam (<code>hourly</code>)</li>
+                            </ul>
+                        </div>
+                    </div>
 
-    {{-- Bagian Riwayat Sinkronisasi Data --}}
-    <div class="panel p-3 p-md-4 mb-4">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-            <div>
-                <h2 id="integration-logs-heading" class="h5 fw-bold mb-1 text-dark">Riwayat Log Sinkronisasi</h2>
-                <p class="text-secondary-soft small mb-0">Catatan eksekusi integrasi data eksternal, waktu observasi, dan rekaman yang diproses.</p>
-            </div>
-        </div>
-
-        {{-- Toolbar Filter Log --}}
-        <search class="d-block mb-4" aria-label="Filter riwayat log sinkronisasi">
-            <form method="GET" action="{{ route('admin.integrations.index') }}" class="row g-2 align-items-center">
-                <div class="col-md-4">
-                    <select name="sumber" class="form-select rounded-3" style="min-height: 44px;" aria-label="Filter sumber data" onchange="this.form.submit()">
-                        <option value="">Semua Sumber Data</option>
-                        <option value="nasa_firms" {{ $sourceFilter === 'nasa_firms' ? 'selected' : '' }}>NASA FIRMS (Titik Panas)</option>
-                        <option value="bmkg_karhutla" {{ $sourceFilter === 'bmkg_karhutla' ? 'selected' : '' }}>BMKG Karhutla</option>
-                        <option value="air_quality" {{ $sourceFilter === 'air_quality' ? 'selected' : '' }}>Kualitas Udara (OpenAQ/ISPU)</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <select name="status" class="form-select rounded-3" style="min-height: 44px;" aria-label="Filter status sinkronisasi" onchange="this.form.submit()">
-                        <option value="">Semua Status</option>
-                        <option value="success" {{ $statusFilter === 'success' ? 'selected' : '' }}>Berhasil</option>
-                        <option value="failed" {{ $statusFilter === 'failed' ? 'selected' : '' }}>Gagal</option>
-                        <option value="timeout" {{ $statusFilter === 'timeout' ? 'selected' : '' }}>Timeout</option>
-                        <option value="not_configured" {{ $statusFilter === 'not_configured' ? 'selected' : '' }}>Belum Dikonfigurasi</option>
-                    </select>
-                </div>
-                <div class="col-md-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-secondary btn-touch w-100 rounded-3">Filter Riwayat</button>
-                    @if ($sourceFilter !== '' || $statusFilter !== '')
-                        <a href="{{ route('admin.integrations.index') }}" class="btn btn-outline-secondary btn-touch px-3 rounded-3" title="Reset filter" aria-label="Reset filter">
-                            <i class="bi bi-x-lg" aria-hidden="true"></i>
-                        </a>
-                    @endif
-                </div>
-            </form>
-        </search>
-
-        {{-- Tabel Log Sinkronisasi --}}
-        <div tabindex="0" role="region" aria-labelledby="integration-logs-heading" class="table-responsive rounded-3 border border-soft">
-            <table class="table align-middle mb-0">
-                <thead class="bg-soft">
-                    <tr>
-                        <th scope="col" class="ps-3" style="min-width: 170px;">Waktu Eksekusi</th>
-                        <th scope="col">Sumber Data</th>
-                        <th scope="col" class="text-center">Status</th>
-                        <th scope="col" class="text-center">Rekaman Diproses</th>
-                        <th scope="col">Waktu Observasi</th>
-                        <th scope="col">Durasi</th>
-                        <th scope="col">Pemicu</th>
-                        <th scope="col" class="pe-3" style="min-width: 200px;">Keterangan / Error</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @include('admin.integrations._logs_rows')
-                </tbody>
-            </table>
-        </div>
-
-        @if ($logs->hasPages())
-            <div class="p-3 border-top border-soft d-flex justify-content-center">
-                {{ $logs->links('pagination::bootstrap-5') }}
-            </div>
-        @endif
-    </div>
-    {{-- Dokumentasi Scheduler & Parameter Spasial --}}
-    <div class="panel p-3 p-md-4 mb-4">
-        <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
-            <i class="bi bi-calendar-check text-primary"></i>
-            <span>Dokumentasi Konfigurasi Scheduler &amp; Parameter Spasial</span>
-        </h2>
-        <div class="row g-4">
-            <div class="col-md-6">
-                <div class="small fw-semibold text-dark mb-2">Penjadwalan Otomatis (Cron Server)</div>
-                <p class="small text-secondary-soft mb-2">
-                    Jadwalkan perintah Laravel Scheduler pada crontab server produksi dengan menambahkan baris:
-                </p>
-                <pre class="p-2 bg-soft rounded border border-soft text-dark small mb-3"><code>* * * * * cd /path/to/fireaware-project &amp;&amp; php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code></pre>
-                <div class="small text-secondary-soft">
-                    <ul class="mb-0 ps-3">
-                        <li><strong>NASA FIRMS:</strong> Dijalankan otomatis tiap 3 jam (<code>everyThreeHours</code>)</li>
-                        <li><strong>BMKG Karhutla:</strong> Dijalankan otomatis tiap 4 jam (<code>everyFourHours</code>)</li>
-                        <li><strong>Kualitas Udara:</strong> Dijalankan otomatis tiap 1 jam (<code>hourly</code>)</li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="small fw-semibold text-dark mb-2">Perintah Manual Artisan CLI</div>
-                <pre class="p-2 bg-soft rounded border border-soft text-dark small mb-3"><code># Sinkronkan seluruh sumber data:
+                    <div class="col-md-6">
+                        <div class="small fw-semibold text-dark mb-2">Perintah Manual Artisan CLI</div>
+                        <pre class="p-2 bg-soft rounded border border-soft text-dark small mb-3"><code># Sinkronkan seluruh sumber data:
 php artisan fireaware:sync --all
 
 # Sinkronkan sumber tertentu:
 php artisan fireaware:sync firms
 php artisan fireaware:sync bmkg
 php artisan fireaware:sync airquality</code></pre>
-                <div class="small text-secondary-soft">
-                    Batas wilayah ingesti telemetri (Indonesia Bounding Box):
-                    <span class="font-monospace fw-semibold d-block mt-1">{{ config('services.firms.area') }}</span>
+                        <div class="small text-secondary-soft">
+                            Batas wilayah ingesti telemetri (Indonesia Bounding Box):
+                            <span class="font-monospace fw-semibold d-block mt-1">{{ config('services.firms.area') }}</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -337,14 +343,14 @@ php artisan fireaware:sync airquality</code></pre>
                             {
                                 label: 'Sinkronisasi Sukses',
                                 data: activityData.success,
-                                backgroundColor: '#477B59',
+                                backgroundColor: '#2A9D8F',
                                 borderRadius: 4,
                                 barPercentage: 0.6,
                             },
                             {
                                 label: 'Kendala / Timeout / Gagal',
                                 data: activityData.failed,
-                                backgroundColor: '#B94035',
+                                backgroundColor: '#E63946',
                                 borderRadius: 4,
                                 barPercentage: 0.6,
                             }
@@ -362,7 +368,7 @@ php artisan fireaware:sync airquality</code></pre>
                                 }
                             },
                             tooltip: {
-                                backgroundColor: '#17392D',
+                                backgroundColor: '#1E242B',
                                 padding: 10,
                                 callbacks: {
                                     label: function (ctx) {
@@ -456,6 +462,43 @@ php artisan fireaware:sync airquality</code></pre>
                     if (syncBtnText) syncBtnText.textContent = 'Menghubungkan & Memproses...';
                 });
             }
+            const tabButtons = Array.from(document.querySelectorAll('[data-tab-target]'));
+            tabButtons.forEach(function (tabBtn) {
+                const activateTab = function (btn) {
+                    const targetId = btn.getAttribute('data-tab-target');
+                    tabButtons.forEach(function (other) {
+                        const otherId = other.getAttribute('data-tab-target');
+                        const isMatch = other === btn;
+                        other.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+                        other.setAttribute('tabindex', isMatch ? '0' : '-1');
+                        const panel = otherId ? document.getElementById(otherId) : null;
+                        if (panel) {
+                            panel.hidden = !isMatch;
+                            if (isMatch) panel.setAttribute('tabindex', '0');
+                            else panel.removeAttribute('tabindex');
+                        }
+                    });
+                };
+
+                tabBtn.addEventListener('click', function () {
+                    activateTab(tabBtn);
+                });
+
+                tabBtn.addEventListener('keydown', function (e) {
+                    const idx = tabButtons.indexOf(tabBtn);
+                    let nextIdx = -1;
+                    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabButtons.length;
+                    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+                    else if (e.key === 'Home') nextIdx = 0;
+                    else if (e.key === 'End') nextIdx = tabButtons.length - 1;
+                    if (nextIdx !== -1) {
+                        e.preventDefault();
+                        const nextTab = tabButtons[nextIdx];
+                        nextTab.focus();
+                        activateTab(nextTab);
+                    }
+                });
+            });
         });
     </script>
     @endpush

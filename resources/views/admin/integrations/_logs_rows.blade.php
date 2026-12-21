@@ -16,7 +16,7 @@
         </th>
         <td class="py-3">
             <div class="d-flex align-items-center gap-1-5">
-                <span class="badge bg-mist text-primary border border-soft fw-bold" style="font-size: 0.7rem;">
+                <span class="badge bg-soft text-dark border border-soft fw-bold" style="font-size: 0.7rem;">
                     {{ strtoupper($log->source_key) }}
                 </span>
                 <span class="fw-medium text-dark small">{{ $log->source_name }}</span>
@@ -54,7 +54,7 @@
             </span>
         </td>
         <td class="py-3">
-            <span class="badge {{ $log->trigger === 'manual' ? 'bg-light text-dark border border-soft' : ($log->trigger === 'scheduled' ? 'bg-mist text-primary' : 'bg-secondary bg-opacity-10 text-secondary') }}" style="font-size: 0.75rem;">
+            <span class="badge {{ $log->trigger === 'manual' ? 'bg-light text-dark border border-soft' : ($log->trigger === 'scheduled' ? 'bg-mist text-info border border-soft' : 'bg-secondary bg-opacity-10 text-secondary') }}" style="font-size: 0.75rem;">
                 @if ($log->trigger === 'manual')
                     <i class="bi bi-person me-1"></i>Manual ({{ $log->user?->name ?? 'Admin' }})
                 @elseif ($log->trigger === 'scheduled')

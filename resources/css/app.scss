@@ -10,44 +10,73 @@
 @import "bootstrap/scss/functions";
 
 // ---------------------------------------------------------------------
-// 2. Design token — palet FireAware
+// 2. Design token — palet FireAware (Ember & Ash + Forest Recovery)
 // ---------------------------------------------------------------------
-$primary:           #214D3A !default; // Forest Green
-$primary-dark:      #17392D !default; // Deep Forest
-$leaf-green:        #477B59 !default; // Leaf Green
-$mist-green:        #E7EFE7 !default; // Mist Green
-$bg-soft:           #F7F7F2 !default; // Warm Background
-$text-main:         #1C2822 !default; // High-contrast Forest Charcoal
-$text-secondary:    #516257 !default; // Balanced Slate (WCAG AA compliant)
-$border-soft:       #DCE4DC !default; // Crisp Natural Border
-$warning:           #D99227 !default; // Amber Warning
-$critical:          #B94035 !default; // Critical Red
+$charcoal-ash:      #1E242B !default; // Charcoal Ash (Dark Command Surface)
+$dark-slate:        #2B303A !default; // Dark Slate (Elevated Dark Surface)
+$burnt-orange:      #E05A2B !default; // Burnt Orange (Ember Accent)
+$ember-cta:         #C2410C !default; // Ember CTA (WCAG AA with #FFF: 5.18:1)
+$ember-hover:       #9A3412 !default; // Ember Hover
+$amber-gold:        #F4A261 !default; // Amber Gold (Highlight on Dark)
+$flame-terracotta:  #D94E34 !default; // Flame Terracotta
+$ember-soft:        #FFF4ED !default; // Soft Ember Tint
+
+$deep-pine:         #1B4332 !default; // Deep Pine (Regional / Recovery Accent)
+$deep-pine-dark:    #143326 !default; // Deep Pine Dark
+$sage-leaf:         #52B788 !default; // Sage Leaf
+$pine-soft:         #EBF3EE !default; // Soft Pine Tint
+
+$warm-alabaster:    #F8F9FA !default; // Warm Alabaster (Main Canvas)
+$soft-sand:         #F6F5F2 !default; // Soft Sand (Recessed Surface)
+
+$status-aman:       #2A9D8F !default; // Aman
+$status-aman-ink:   #1A6B61 !default; // Aman WCAG AA Text (5.71:1 on #E9F6F4)
+$status-waspada:    #E9C46A !default; // Waspada
+$status-waspada-ink:#713F12 !default; // Waspada WCAG AA Text (8.22:1 on #FEF9E7)
+$status-siaga:      #F4A261 !default; // Siaga
+$status-siaga-ink:  #9A3412 !default; // Siaga WCAG AA Text (6.88:1 on #FFF4EB)
+$status-darurat:    #E63946 !default; // Darurat
+$status-darurat-ink:#B91C1C !default; // Darurat WCAG AA Text (5.91:1 on #FEF2F2)
+
+// Alias & token turunan untuk kompatibilitas Bootstrap & komponen
+$primary:           $ember-cta !default;
+$primary-dark:      $charcoal-ash !default;
+$leaf-green:        $status-aman-ink !default;
+$mist-green:        $pine-soft !default;
+$bg-soft:           $soft-sand !default;
+$text-main:         $charcoal-ash !default;
+$text-secondary:    #525C68 !default; // Neutral Charcoal Slate (6.45:1 on #F8F9FA)
+$border-soft:       #DCE2E6 !default; // Crisp Neutral Ash Border
+$warning:           #D97706 !default;
+$critical:          #C81E2B !default;
 
 $theme-colors: (
     "primary":   $primary,
     "secondary": $text-secondary,
-    "success":   $leaf-green,
-    "warning":   $warning,
+    "success":   $status-aman-ink,
+    "warning":   $status-siaga,
     "danger":    $critical,
-    "info":      #2E655A,
-    "light":     $mist-green,
-    "dark":      $text-main,
+    "info":      $deep-pine,
+    "light":     $soft-sand,
+    "dark":      $charcoal-ash,
 );
 
-// Typografi
+// Typografi (selaras dengan app.css & app.blade.php)
 $font-family-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !default;
+$font-family-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif !default;
+$headings-font-family: $font-family-display;
 $headings-font-weight: 700;
-$headings-line-height: 1.3;
+$headings-line-height: 1.28;
 $font-size-base: .9375rem;
 $line-height-base: 1.6;
 
 // Permukaan & tata letak
-$body-bg: $bg-soft;
+$body-bg: $warm-alabaster;
 $body-color: $text-main;
 $border-color: $border-soft;
-$link-color: $primary;
+$link-color: $ember-cta;
 $link-decoration: none;
-$link-hover-color: $primary-dark;
+$link-hover-color: $ember-hover;
 $link-hover-decoration: underline;
 $enable-shadows: false;
 $enable-gradients: false;
@@ -65,12 +94,12 @@ $btn-font-weight: 600;
 $btn-border-radius-lg: .65rem;
 
 // Formulir
-$input-border-color: #76847A;
-$input-focus-border-color: $primary;
-$input-focus-box-shadow: 0 0 0 .22rem rgba($primary, .15);
+$input-border-color: #859188;
+$input-focus-border-color: $ember-cta;
+$input-focus-box-shadow: 0 0 0 .22rem rgba($burnt-orange, .2);
 $form-label-font-weight: 600;
 $form-label-color: $text-main;
-$btn-close-focus-shadow: 0 0 0 .22rem rgba($primary, .15);
+$btn-close-focus-shadow: 0 0 0 .22rem rgba($burnt-orange, .25);
 
 // Navbar
 $navbar-light-color: $text-secondary;
@@ -81,7 +110,7 @@ $navbar-padding-y: .85rem;
 
 // Offcanvas (sidebar admin mobile / desktop)
 $offcanvas-horizontal-width: 268px;
-$offcanvas-bg-color: $primary-dark;
+$offcanvas-bg-color: $charcoal-ash;
 
 // Alert
 $alert-border-radius: .6rem;
@@ -104,25 +133,63 @@ $table-border-color: $border-soft;
 // 5. Lapisan desain kustom FireAware
 // =====================================================================
 
-// --- Bantuan kelas utilitas ---------------------------------------------
+// --- Bantuan kelas utilitas & token CSS FireAware ------------------------
+:root {
+    --color-warm-alabaster: #{$warm-alabaster};
+    --color-charcoal-ash: #{$charcoal-ash};
+    --color-burnt-orange: #{$burnt-orange};
+    --color-amber-gold: #{$amber-gold};
+    --color-dark-slate: #{$dark-slate};
+    --color-soft-sand: #{$soft-sand};
+    --color-deep-pine: #{$deep-pine};
+    --color-flame-terracotta: #{$flame-terracotta};
+    --color-sage-leaf: #{$sage-leaf};
+    --color-status-aman: #{$status-aman};
+    --color-status-waspada: #{$status-waspada};
+    --color-status-siaga: #{$status-siaga};
+    --color-status-darurat: #{$status-darurat};
+}
+
 .text-secondary-soft { color: $text-secondary !important; }
-.bg-soft { background-color: $bg-soft !important; }
-.bg-mist { background-color: $mist-green !important; }
+.bg-soft { background-color: $soft-sand !important; }
+.bg-mist { background-color: $pine-soft !important; }
+.bg-ember-soft { background-color: $ember-soft !important; }
 .border-soft { border-color: $border-soft !important; }
 .letter-spacing-1 { letter-spacing: .06em; }
 .p-1-5 { padding: .375rem !important; }
 .py-1-5 { padding-top: .375rem !important; padding-bottom: .375rem !important; }
 
-.btn-emerald {
-    background-color: #265B43;
-    border-color: #265B43;
+.btn-emerald,
+.btn-pine {
+    background-color: $deep-pine;
+    border-color: $deep-pine;
     color: #fff;
     font-weight: 600;
 
-    &:hover, &:focus {
-        background-color: $primary-dark;
-        border-color: $primary-dark;
+    &:hover, &:focus-visible {
+        background-color: $deep-pine-dark;
+        border-color: $deep-pine-dark;
         color: #fff;
+    }
+}
+
+.btn-outline-pine {
+    color: $deep-pine;
+    border-color: $deep-pine;
+    background-color: transparent;
+    font-weight: 600;
+
+    &:hover, &:focus-visible {
+        background-color: $deep-pine;
+        border-color: $deep-pine;
+        color: #fff;
+    }
+}
+
+.btn-warning {
+    color: $charcoal-ash;
+    &:hover, &:focus-visible {
+        color: $charcoal-ash;
     }
 }
 
@@ -251,9 +318,65 @@ $table-border-color: $border-soft;
 }
 
 // =====================================================================
-// 6. Shell Admin (sidebar + topbar)
+// 6. Shell Admin (sidebar + topbar) — Ember & Ash / Forest Recovery
 // =====================================================================
-.admin-body { background-color: $bg-soft; }
+.admin-skip-link:focus,
+.admin-skip-link:focus-visible {
+    position: fixed !important;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 2000;
+    clip-path: none !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0.65rem 1.15rem !important;
+    border-radius: 0.55rem;
+    background-color: $charcoal-ash;
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    outline: 3px solid $amber-gold;
+    outline-offset: 2px;
+}
+
+.admin-body {
+    background-color: $warm-alabaster;
+    color: $charcoal-ash;
+    font-family: $font-family-sans-serif;
+
+    h1, h2, h3, h4, h5, h6,
+    .h1, .h2, .h3, .h4, .h5, .h6 {
+        font-family: $font-family-display;
+        letter-spacing: -0.02em;
+    }
+
+    a[href],
+    button:not(:disabled),
+    summary,
+    select:not(:disabled),
+    label[for],
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [role="tab"]:not([aria-disabled="true"]),
+    [role="switch"]:not([aria-disabled="true"]) {
+        cursor: pointer;
+    }
+
+    button:disabled,
+    select:disabled,
+    input:disabled,
+    [aria-disabled="true"] {
+        cursor: not-allowed;
+    }
+
+    :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+        outline: 2.5px solid $ember-cta;
+        outline-offset: 2px;
+    }
+}
 
 .admin-shell {
     @media (min-width: 992px) {
@@ -265,21 +388,35 @@ $table-border-color: $border-soft;
 
 // --- Sidebar ------------------------------------------------------------
 .admin-sidebar {
-    background-color: $primary-dark;
-    color: rgba(255, 255, 255, .75);
-    --bs-offcanvas-bg: #{$primary-dark};
-    --bs-offcanvas-color: rgba(255, 255, 255, .75);
+    background-color: $charcoal-ash;
+    color: rgba(255, 255, 255, .82);
+    --bs-offcanvas-bg: #{$charcoal-ash};
+    --bs-offcanvas-color: rgba(255, 255, 255, .82);
     width: $offcanvas-horizontal-width;
     border: 0;
 
     .sidebar-brand {
         color: #fff;
-        .brand-sub { color: rgba(255, 255, 255, .78); }
-        .brand-mark { background-color: $primary; }
+        .brand-name {
+            font-family: $font-family-display;
+            font-weight: 800;
+            color: #fff;
+        }
+        .brand-sub {
+            color: $amber-gold;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            font-size: 0.65rem;
+        }
+        .brand-mark {
+            background: $ember-cta;
+            color: #fff;
+        }
     }
 
     .sidebar-section-title {
-        color: rgba(255, 255, 255, .45);
+        color: rgba(255, 255, 255, .62);
         font-size: .7rem;
         font-weight: 600;
         text-transform: uppercase;
@@ -289,11 +426,11 @@ $table-border-color: $border-soft;
     }
 
     .nav {
-        gap: .15rem;
+        gap: .2rem;
     }
 
     .nav-link {
-        color: rgba(255, 255, 255, .72);
+        color: rgba(255, 255, 255, .8);
         border-radius: .55rem;
         padding: .55rem .8rem;
         font-weight: 500;
@@ -309,38 +446,46 @@ $table-border-color: $border-soft;
             background-color: rgba(255, 255, 255, .08);
         }
 
+        &:focus-visible {
+            outline: 2px solid $amber-gold;
+            outline-offset: 2px;
+        }
+
         &.active {
             color: #fff;
-            background-color: $primary;
+            background-color: $ember-cta;
+            font-weight: 600;
         }
     }
 
     .sidebar-user {
-        border-top: 1px solid rgba(255, 255, 255, .1);
+        border-top: 1px solid rgba(255, 255, 255, .12);
 
         .avatar {
-            background-color: rgba(255, 255, 255, .12);
-            color: #fff;
+            background-color: $dark-slate;
+            color: $amber-gold;
+            border: 1px solid rgba(255, 255, 255, .16);
         }
     }
 
     .sidebar-logout-btn {
-        color: rgba(255, 255, 255, .65);
-        background-color: rgba(255, 255, 255, .06);
-        border: 1px solid rgba(255, 255, 255, .12);
-        border-radius: .45rem;
-        font-size: .8rem;
-        padding: .4rem .75rem;
-        transition: background-color .15s ease, color .15s ease;
+        color: rgba(255, 255, 255, .85);
+        background-color: rgba(255, 255, 255, .07);
+        border: 1px solid rgba(255, 255, 255, .16);
+        border-radius: .55rem;
+        font-size: .82rem;
+        font-weight: 600;
+        padding: .45rem .75rem;
+        transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 
         &:hover {
             color: #fff;
-            background-color: rgba(255, 255, 255, .12);
-            border-color: rgba(255, 255, 255, .25);
+            background-color: rgba($burnt-orange, .24);
+            border-color: rgba($amber-gold, .5);
         }
 
         &:focus-visible {
-            outline: 2px solid rgba(255, 255, 255, .5);
+            outline: 2px solid $amber-gold;
             outline-offset: 2px;
         }
     }
@@ -349,18 +494,60 @@ $table-border-color: $border-soft;
     .offcanvas-header .btn-close { display: inline-flex; }
 }
 
+// Identitas Visual Admin Wilayah: Deep Pine (#1B4332)
+.role-regional-admin {
+    .admin-sidebar {
+        background-color: $deep-pine;
+        --bs-offcanvas-bg: #{$deep-pine};
+
+        .sidebar-brand {
+            .brand-sub {
+                color: #D8E4DD;
+            }
+            .brand-mark {
+                background-color: $ember-cta;
+            }
+        }
+
+        .nav-link.active {
+            background-color: rgba(255, 255, 255, .16);
+            box-shadow: inset 3px 0 0 $amber-gold;
+            color: #fff;
+
+            i {
+                color: $amber-gold;
+            }
+        }
+
+        .sidebar-user .avatar {
+            background-color: $deep-pine-dark;
+            color: #D8E4DD;
+        }
+
+        .sidebar-logout-btn:hover {
+            background-color: rgba(255, 255, 255, .14);
+            border-color: rgba(255, 255, 255, .35);
+        }
+    }
+}
+
 .avatar {
     display: grid;
     place-items: center;
     width: 2.25rem;
     height: 2.25rem;
     border-radius: 50%;
-    background-color: $mist-green;
-    color: $primary;
-    font-weight: 650;
+    background-color: $ember-soft;
+    color: $ember-cta;
+    font-weight: 700;
     font-size: .8rem;
     letter-spacing: .02em;
     flex: 0 0 auto;
+}
+
+.role-regional-admin .topbar .avatar {
+    background-color: $pine-soft;
+    color: $deep-pine;
 }
 
 .avatar-sm {
@@ -407,7 +594,7 @@ $table-border-color: $border-soft;
         flex-direction: column !important;
         visibility: visible !important;
         transform: none !important;
-        background-color: $primary-dark !important;
+        background-color: $charcoal-ash !important;
         z-index: 1020;
         overflow-y: auto;
         overflow-x: hidden;
@@ -422,6 +609,10 @@ $table-border-color: $border-soft;
             background-color: rgba(255, 255, 255, 0.2);
             border-radius: 4px;
         }
+    }
+
+    .role-regional-admin .admin-sidebar {
+        background-color: $deep-pine !important;
     }
 
     .admin-sidebar .sidebar-brand-header .btn-close,
@@ -479,7 +670,15 @@ $table-border-color: $border-soft;
     background-color: #fff;
     border-bottom: 1px solid $border-soft;
     min-height: 64px;
-    padding: .8rem 1.5rem;
+    padding: .75rem 1.5rem;
+
+    .topbar-page-title {
+        font-family: $font-family-display;
+        font-size: 1rem;
+        font-weight: 700;
+        color: $charcoal-ash;
+        line-height: 1.25;
+    }
 }
 
 // --- Konten admin --------------------------------------------------------
@@ -494,35 +693,35 @@ $table-border-color: $border-soft;
     background-color: #fff;
     border: 1px solid $border-soft;
     border-radius: .85rem;
-    box-shadow: 0 1px 4px rgba(23, 57, 45, .03);
-    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    box-shadow: none;
+    transition: border-color .15s ease, background-color .15s ease;
 
     .stat-icon {
         display: grid;
         place-items: center;
-        width: 3rem;
-        height: 3rem;
+        width: 2.85rem;
+        height: 2.85rem;
         border-radius: .75rem;
-        font-size: 1.35rem;
+        font-size: 1.25rem;
         flex-shrink: 0;
     }
 
     .stat-value {
-        font-size: 1.75rem;
-        font-weight: 750;
+        font-family: $font-family-display;
+        font-size: 1.65rem;
+        font-weight: 800;
         letter-spacing: -.025em;
         line-height: 1.2;
+        color: $charcoal-ash;
     }
     .stat-label {
-        font-size: .85rem;
+        font-size: .84rem;
         font-weight: 500;
         color: $text-secondary;
     }
 
     &:hover {
-        transform: translateY(-2px);
-        border-color: rgba($primary, .3);
-        box-shadow: 0 6px 18px rgba(23, 57, 45, .06);
+        border-color: rgba($ember-cta, .4);
     }
 }
 
@@ -531,7 +730,7 @@ $table-border-color: $border-soft;
     background-color: #fff;
     border: 1px solid $border-soft;
     border-radius: .85rem;
-    box-shadow: 0 1px 4px rgba(23, 57, 45, .03);
+    box-shadow: none;
 }
 
 .dash-stat-link {
@@ -540,11 +739,12 @@ $table-border-color: $border-soft;
     display: block;
 
     &:hover .stat-card {
-        border-color: rgba($primary, .45);
+        border-color: $ember-cta;
+        background-color: #fff;
     }
 
     &:focus-visible {
-        outline: 2px solid $primary;
+        outline: 2.5px solid $ember-cta;
         outline-offset: 2px;
         border-radius: .85rem;
     }
@@ -561,31 +761,31 @@ $table-border-color: $border-soft;
     gap: .35rem;
     font-size: .75rem;
     font-weight: 600;
-    padding: .2rem .6rem;
+    padding: .22rem .65rem;
     border-radius: 2rem;
 
     &.status-ok {
-        background-color: rgba($leaf-green, .12);
-        color: #2D5A3D;
-        border: 1px solid rgba($leaf-green, .3);
+        background-color: #E9F6F4;
+        color: $status-aman-ink;
+        border: 1px solid rgba($status-aman, .4);
     }
 
     &.status-warn {
-        background-color: rgba($warning, .14);
-        color: #8A5100;
-        border: 1px solid rgba($warning, .35);
+        background-color: #FEF9E7;
+        color: $status-waspada-ink;
+        border: 1px solid rgba($status-waspada, .65);
     }
 
     &.status-empty {
-        background-color: rgba($text-secondary, .1);
+        background-color: $soft-sand;
         color: $text-secondary;
-        border: 1px solid rgba($text-secondary, .25);
+        border: 1px solid $border-soft;
     }
 
     &.status-err {
-        background-color: rgba($critical, .12);
-        color: $critical;
-        border: 1px solid rgba($critical, .3);
+        background-color: #FEF2F2;
+        color: $status-darurat-ink;
+        border: 1px solid rgba($status-darurat, .4);
     }
 }
 

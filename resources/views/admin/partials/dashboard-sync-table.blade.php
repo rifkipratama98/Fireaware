@@ -1,47 +1,28 @@
-{{-- Ringkasan Status Sinkronisasi Telemetri --}}
-<div class="row g-2 g-md-3 mb-3">
-    <div class="col-12 col-sm-6 col-md-3">
-        <div class="stat-card p-3 d-flex align-items-center gap-3">
-            <span class="stat-icon bg-mist text-primary fs-5" aria-hidden="true"><i class="bi bi-arrow-repeat"></i></span>
-            <div>
-                <div class="stat-value fs-5">{{ number_format($syncStats['total']) }}</div>
-                <div class="stat-label small">Total Sinkronisasi</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-12 col-sm-6 col-md-3">
-        <div class="stat-card p-3 d-flex align-items-center gap-3">
-            <span class="stat-icon bg-success bg-opacity-10 text-success fs-5" aria-hidden="true"><i class="bi bi-check-circle"></i></span>
-            <div>
-                <div class="stat-value fs-5 text-success">{{ number_format($syncStats['success']) }}</div>
-                <div class="stat-label small">Sinkron Berhasil</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-12 col-sm-6 col-md-3">
-        <div class="stat-card p-3 d-flex align-items-center gap-3">
-            <span class="stat-icon bg-danger bg-opacity-10 text-danger fs-5" aria-hidden="true"><i class="bi bi-exclamation-octagon"></i></span>
-            <div>
-                <div class="stat-value fs-5 {{ $syncStats['failed'] > 0 ? 'text-danger' : 'text-dark' }}">{{ number_format($syncStats['failed']) }}</div>
-                <div class="stat-label small">Kendala / Gagal</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-12 col-sm-6 col-md-3">
-        <div class="stat-card p-3 d-flex align-items-center gap-3">
-            <span class="stat-icon bg-secondary bg-opacity-10 text-secondary fs-5" aria-hidden="true"><i class="bi bi-gear"></i></span>
-            <div>
-                <div class="stat-value fs-5 text-secondary">{{ number_format($syncStats['not_configured']) }}</div>
-                <div class="stat-label small">Belum Dikonfigurasi</div>
-            </div>
-        </div>
-    </div>
+{{-- Ringkasan Status Sinkronisasi Telemetri (Inline Strip) --}}
+<div class="d-flex flex-wrap align-items-center gap-2 gap-md-3 px-3 py-2 rounded-3 bg-soft border border-soft mb-3 small">
+    <span class="text-secondary-soft">
+        Total: <strong class="text-dark">{{ number_format($syncStats['total']) }}</strong>
+    </span>
+    <span class="text-muted" aria-hidden="true">&bull;</span>
+    <span class="text-success fw-medium">
+        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Berhasil: <strong>{{ number_format($syncStats['success']) }}</strong>
+    </span>
+    <span class="text-muted" aria-hidden="true">&bull;</span>
+    <span class="{{ $syncStats['failed'] > 0 ? 'text-danger fw-medium' : 'text-secondary-soft' }}">
+        <i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>Kendala: <strong>{{ number_format($syncStats['failed']) }}</strong>
+    </span>
+    @if ($syncStats['not_configured'] > 0)
+        <span class="text-muted" aria-hidden="true">&bull;</span>
+        <span class="text-secondary-soft">
+            Belum Dikonfigurasi: <strong>{{ number_format($syncStats['not_configured']) }}</strong>
+        </span>
+    @endif
 </div>
 
 {{-- Tabel Aktivitas Terbaru Sinkronisasi --}}
 <div tabindex="0" role="region" aria-labelledby="dashboard-sync-heading" class="table-responsive rounded-3 border border-soft">
     <table class="table table-hover align-middle mb-0" style="font-size: 0.875rem;">
-        <thead class="table-light text-secondary text-uppercase" style="font-size: 0.725rem; letter-spacing: 0.04em;">
+        <thead class="text-secondary text-uppercase" style="font-size: 0.725rem; letter-spacing: 0.04em;">
             <tr>
                 <th scope="col" class="ps-3 py-2">Waktu Sinkronisasi</th>
                 <th scope="col" class="py-2">Sumber Data</th>
@@ -59,7 +40,7 @@
                         <div class="text-secondary small">{{ $log->created_at->diffForHumans() }}</div>
                     </th>
                     <td class="py-3">
-                        <span class="badge bg-mist text-primary border border-soft me-1">{{ strtoupper($log->source_key) }}</span>
+                        <span class="badge bg-soft text-dark border border-soft me-1">{{ strtoupper($log->source_key) }}</span>
                         <span class="fw-medium text-dark">{{ $log->source_name }}</span>
                     </td>
                     <td class="py-3">
@@ -89,12 +70,12 @@
                                 </span>
                             @endif
                         @else
-                            <span class="text-muted small fst-italic">Tidak ada penambahan data</span>
+                            <span class="text-secondary-soft small fst-italic">Tidak ada penambahan data</span>
                         @endif
                     </td>
                     <td class="py-3 text-secondary">{{ $log->durationFormatted() }}</td>
                     <td class="pe-3 py-3 text-end">
-                        <span class="badge {{ $log->trigger === 'manual' ? 'bg-light text-dark border' : 'bg-mist text-primary' }}">
+                        <span class="badge {{ $log->trigger === 'manual' ? 'bg-light text-dark border border-soft' : 'bg-mist text-info border border-soft' }}">
                             {{ $log->trigger === 'manual' ? 'Manual' : 'Otomatis' }}
                         </span>
                     </td>
@@ -102,7 +83,7 @@
             @empty
                 <tr>
                     <td colspan="6" class="text-center py-4 text-secondary">
-                        <i class="bi bi-clock-history fs-4 d-block mb-1 text-muted" aria-hidden="true"></i>
+                        <i class="bi bi-clock-history fs-4 d-block mb-1 text-secondary-soft" aria-hidden="true"></i>
                         <span>Belum ada riwayat aktivitas sinkronisasi yang tercatat di basis data.</span>
                     </td>
                 </tr>

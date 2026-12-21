@@ -8,13 +8,13 @@
         <div>
             @if ($isRegionalAdmin ?? false)
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <span class="badge bg-mist text-primary border border-soft px-2 py-1 fw-semibold">
-                        <i class="bi bi-geo-alt-fill text-danger me-1" aria-hidden="true"></i>
+                    <span class="badge badge-role-regional px-2 py-1">
+                        <i class="bi bi-geo-alt-fill me-1" aria-hidden="true"></i>
                         Posko Wilayah: {{ $provinces->first()?->name ?? 'Provinsi Anda' }}
                     </span>
                 </div>
             @endif
-            <h1 class="h4 mb-1 fw-semibold">Kelola Pengumuman &amp; Peringatan Dini</h1>
+            <h1 class="h4 mb-1 fw-bold text-dark">Kelola Pengumuman &amp; Peringatan Dini</h1>
             <p class="text-secondary-soft mb-0">
                 @if ($isRegionalAdmin ?? false)
                     Pemberitahuan resmi kebencanaan khusus wilayah {{ $provinces->first()?->name ?? 'Provinsi Anda' }}.
@@ -36,7 +36,7 @@
         <div class="col-sm-4">
             <div class="stat-card p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-primary">
+                    <span class="stat-icon stat-icon-ember" aria-hidden="true">
                         <i class="bi bi-megaphone"></i>
                     </span>
                     <div>
@@ -49,7 +49,7 @@
         <div class="col-sm-4">
             <div class="stat-card p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-success">
+                    <span class="stat-icon stat-icon-aman" aria-hidden="true">
                         <i class="bi bi-check-circle"></i>
                     </span>
                     <div>
@@ -62,7 +62,7 @@
         <div class="col-sm-4">
             <div class="stat-card p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="stat-icon bg-mist text-warning">
+                    <span class="stat-icon stat-icon-waspada" aria-hidden="true">
                         <i class="bi bi-pencil-square"></i>
                     </span>
                     <div>
@@ -94,7 +94,7 @@
 
             @if (! ($isRegionalAdmin ?? false))
                 <div class="col-md-3">
-                    <select name="provinsi_id" class="form-select" style="min-height: 44px;" aria-label="Filter wilayah provinsi" onchange="this.form.submit()">
+                    <select name="provinsi_id" class="form-select" style="min-height: 44px;" aria-label="Filter wilayah provinsi">
                         <option value="">Semua Wilayah</option>
                         <option value="nasional" {{ (string)$filterProvince === 'nasional' ? 'selected' : '' }}>
                             Seluruh Wilayah Indonesia (Nasional)
@@ -109,7 +109,7 @@
             @endif
 
             <div class="{{ ($isRegionalAdmin ?? false) ? 'col-md-3' : 'col-md-2' }}">
-                <select name="level" class="form-select" style="min-height: 44px;" aria-label="Filter tingkat peringatan" onchange="this.form.submit()">
+                <select name="level" class="form-select" style="min-height: 44px;" aria-label="Filter tingkat peringatan">
                     <option value="">Semua Level</option>
                     @foreach ($levels as $lvlKey => $meta)
                         <option value="{{ $lvlKey }}" {{ (string)$filterLevel === (string)$lvlKey ? 'selected' : '' }}>
@@ -120,7 +120,7 @@
             </div>
 
             <div class="{{ ($isRegionalAdmin ?? false) ? 'col-md-3' : 'col-md-2' }}">
-                <select name="status" class="form-select" style="min-height: 44px;" aria-label="Filter status publikasi" onchange="this.form.submit()">
+                <select name="status" class="form-select" style="min-height: 44px;" aria-label="Filter status publikasi">
                     <option value="">Semua Status</option>
                     <option value="published" {{ $filterStatus === 'published' ? 'selected' : '' }}>Published</option>
                     <option value="draft" {{ $filterStatus === 'draft' ? 'selected' : '' }}>Draft</option>
@@ -142,12 +142,12 @@
     <div class="panel overflow-hidden">
         <div class="px-3 py-3 border-bottom border-soft d-flex align-items-center justify-content-between gap-2">
             <h2 id="announcements-table-heading" class="h6 fw-bold mb-0 text-dark">Daftar Warta &amp; Peringatan Dini</h2>
-            <span class="badge bg-mist text-primary border border-soft">{{ $announcements->total() }} Warta</span>
+            <span class="badge bg-soft text-dark border border-soft">{{ $announcements->total() }} Warta</span>
         </div>
         @if ($announcements->isNotEmpty())
             <div tabindex="0" role="region" aria-labelledby="announcements-table-heading" class="table-responsive">
                 <table class="table align-middle mb-0">
-                    <thead class="bg-soft">
+                    <thead>
                         <tr>
                             <th scope="col" style="min-width: 280px;" class="ps-3">Warta &amp; Ringkasan</th>
                             <th scope="col" style="width: 120px;">Tingkat</th>
